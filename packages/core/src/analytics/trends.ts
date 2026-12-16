@@ -38,7 +38,7 @@ import {
   planTrendsQueryWindow,
 } from './queryPlanner.js';
 import { calculateHrvStatus, calculateRecovery, computeStats } from './recovery.js';
-import { calculateSleepAnalysis } from './sleep.js';
+import { calculateRecoverySleepScore, calculateSleepAnalysis } from './sleep.js';
 import { calculateDailyStrain } from './strain.js';
 import {
   calculateStressHrvCorrelation,
@@ -192,7 +192,13 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     const recovery = calculateRecovery({
       hrvMs,
       restingHrBpm,
-      sleepScore: sleep.score,
+      // Same strain-free sleep score as buildDailyOverview (see calculateRecoverySleepScore).
+      sleepScore: calculateRecoverySleepScore(
+        sess,
+        profile.baseSleepNeedMin,
+        prevBaseSleep.hasOvernight ? prevBaseSleep.debtMin : 0,
+        sleep,
+      ),
       spo2Avg: recoverySpo2Avg,
       baselineHrvValues: baseHrv,
       baselineRhrValues: baseRhr,

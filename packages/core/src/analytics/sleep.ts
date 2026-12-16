@@ -592,6 +592,34 @@ function summarizeNapEpisodes(episodes: StoredSleepRow[][]): SleepNapSummary[] {
 }
 
 /**
+ * Sleep score (0-100) that feeds Recovery.
+ *
+ * It is the normal `calculateSleepAnalysis` score with yesterday's strain left out of sleep
+ * need, while carried-over sleep debt still counts. High strain already shows up in Recovery
+ * through the physiology it causes (lower HRV, higher resting HR); adding it again as extra sleep
+ * need would lower the sleep component, and so Recovery, even after a full, good night. The
+ * Sleep card keeps the strain-adjusted need and score, which is the right advice for tonight.
+ *
+ * @param sessions The night's sleep rows, as passed to `calculateSleepAnalysis`.
+ * @param baseNeedMin Base sleep need in minutes.
+ * @param priorSleepDeficitMin Carried-over sleep debt in minutes (still counted).
+ * @param displayedSleep The strain-adjusted result already computed for display. Its score is
+ *   reused when yesterday's strain added nothing to sleep need, so the common case costs nothing.
+ * @returns The score for Recovery, or null when there is no sleep to score.
+ */
+export function calculateRecoverySleepScore(
+  sessions: StoredSleepRow[],
+  baseNeedMin: number,
+  priorSleepDeficitMin: number,
+  displayedSleep: Pick<SleepAnalysisResult, 'score' | 'sleepNeedMin'>,
+): number | null {
+  if (displayedSleep.sleepNeedMin === calculateSleepNeed(baseNeedMin, priorSleepDeficitMin, 0)) {
+    return displayedSleep.score;
+  }
+  return calculateSleepAnalysis(sessions, baseNeedMin, priorSleepDeficitMin, 0).score;
+}
+
+/**
  * Evaluates a night's sleep quality (0–100) from duration vs. sleep need (70%),
  * restorative Deep+REM stage composition against actual staged sleep (20%), and
  * Ohayon et al. (2017) NSF continuity (10%) with a duration-anchored cap so short
