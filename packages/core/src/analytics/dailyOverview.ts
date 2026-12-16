@@ -14,7 +14,6 @@ import {
   type DailySnapshot,
   dedupeWorkoutRows,
   downsampleHr,
-  extractEpisodeTzOffsetMin,
   extractHrvFromPrimaryEpisode,
   extractOvernightBreathRate,
   extractSleepEnvelopeIntervalsForDate,
@@ -28,6 +27,7 @@ import {
   mergeEpisodeStages,
   resolveActiveCalories,
   resolveRestingHr,
+  resolveSleepRegularityForDate,
   summarizeWorkoutSpO2,
   type WorkoutSummary,
 } from './dashboardHelpers.js';
@@ -43,7 +43,6 @@ import { calculateRecovery } from './recovery.js';
 import {
   calculateOvernightHrDip,
   calculateSleepAnalysis,
-  calculateSleepRegularity,
   evaluateBreathStatus,
   type SleepAnalysisResult,
 } from './sleep.js';
@@ -133,34 +132,16 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
   const todayHrv = extractHrvFromPrimaryEpisode(primaryEpisode);
   const todayRhr = resolveRestingHr(effectiveDate, rhrMap, todaySessions, todayHr);
   const effectiveTodayRhr = todayRhr ?? rhrBaselineMean;
+  // 14-day Sleep Regularity (circular bedtime/wake SD + Social Jetlag); its score is the
+  // consistency part of the sleep score.
+  const sleepRegularity = resolveSleepRegularityForDate(effectiveDate, primaryEpisodeByDate, timeZone);
   const baseTodaySleep = calculateSleepAnalysis(
     todaySessions,
     profile.baseSleepNeedMin,
     ySleep.hasOvernight ? ySleep.debtMin : 0,
     yStrain.strainPct,
+    sleepRegularity?.score ?? null,
   );
-
-  // 14-day Sleep Regularity (circular bedtime/wake SD + Social Jetlag) & 60-day respiratory baseline
-  const regularityDates = buildDateList(effectiveDate, 14);
-  const overnightNights: Array<{
-    date: string;
-    startTime: number;
-    endTime: number;
-    tzOffsetMin?: number | null;
-  }> = [];
-  for (const d of regularityDates) {
-    const ep = primaryEpisodeByDate.get(d);
-    if (ep) {
-      const win = getEpisodeWindow(ep);
-      overnightNights.push({
-        date: d,
-        startTime: win.startTime,
-        endTime: win.endTime,
-        tzOffsetMin: extractEpisodeTzOffsetMin(ep),
-      });
-    }
-  }
-  const sleepRegularity = calculateSleepRegularity(overnightNights, timeZone);
   const breathEval = evaluateBreathStatus(
     baseTodaySleep.breathRate ?? null,
     baseTodaySleep.breathQuality ?? null,

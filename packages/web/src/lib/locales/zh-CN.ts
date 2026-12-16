@@ -383,7 +383,7 @@ export const zhCN: CopyDict = {
   breathStatusElevated: '偏快',
   breathStatusLow: '偏慢',
   breathStatusWatch: '留意',
-  tipSleepRegularityDetail: '近 {days} 晚作息规律 {score}/100（入睡波动 ±{bed}m、起床波动 ±{wake}m）',
+  tipSleepRegularityDetail: '近 {days} 晚作息规律 {score}/100（入睡波动 ±{bed}m、起床波动 ±{wake}m）· 占睡眠评分 10%',
   tipBreathDetail:
     '夜间平均呼吸频率正常范围约 12–20 次/分；持续高于个人基线常反映疲劳、压力或身体不适。',
   hrDipLabel: '夜间最低心率',

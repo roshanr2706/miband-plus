@@ -24,6 +24,7 @@ import {
   medianRecoverySpo2,
   resolveActiveCalories,
   resolveRestingHr,
+  resolveSleepRegularityForDate,
   summarizeWorkoutSpO2,
   type TrendPoint,
   type TrendsResponse,
@@ -55,6 +56,7 @@ import { calculateTravelStatus } from './travel.js';
 export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
   const {
     clampedDays,
+    timeZone,
     endDate,
     todayInTz,
     nowHourInTz,
@@ -179,6 +181,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       profile.baseSleepNeedMin,
       prevBaseSleep.hasOvernight ? prevBaseSleep.debtMin : 0,
       prevStrain.strainPct,
+      resolveSleepRegularityForDate(d, primaryEpisodeByDate, timeZone)?.score ?? null,
     );
     const strain = calculateDailyStrain(hr, {
       age: profile.age,
@@ -497,6 +500,7 @@ export function buildTrends(
 
   return computeTrends({
     clampedDays: win.clampedDays,
+    timeZone,
     endDate,
     todayInTz: win.todayInTz,
     nowHourInTz: win.nowHourInTz,
@@ -613,6 +617,7 @@ export async function buildTrendsAsync(
 
   return computeTrends({
     clampedDays: win.clampedDays,
+    timeZone,
     endDate,
     todayInTz: win.todayInTz,
     nowHourInTz: win.nowHourInTz,

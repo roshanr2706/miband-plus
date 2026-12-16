@@ -395,7 +395,7 @@ export const en: CopyDict = {
   breathStatusElevated: 'High',
   breathStatusLow: 'Low',
   breathStatusWatch: 'Watch',
-  tipSleepRegularityDetail: '{days}-night regularity {score}/100 (bed ±{bed}m, wake ±{wake}m)',
+  tipSleepRegularityDetail: '{days}-night regularity {score}/100 (bed ±{bed}m, wake ±{wake}m) · counts 10% of the sleep score',
   tipBreathDetail:
     'Typical overnight breathing is 12–20 /min. Sustained spikes above baseline can reflect fatigue, stress, or illness.',
   hrDipLabel: 'HR Dip',
