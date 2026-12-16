@@ -39,6 +39,7 @@ import { StatusBanners } from './components/layout/StatusBanners';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import type { BeforeInstallPromptEvent } from './components/InstallBanner';
 import { PullToRefresh } from './components/PullToRefresh';
+import type { ActivityLabelChoice } from './components/DetectedActivitiesCard';
 import { TodayView } from './components/TodayView';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import { useDashboardData } from './hooks/useDashboardData';
@@ -553,6 +554,20 @@ export function App() {
     }
   }
 
+  async function handleSaveActivityLabel(choice: ActivityLabelChoice) {
+    if (!apiRef.current) return;
+    await apiRef.current.saveActivityLabel(choice);
+    const curSelected = selectedDateRef.current;
+    const curToday = todayDateRef.current;
+    invalidateCaches();
+    await Promise.all([
+      loadDashboard(curSelected && curSelected !== curToday ? curSelected : undefined, {
+        bypassCache: true,
+      }),
+      loadTrends(trendDaysRef.current, { bypassCache: true }),
+    ]);
+  }
+
   async function handlePullRefresh() {
     if (!apiRef.current) return;
     if (dayDataRef.current?.miConnected) {
@@ -758,6 +773,7 @@ export function App() {
                   onGoToday={handleGoToday}
                   onSyncNow={handleSyncNow}
                   onGoSettings={() => handleSelectTab('settings')}
+                  onSaveActivityLabel={handleSaveActivityLabel}
                 />
               )}
               {tab === 'trends' && (
@@ -796,6 +812,7 @@ export function App() {
                       days={trendDays}
                       loading={trendsLoading}
                       onChangeDays={setTrendDays}
+                      onSaveActivityLabel={handleSaveActivityLabel}
                     />
                   </Suspense>
                 </ErrorBoundary>

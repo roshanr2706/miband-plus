@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { SCHEMA_VERSION } from '@miband-pulse/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PulseDatabase } from '../storage/db.js';
 
@@ -78,7 +79,7 @@ describe('Server active minutes and stand hours (schema v8)', () => {
       .get() as { value: string } | undefined;
     inspect.close();
     expect(tables.sort()).toEqual(['active_minutes', 'stand_hours']);
-    expect(ver?.value).toBe('8');
+    expect(ver?.value).toBe(String(SCHEMA_VERSION));
   });
 
   it('stores, reads back, prunes and clears active minutes and stand hours', () => {

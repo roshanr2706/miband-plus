@@ -1,6 +1,7 @@
 export * from './recovery.js';
 export * from './healthMonitor.js';
 export * from './strain.js';
+export * from './activityDetect.js';
 export * from './sleep.js';
 export * from './stress.js';
 export * from './trainingLoad.js';

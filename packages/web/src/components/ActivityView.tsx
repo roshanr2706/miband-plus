@@ -4,6 +4,7 @@ import { CardioFitnessRating, TrainingLoadStatus, TrendsResponse } from '../lib/
 import { CaloriesTrendChart } from './charts/CaloriesTrendChart';
 import { InfoTip } from './InfoTip';
 import { DayRangeToggle } from './ui';
+import { type ActivityLabelChoice, DetectedActivitiesCard } from './DetectedActivitiesCard';
 import { WorkoutsCard } from './WorkoutsCard';
 
 interface ActivityViewProps {
@@ -12,6 +13,7 @@ interface ActivityViewProps {
   days: number;
   loading?: boolean;
   onChangeDays: (days: number) => void;
+  onSaveActivityLabel?: (choice: ActivityLabelChoice) => Promise<void>;
 }
 
 export function ActivityView({
@@ -20,6 +22,7 @@ export function ActivityView({
   days,
   loading = false,
   onChangeDays,
+  onSaveActivityLabel,
 }: ActivityViewProps) {
   const t = copy[lang];
   const load = trends?.trainingLoad;
@@ -454,6 +457,14 @@ export function ActivityView({
           workouts={trends?.workouts ?? []}
           days={days}
           loading={loading || trends === null}
+        />
+
+        {/* Exercise found in heart rate but not logged, newest first */}
+        <DetectedActivitiesCard
+          lang={lang}
+          activities={[...(trends?.detectedActivities ?? [])].reverse()}
+          onSaveLabel={onSaveActivityLabel}
+          showDate
         />
       </div>
     </div>

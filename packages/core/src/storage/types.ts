@@ -5,6 +5,7 @@ import {
   SleepSession,
   SpO2Sample,
   ActiveMinuteRecord,
+  ActivityLabel,
   MinuteStepsRecord,
   StandHourRecord,
   StepsRecord,
@@ -266,6 +267,15 @@ export interface PulseDataReader {
     endDate: string,
     userId?: string,
   ): Map<string, number[]>;
+  /**
+   * Optional: the user's choices (confirm, type, dismiss) for detected activities whose
+   * `date` is in range. Readers without it show every detection unconfirmed.
+   */
+  getActivityLabelsByDateRange?(
+    startDate: string,
+    endDate: string,
+    userId?: string,
+  ): ActivityLabel[];
   /** Optional: number of hours with standing and movement per date. */
   getStandHoursByDateRange?(
     startDate: string,

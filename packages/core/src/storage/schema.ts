@@ -10,7 +10,8 @@
  */
 // v7: adds `steps_minute` (per-minute steps).
 // v8: adds `active_minutes` (Xiaomi `intensity`) and `stand_hours` (Xiaomi `valid_stand`).
-export const SCHEMA_VERSION = 8;
+// v9: adds `activity_labels` (user choices for automatically detected activities).
+export const SCHEMA_VERSION = 9;
 
 export const SLEEP_COLUMN_ADDITIONS: ReadonlyArray<readonly [column: string, sqlType: string]> = [
   ['in_bed_start_ts', 'INTEGER'],
@@ -137,6 +138,15 @@ ${uidCol}    start_ts INTEGER NOT NULL,
     ${pk('start_ts')}${fk}
   );`,
     idx('idx_stand_date_ts', 'idx_stand_user_date_ts', 'stand_hours', 'date, start_ts'),
+    `CREATE TABLE IF NOT EXISTS activity_labels (
+${uidCol}    start_ts INTEGER NOT NULL,
+    end_ts INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    kind TEXT,
+    dismissed INTEGER NOT NULL DEFAULT 0,
+    ${pk('start_ts')}${fk}
+  );`,
+    idx('idx_activity_labels_date', 'idx_activity_labels_user_date', 'activity_labels', 'date, start_ts'),
     `CREATE TABLE IF NOT EXISTS calories_hourly (
 ${uidCol}    ts INTEGER NOT NULL,
     date TEXT NOT NULL,

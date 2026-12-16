@@ -13,6 +13,7 @@ import {
   type SpO2Sample,
   type MinuteStepsRecord,
   type ActiveMinuteRecord,
+  type ActivityLabel,
   type StandHourRecord,
   type StepsRecord,
   type StoredSleepRow,
@@ -434,6 +435,18 @@ export class PulseDatabase implements PulseDataReader {
     userId = DEFAULT_USER_ID,
   ): Map<string, number> {
     return this.metrics.getStandHoursByDateRange(startDate, endDate, userId);
+  }
+
+  getActivityLabelsByDateRange(
+    startDate: string,
+    endDate: string,
+    userId = DEFAULT_USER_ID,
+  ): ActivityLabel[] {
+    return this.metrics.getActivityLabelsByDateRange(startDate, endDate, userId);
+  }
+
+  saveActivityLabel(label: ActivityLabel, userId = DEFAULT_USER_ID): void {
+    this.metrics.saveActivityLabel(label, userId);
   }
 
   getWorkoutsByDateRange(
