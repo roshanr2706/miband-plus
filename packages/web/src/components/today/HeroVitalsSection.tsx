@@ -1,15 +1,137 @@
-import { Activity, Footprints, Heart, Wind } from 'lucide-react';
-import { memo } from 'react';
+import { ChevronRight } from 'lucide-react';
+import { memo, type ReactNode } from 'react';
 import { formatMinutes, type Lang, useCopy } from '../../lib/i18n';
 import type { DailyOverview } from '../../lib/types';
 import { recoveryZoneHex } from '../../lib/zones';
-import { GaugeRing } from '../GaugeRing';
 import { InfoTip } from '../InfoTip';
 
 interface HeroVitalsSectionProps {
   lang: Lang;
   data: DailyOverview | null;
   loading: boolean;
+}
+
+const STRAIN_HEX = '#1096ed';
+const SLEEP_HEX = '#8baac4';
+
+function scrollToSection(id: string) {
+  const el = typeof document !== 'undefined' ? document.getElementById(id) : null;
+  el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function RecoveryRing({ value, color }: { value: number | null; color: string }) {
+  const size = 200;
+  const stroke = 10;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const hasValue = value != null && Number.isFinite(value);
+  const pct = hasValue ? Math.max(0, Math.min(1, value / 100)) : 0;
+  return (
+    <svg viewBox={`0 0 ${size} ${size}`} className="h-full w-full -rotate-90" aria-hidden="true">
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={radius}
+        fill="none"
+        stroke="var(--gauge-track)"
+        strokeWidth={stroke}
+      />
+      {pct > 0 && (
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - pct)}
+          style={{ transition: 'stroke-dashoffset 600ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+        />
+      )}
+    </svg>
+  );
+}
+
+/** One of the two secondary scores (strain, sleep) under the recovery ring. */
+function ScoreLine({
+  label,
+  value,
+  detail,
+  pct,
+  color,
+  onClick,
+}: {
+  label: string;
+  value: string;
+  detail?: string;
+  pct: number | null;
+  color: string;
+  onClick: () => void;
+}) {
+  const width = pct == null ? 0 : Math.max(0, Math.min(100, pct));
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group flex w-full flex-col gap-2 py-3 text-left"
+    >
+      <span className="flex w-full items-baseline justify-between gap-2">
+        <span className="section-title">{label}</span>
+        <span className="flex items-baseline gap-1.5">
+          <span className="num text-[26px] font-semibold leading-none text-zinc-900 dark:text-zinc-50">
+            {value}
+          </span>
+          <ChevronRight className="h-3.5 w-3.5 self-center text-zinc-400 transition-transform group-hover:translate-x-0.5 dark:text-zinc-600" />
+        </span>
+      </span>
+      <span className="block h-1 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+        <span
+          className="block h-full rounded-full"
+          style={{ width: `${width}%`, backgroundColor: color, transition: 'width 600ms ease-out' }}
+        />
+      </span>
+      {detail && (
+        <span className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">{detail}</span>
+      )}
+    </button>
+  );
+}
+
+/** A cell of the 2×2 vitals grid. */
+function VitalCell({
+  label,
+  tip,
+  value,
+  unit,
+  children,
+  className = '',
+}: {
+  label: string;
+  tip?: ReactNode;
+  value: string;
+  unit?: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={`flex min-w-0 flex-col justify-between gap-2 p-4 ${className}`}>
+      <div className="flex items-center gap-1">
+        <span className="section-title">{label}</span>
+        {tip}
+      </div>
+      <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+        <span className="num text-[30px] font-semibold leading-none text-zinc-900 dark:text-zinc-50">
+          {value}
+        </span>
+        {unit && <span className="text-xs text-zinc-500 dark:text-zinc-400">{unit}</span>}
+      </div>
+      <div className="min-h-[16px] text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+        {children}
+      </div>
+    </div>
+  );
 }
 
 export const HeroVitalsSection = memo(function HeroVitalsSection({
@@ -20,16 +142,16 @@ export const HeroVitalsSection = memo(function HeroVitalsSection({
   const t = useCopy(lang);
   const stepGoal = data?.stepGoal && data.stepGoal > 0 ? data.stepGoal : 8000;
 
-  const recoveryColor = data ? recoveryZoneHex(data.recovery.zone) : '#71717a';
+  const recoveryColor = data ? recoveryZoneHex(data.recovery.zone) : '#40464e';
 
-  const recoveryPillCls =
+  const zoneTextCls =
     data?.recovery.zone === 'green'
-      ? 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
+      ? 'text-emerald-600 dark:text-emerald-400'
       : data?.recovery.zone === 'yellow'
-        ? 'bg-amber-500/15 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'
+        ? 'text-amber-600 dark:text-amber-400'
         : data?.recovery.zone === 'red'
-          ? 'bg-rose-500/15 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400'
-          : 'bg-zinc-500/15 text-zinc-600 dark:bg-zinc-500/15 dark:text-zinc-400';
+          ? 'text-rose-600 dark:text-rose-400'
+          : 'text-zinc-500 dark:text-zinc-400';
 
   const zoneText = !data
     ? '—'
@@ -43,193 +165,175 @@ export const HeroVitalsSection = memo(function HeroVitalsSection({
             ? t.zonePending
             : t.zoneCalibrating;
 
+  const recoveryScore = data?.recovery.score ?? null;
+  const hasRecovery = recoveryScore != null && Number.isFinite(recoveryScore);
+
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-      <div className="flex flex-col justify-between rounded-3xl border border-zinc-200/90 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-zinc-900/75 dark:shadow-lg md:p-6 lg:col-span-7">
-        <div className="grid grid-cols-3 gap-2 sm:gap-4">
-          <GaugeRing
-            value={data?.recovery.score ?? null}
-            label={t.recovery}
-            sublabel={
-              data?.recovery.score != null && data.recovery.calibrating
-                ? t.calibratingShort
-                : undefined
-            }
-            color={recoveryColor}
-          />
-          <GaugeRing
-            value={data ? data.strain.strainPct : null}
-            label={t.strain}
-            sublabel={data ? `${data.strain.strainIndex.toFixed(1)} / 21` : undefined}
-            color="#06b6d4"
-          />
-          <GaugeRing
-            value={data?.sleep.score ?? null}
-            label={t.sleep}
-            sublabel={
-              data && data.sleep.durationMin > 0 ? formatMinutes(data.sleep.durationMin) : undefined
-            }
-            color="#6366f1"
-          />
-        </div>
-        <div className="mt-4 flex items-center justify-center">
-          <span className={`rounded-full px-3 py-1 text-xs font-medium ${recoveryPillCls}`}>
-            {loading && !data ? '...' : zoneText}
-          </span>
-        </div>
-      </div>
-
-      {/* Vitals Grid: 2x2 on phones & desktop sidebar, 4-across on foldable/tablet (equal height cards) */}
-      <div
-        data-vitals-grid="true"
-        className="grid grid-cols-2 auto-rows-fr gap-3 md:grid-cols-4 lg:col-span-5 lg:grid-cols-2"
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:gap-4">
+      {/* Recovery leads; strain and sleep sit underneath as two smaller lines */}
+      <section
+        aria-label={t.recovery}
+        className="rounded-2xl bg-white px-5 pb-2 pt-6 dark:bg-zinc-900 md:px-6 lg:col-span-7"
       >
-        <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none">
-          <div>
-            <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-              <span className="flex items-center gap-1">
-                {t.hrv}
-                <InfoTip text={t.tipHrv} align="left" />
+        <button
+          type="button"
+          onClick={() => scrollToSection('today-recovery')}
+          className="mx-auto flex w-full flex-col items-center"
+        >
+          <div className="relative aspect-square w-full max-w-[200px]">
+            <RecoveryRing value={recoveryScore} color={recoveryColor} />
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span className="section-title">{t.recovery}</span>
+              <span className="num mt-1 text-[64px] font-semibold leading-none text-zinc-900 dark:text-zinc-50">
+                {hasRecovery ? Math.round(recoveryScore) : '—'}
+                {hasRecovery && (
+                  <span className="ml-0.5 align-top text-2xl text-zinc-500 dark:text-zinc-400">
+                    %
+                  </span>
+                )}
               </span>
-              <Activity className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-            </div>
-            <div className="mt-2.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-2xl font-bold leading-none text-zinc-900 dark:text-zinc-50">
-                {data?.hrvMs != null ? data.hrvMs : '—'}
-              </span>
-              {data?.hrvMs != null && (
-                <span className="text-xs text-zinc-500 dark:text-zinc-400">ms</span>
-              )}
-            </div>
-          </div>
-          <div className="mt-2 text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
-            {data?.recovery.hrvDeltaPct != null ? (
-              <span
-                className={
-                  data.recovery.hrvDeltaPct >= 0
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-rose-600 dark:text-rose-400'
-                }
-              >
-                {data.recovery.hrvDeltaPct >= 0 ? '+' : ''}
-                {data.recovery.hrvDeltaPct}% · {t.baseline}{' '}
-                <span className="whitespace-nowrap">{data.recovery.hrvBaseline?.mean} ms</span>
-              </span>
-            ) : (
-              <span>—</span>
-            )}
-          </div>
-        </div>
-
-        <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none">
-          <div>
-            <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-              <span className="flex items-center gap-1">
-                {t.rhr}
-                <InfoTip text={t.tipRhr} align="right" />
-              </span>
-              <Heart className="h-4 w-4 text-rose-500 dark:text-rose-400" />
-            </div>
-            <div className="mt-2.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-2xl font-bold leading-none text-zinc-900 dark:text-zinc-50">
-                {data?.restingHrBpm != null ? data.restingHrBpm : '—'}
-              </span>
-              {data?.restingHrBpm != null && (
-                <span className="text-xs text-zinc-500 dark:text-zinc-400">bpm</span>
-              )}
-            </div>
-          </div>
-          <div className="mt-2 text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
-            {data?.recovery.rhrDeltaBpm != null ? (
-              <span
-                className={
-                  data.recovery.rhrDeltaBpm <= 0
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-amber-600 dark:text-amber-400'
-                }
-              >
-                {data.recovery.rhrDeltaBpm > 0 ? '+' : ''}
-                {data.recovery.rhrDeltaBpm} bpm · {t.baseline}{' '}
-                <span className="whitespace-nowrap">{data.recovery.rhrBaseline?.mean} bpm</span>
-              </span>
-            ) : (
-              <span>—</span>
-            )}
-          </div>
-        </div>
-
-        <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none">
-          <div>
-            <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-              <span>{t.spo2}</span>
-              <Wind className="h-4 w-4 text-sky-500 dark:text-sky-400" />
-            </div>
-            <div className="mt-2.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-2xl font-bold leading-none text-zinc-900 dark:text-zinc-50">
-                {data?.spo2Avg != null ? data.spo2Avg : '—'}
-              </span>
-              {data?.spo2Avg != null && (
-                <span className="text-xs text-zinc-500 dark:text-zinc-400">%</span>
-              )}
-            </div>
-          </div>
-          <div className="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-            {data?.spo2Avg == null ? (
-              <span>—</span>
-            ) : data.spo2Avg >= 95 ? (
-              <span className="text-sky-600 dark:text-sky-400">{t.spo2NormalNote}</span>
-            ) : (
-              <span className="text-amber-600 dark:text-amber-400">{t.spo2LowNote}</span>
-            )}
-          </div>
-        </div>
-
-        <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none">
-          <div>
-            <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-              <span>{t.steps}</span>
-              <Footprints className="h-4 w-4 text-amber-500 dark:text-amber-400" />
-            </div>
-            <div className="mt-2.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 tabular-nums">
-              <span className="text-2xl font-bold leading-none text-zinc-900 dark:text-zinc-50">
-                {data ? data.steps.toLocaleString() : '—'}
-              </span>
-              {data && (
-                <span className="whitespace-nowrap text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                  / {stepGoal.toLocaleString()}
+              {hasRecovery && data?.recovery.calibrating && (
+                <span className="mt-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                  {t.calibratingShort}
                 </span>
               )}
             </div>
           </div>
-          <div className="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
-            {data ? (
-              <>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
-                  <div
-                    className={`h-full rounded-full ${
-                      data.steps >= stepGoal ? 'bg-emerald-500' : 'bg-amber-500 dark:bg-amber-400'
-                    }`}
-                    style={{ width: `${Math.min(100, (data.steps / stepGoal) * 100)}%` }}
-                  />
-                </div>
-                <div className="mt-1.5">
-                  {data.steps >= stepGoal ? (
-                    <span className="text-emerald-600 dark:text-emerald-400">
-                      {t.stepGoalReached} · {Math.round((data.steps / stepGoal) * 100)}%
-                    </span>
-                  ) : (
-                    <span className="text-amber-600 dark:text-amber-400">
-                      {Math.round((data.steps / stepGoal) * 100)}% ·{' '}
-                      {t.stepGoalRemaining.replace('{n}', (stepGoal - data.steps).toLocaleString())}
-                    </span>
-                  )}
-                </div>
-              </>
-            ) : (
-              <span>—</span>
-            )}
-          </div>
+          <span className={`mt-4 text-center text-sm font-semibold ${zoneTextCls}`}>
+            {loading && !data ? '...' : zoneText}
+          </span>
+        </button>
+
+        <div className="mt-4 grid grid-cols-2 gap-5 border-t border-zinc-200 dark:border-zinc-800">
+          <ScoreLine
+            label={t.strain}
+            value={data ? data.strain.strainIndex.toFixed(1) : '—'}
+            detail={data ? `/ 21 · ${Math.round(data.strain.strainPct)}%` : undefined}
+            pct={data ? data.strain.strainPct : null}
+            color={STRAIN_HEX}
+            onClick={() => scrollToSection('today-strain')}
+          />
+          <ScoreLine
+            label={t.sleep}
+            value={data?.sleep.score != null ? `${Math.round(data.sleep.score)}%` : '—'}
+            detail={
+              data && data.sleep.durationMin > 0 ? formatMinutes(data.sleep.durationMin) : undefined
+            }
+            pct={data?.sleep.score ?? null}
+            color={SLEEP_HEX}
+            onClick={() => scrollToSection('today-sleep')}
+          />
         </div>
+      </section>
+
+      {/* Vitals: one surface, hairline dividers instead of four floating cards */}
+      <div
+        data-vitals-grid="true"
+        className="grid grid-cols-2 overflow-hidden rounded-2xl bg-white dark:bg-zinc-900 md:grid-cols-4 lg:col-span-5 lg:grid-cols-2"
+      >
+        <VitalCell
+          className="border-b border-r border-zinc-200 dark:border-zinc-800 md:border-b-0 lg:border-b"
+          label={t.hrv}
+          tip={<InfoTip text={t.tipHrv} align="left" />}
+          value={data?.hrvMs != null ? String(data.hrvMs) : '—'}
+          unit={data?.hrvMs != null ? 'ms' : undefined}
+        >
+          {data?.recovery.hrvDeltaPct != null ? (
+            <span>
+              <span
+                className={
+                  data.recovery.hrvDeltaPct >= 0
+                    ? 'font-medium text-emerald-600 dark:text-emerald-400'
+                    : 'font-medium text-rose-600 dark:text-rose-400'
+                }
+              >
+                {data.recovery.hrvDeltaPct >= 0 ? '+' : ''}
+                {data.recovery.hrvDeltaPct}%
+              </span>{' '}
+              · {t.baseline}{' '}
+              <span className="whitespace-nowrap">{data.recovery.hrvBaseline?.mean} ms</span>
+            </span>
+          ) : (
+            <span>—</span>
+          )}
+        </VitalCell>
+
+        <VitalCell
+          className="border-b border-zinc-200 dark:border-zinc-800 md:border-b-0 md:border-r lg:border-b lg:border-r-0"
+          label={t.rhr}
+          tip={<InfoTip text={t.tipRhr} align="right" />}
+          value={data?.restingHrBpm != null ? String(data.restingHrBpm) : '—'}
+          unit={data?.restingHrBpm != null ? 'bpm' : undefined}
+        >
+          {data?.recovery.rhrDeltaBpm != null ? (
+            <span>
+              <span
+                className={
+                  data.recovery.rhrDeltaBpm <= 0
+                    ? 'font-medium text-emerald-600 dark:text-emerald-400'
+                    : 'font-medium text-amber-600 dark:text-amber-400'
+                }
+              >
+                {data.recovery.rhrDeltaBpm > 0 ? '+' : ''}
+                {data.recovery.rhrDeltaBpm} bpm
+              </span>{' '}
+              · {t.baseline}{' '}
+              <span className="whitespace-nowrap">{data.recovery.rhrBaseline?.mean} bpm</span>
+            </span>
+          ) : (
+            <span>—</span>
+          )}
+        </VitalCell>
+
+        <VitalCell
+          className="border-r border-zinc-200 dark:border-zinc-800"
+          label={t.spo2}
+          value={data?.spo2Avg != null ? String(data.spo2Avg) : '—'}
+          unit={data?.spo2Avg != null ? '%' : undefined}
+        >
+          {data?.spo2Avg == null ? (
+            <span>—</span>
+          ) : data.spo2Avg >= 95 ? (
+            <span>{t.spo2NormalNote}</span>
+          ) : (
+            <span className="font-medium text-amber-600 dark:text-amber-400">
+              {t.spo2LowNote}
+            </span>
+          )}
+        </VitalCell>
+
+        <VitalCell
+          label={t.steps}
+          value={data ? data.steps.toLocaleString() : '—'}
+          unit={data ? `/ ${stepGoal.toLocaleString()}` : undefined}
+        >
+          {data ? (
+            <>
+              <div className="h-1 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                <div
+                  className={`h-full rounded-full ${
+                    data.steps >= stepGoal ? 'bg-emerald-500' : 'bg-zinc-500 dark:bg-zinc-400'
+                  }`}
+                  style={{ width: `${Math.min(100, (data.steps / stepGoal) * 100)}%` }}
+                />
+              </div>
+              <div className="mt-1.5">
+                {data.steps >= stepGoal ? (
+                  <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                    {t.stepGoalReached} · {Math.round((data.steps / stepGoal) * 100)}%
+                  </span>
+                ) : (
+                  <span>
+                    {Math.round((data.steps / stepGoal) * 100)}% ·{' '}
+                    {t.stepGoalRemaining.replace('{n}', (stepGoal - data.steps).toLocaleString())}
+                  </span>
+                )}
+              </div>
+            </>
+          ) : (
+            <span>—</span>
+          )}
+        </VitalCell>
       </div>
     </div>
   );

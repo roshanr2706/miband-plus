@@ -86,9 +86,9 @@ export function AppUpdateAndPrivacyCard({
     : null;
 
   return (
-    <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none md:col-span-2 md:p-5">
+    <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:col-span-2 md:p-5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+        <h3 className="section-title flex min-w-0 items-center gap-1.5">
           <Download className="h-3.5 w-3.5 shrink-0 text-cyan-600 dark:text-cyan-400" />
           <span className="truncate">{t.updateSectionTitle}</span>
         </h3>
@@ -208,7 +208,7 @@ export function AppUpdateAndPrivacyCard({
       )}
 
       {!IS_DEMO_MODE && isAnalyticsBuildEnabled() && (
-        <div className="mt-3.5 flex items-start justify-between gap-3 border-t border-zinc-200/80 pt-3 dark:border-white/8">
+        <div className="mt-3.5 flex items-start justify-between gap-3 border-t border-zinc-200/80 pt-3 dark:border-transparent">
           <div className="min-w-0">
             <div className="text-xs font-medium text-zinc-800 dark:text-zinc-200">
               {t.analyticsToggleTitle}
@@ -243,7 +243,7 @@ export function AppUpdateAndPrivacyCard({
             }`}
           >
             <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
                 analyticsEnabled ? 'translate-x-6' : 'translate-x-1'
               }`}
             />

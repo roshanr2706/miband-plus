@@ -32,7 +32,7 @@ export function TrendsView({ lang, trends, days, loading = false, onChangeDays }
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+        <h2 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
           {t.trendsTitle}
         </h2>
         <DayRangeToggle days={days} onChangeDays={onChangeDays} />
@@ -51,9 +51,9 @@ export function TrendsView({ lang, trends, days, loading = false, onChangeDays }
         />
 
         {/* Recovery vs Strain (Hero full-width chart on desktop) */}
-        <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none md:p-5 lg:col-span-2">
+        <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5 lg:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+            <h3 className="section-title flex items-center gap-1.5">
               <span>{t.recoveryStrainTitle}</span>
               <InfoTip text={t.tipRecoveryStrain} align="left" />
             </h3>
@@ -82,9 +82,9 @@ export function TrendsView({ lang, trends, days, loading = false, onChangeDays }
         </div>
 
         {/* HRV Trend */}
-        <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none md:p-5">
+        <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+            <h3 className="section-title flex items-center gap-1.5">
               <span>{t.hrvTrendTitle}</span>
               <InfoTip text={t.tipHrvTrend} align="left" />
             </h3>
@@ -110,11 +110,11 @@ export function TrendsView({ lang, trends, days, loading = false, onChangeDays }
                         : t.hrvStatusCalibrating;
               const statusCls =
                 hs.status === 'balanced'
-                  ? 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                  ? 'text-emerald-700 dark:text-emerald-300'
                   : hs.status === 'low'
-                    ? 'bg-rose-500/15 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
+                    ? 'text-rose-700 dark:text-rose-300'
                     : hs.status === 'unbalanced_low' || hs.status === 'unbalanced_high'
-                      ? 'bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'
+                      ? 'text-amber-700 dark:text-amber-300'
                       : 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300';
               return (
                 <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
@@ -147,9 +147,9 @@ export function TrendsView({ lang, trends, days, loading = false, onChangeDays }
         </div>
 
         {/* RHR Trend */}
-        <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none md:p-5">
+        <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+            <h3 className="section-title flex items-center gap-1.5">
               <span>{t.rhrTrendTitle}</span>
               <InfoTip text={t.tipRhrTrend} align="left" />
             </h3>
@@ -174,10 +174,10 @@ export function TrendsView({ lang, trends, days, loading = false, onChangeDays }
 
         {/* Daily Stress Trend & Next-Day HRV Correlation */}
         {trends && trends.points.some((p) => p.stressAvg != null && p.stressAvg > 0) && (
-          <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none md:p-5 lg:col-span-2">
+          <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5 lg:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+                <h3 className="section-title flex items-center gap-1.5">
                   <Brain className="h-3.5 w-3.5 shrink-0 text-sky-500 dark:text-sky-400" />
                   <span>{t.stressTrendTitle}</span>
                   <InfoTip

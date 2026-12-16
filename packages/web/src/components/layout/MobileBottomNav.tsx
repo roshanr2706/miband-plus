@@ -19,7 +19,7 @@ export const MobileBottomNav = memo(function MobileBottomNav({
   return (
     <nav
       aria-label="Primary"
-      className="safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-zinc-200/85 bg-white dark:border-white/10 dark:bg-zinc-950 md:hidden"
+      className="safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950 md:hidden"
     >
       <div className="mx-auto grid max-w-lg grid-cols-4 px-2 pt-1.5">
         {navItems.map((item) => {
@@ -31,19 +31,19 @@ export const MobileBottomNav = memo(function MobileBottomNav({
               type="button"
               aria-current={active ? 'page' : undefined}
               onClick={() => onSelectTab(item.id)}
-              className={`flex flex-col items-center gap-0.5 py-1 text-[11px] font-medium transition active:scale-95 ${
+              className={`relative flex flex-col items-center gap-1 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.08em] transition active:scale-95 ${
                 active
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
+                  ? 'text-zinc-900 dark:text-zinc-50'
+                  : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-500 dark:hover:text-zinc-300'
               }`}
             >
               <span
-                className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
-                  active ? 'bg-emerald-500/12 dark:bg-emerald-400/15' : 'bg-transparent'
+                aria-hidden="true"
+                className={`absolute -top-1.5 h-0.5 w-8 rounded-full transition-colors ${
+                  active ? 'bg-zinc-900 dark:bg-zinc-50' : 'bg-transparent'
                 }`}
-              >
-                <Icon className="h-[18px] w-[18px]" />
-              </span>
+              />
+              <Icon className="h-5 w-5" strokeWidth={active ? 2.2 : 1.8} />
               <span>{item.label}</span>
             </button>
           );

@@ -154,7 +154,7 @@ export const SleepStagesCard = memo(function SleepStagesCard({
   return (
     <Card className="flex h-full flex-col justify-between">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+        <h3 className="section-title flex items-center gap-1.5">
           <Moon className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
           {t.sleepStages}
         </h3>
@@ -270,7 +270,7 @@ export const SleepStagesCard = memo(function SleepStagesCard({
             </span>
           </div>
           {(naps.length > 0 || tiles.length > 0) && (
-            <div className="mt-3 space-y-2 border-t border-zinc-200/70 pt-3 dark:border-white/8">
+            <div className="mt-3 space-y-2 border-t border-zinc-200/70 pt-3 dark:border-transparent">
               {naps.length > 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-amber-500/10 px-3 py-2 text-xs tabular-nums dark:bg-amber-400/10">
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">

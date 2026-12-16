@@ -96,45 +96,47 @@ export function TodayView({
 
   return (
     <div className="space-y-4">
-      {/* Date header & sync button */}
+      {/* Date header: one pill with previous / date / next, sync on the right */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <button
-            type="button"
-            aria-label={t.swipePrevDay}
-            onClick={() => onShiftDate(-1)}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-700 shadow-xs hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:shadow-none dark:hover:bg-zinc-800"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <DatePickerPopover
-            lang={lang}
-            selectedDate={selectedDate}
-            todayDate={todayDate}
-            isToday={isToday}
-            label={(() => {
-              const datePart = (selectedDate || data?.date || '').slice(5);
-              if (isToday) return datePart ? `${t.today} · ${datePart}` : t.today;
-              return selectedDate || data?.date || '—';
-            })()}
-            dayZones={dayZones}
-            onSelectDate={onSelectDate}
-            onGoToday={onGoToday}
-          />
-          <button
-            type="button"
-            aria-label={t.swipeNextDay}
-            disabled={isToday}
-            onClick={() => onShiftDate(1)}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-700 shadow-xs hover:bg-zinc-100 disabled:opacity-30 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:shadow-none dark:hover:bg-zinc-800"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex items-center gap-0.5 rounded-full bg-white px-1 dark:bg-zinc-900">
+            <button
+              type="button"
+              aria-label={t.swipePrevDay}
+              onClick={() => onShiftDate(-1)}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-50"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <DatePickerPopover
+              lang={lang}
+              selectedDate={selectedDate}
+              todayDate={todayDate}
+              isToday={isToday}
+              label={(() => {
+                const datePart = (selectedDate || data?.date || '').slice(5);
+                if (isToday) return datePart ? `${t.today} · ${datePart}` : t.today;
+                return selectedDate || data?.date || '—';
+              })()}
+              dayZones={dayZones}
+              onSelectDate={onSelectDate}
+              onGoToday={onGoToday}
+            />
+            <button
+              type="button"
+              aria-label={t.swipeNextDay}
+              disabled={isToday}
+              onClick={() => onShiftDate(1)}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-900 disabled:opacity-30 dark:text-zinc-400 dark:hover:text-zinc-50"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
           {!isToday && (
             <button
               type="button"
               onClick={onGoToday}
-              className="flex h-9 shrink-0 items-center whitespace-nowrap rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:border-emerald-400/25 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
+              className="flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-2 text-xs font-semibold text-zinc-700 underline decoration-zinc-400 underline-offset-4 hover:text-zinc-900 dark:text-zinc-300 dark:decoration-zinc-600 dark:hover:text-zinc-50"
             >
               {t.backToToday}
             </button>
@@ -145,14 +147,10 @@ export function TodayView({
           onClick={onSyncNow}
           disabled={syncing}
           aria-label={syncing ? t.syncing : t.syncNow}
-          className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 shadow-xs hover:bg-zinc-100 disabled:opacity-50 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 dark:shadow-none dark:hover:bg-zinc-800"
+          title={syncing ? t.syncing : t.syncNow}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-zinc-600 hover:bg-white hover:text-zinc-900 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-50"
         >
-          <RefreshCw
-            className={`h-3.5 w-3.5 ${syncing ? 'animate-spin text-emerald-600 dark:text-emerald-400' : ''}`}
-          />
-          <span className={!isToday ? 'hidden sm:inline' : ''}>
-            {syncing ? t.syncing : t.syncNow}
-          </span>
+          <RefreshCw className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`} />
         </button>
       </div>
 
@@ -200,17 +198,25 @@ export function TodayView({
               onGoToday={onGoToday}
             />
 
-            {data?.targetStrain && <TargetStrainCard lang={lang} target={data.targetStrain} />}
+            {data?.targetStrain && (
+              <div id="today-strain" className="scroll-mt-20">
+                <TargetStrainCard lang={lang} target={data.targetStrain} />
+              </div>
+            )}
 
             {data && (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <RecoveryBreakdownCard lang={lang} data={data} />
-                <SleepStagesCard
-                  lang={lang}
-                  sleep={data.sleep}
-                  sleepWindow={data.sleepWindow}
-                  onGoSettings={onGoSettings}
-                />
+                <div id="today-recovery" className="scroll-mt-20">
+                  <RecoveryBreakdownCard lang={lang} data={data} />
+                </div>
+                <div id="today-sleep" className="scroll-mt-20">
+                  <SleepStagesCard
+                    lang={lang}
+                    sleep={data.sleep}
+                    sleepWindow={data.sleepWindow}
+                    onGoSettings={onGoSettings}
+                  />
+                </div>
               </div>
             )}
 

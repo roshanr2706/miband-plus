@@ -123,7 +123,7 @@ export const RecoveryBreakdownCard = memo(function RecoveryBreakdownCard({
   return (
     <Card className="flex h-full flex-col justify-between">
       <div>
-        <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+        <h3 className="section-title flex items-center gap-1.5">
           <span>{t.recoveryBreakdown}</span>
           <InfoTip text={t.tipRecoveryBreakdown} align="left" />
         </h3>

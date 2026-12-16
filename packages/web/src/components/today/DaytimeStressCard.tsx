@@ -21,10 +21,10 @@ export const DaytimeStressCard = memo(function DaytimeStressCard({
 
   const balanceCls =
     st.balanceStatus === 'restorative'
-      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+      ? 'text-emerald-700 dark:text-emerald-400'
       : st.balanceStatus === 'strained'
-        ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
-        : 'bg-sky-500/15 text-sky-700 dark:text-sky-300';
+        ? 'text-rose-700 dark:text-rose-300'
+        : 'text-sky-700 dark:text-sky-300';
   const balanceText =
     st.balanceStatus === 'restorative'
       ? t.stressBalanceRestorative
@@ -80,7 +80,7 @@ export const DaytimeStressCard = memo(function DaytimeStressCard({
       <div>
         <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+            <h3 className="section-title flex items-center gap-1.5">
               <Brain className="h-3.5 w-3.5 shrink-0 text-sky-500 dark:text-sky-400" />
               <span>{t.daytimeStressTitle}</span>
               <InfoTip text={isAutonomic ? t.tipDaytimeStressAutonomic : t.tipDaytimeStress} align="left" />

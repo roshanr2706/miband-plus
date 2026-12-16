@@ -47,7 +47,7 @@ export function LanguageSwitcher({
         title={`${t.language}: ${current.nativeLabel}`}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-zinc-200 bg-white font-medium text-zinc-700 shadow-xs transition active:scale-95 hover:bg-zinc-100 hover:text-zinc-900 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:shadow-none dark:hover:bg-zinc-800 dark:hover:text-zinc-50 ${heightCls}`}
+        className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-zinc-200 bg-white font-medium text-zinc-700 transition active:scale-95 hover:bg-zinc-100 hover:text-zinc-900 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:shadow-none dark:hover:bg-zinc-800 dark:hover:text-zinc-50 ${heightCls}`}
       >
         <Globe className="h-3.5 w-3.5 shrink-0 text-zinc-500 dark:text-zinc-400" />
         <span>{current.shortLabel}</span>
@@ -62,7 +62,7 @@ export function LanguageSwitcher({
         <div
           role="menu"
           aria-label={t.language}
-          className={`absolute ${alignCls} ${menuTopCls} z-50 max-h-64 min-w-[152px] overflow-y-auto rounded-xl border border-zinc-200/90 bg-white/95 p-1 shadow-xl shadow-zinc-900/10 backdrop-blur-md dark:border-white/10 dark:bg-zinc-900/95 dark:shadow-black/50`}
+          className={`absolute ${alignCls} ${menuTopCls} z-50 max-h-64 min-w-[152px] overflow-y-auto rounded-xl border border-transparent bg-white/95 p-1 shadow-xl shadow-zinc-900/10 backdrop-blur-md dark:border-white/10 dark:bg-zinc-900/95 dark:shadow-black/50`}
         >
           {SUPPORTED_LANGUAGES.map((option) => {
             const active = option.code === lang;

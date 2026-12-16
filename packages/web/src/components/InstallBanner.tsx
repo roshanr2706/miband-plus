@@ -116,7 +116,7 @@ export function InstallBanner({
         : t.installBannerGeneric;
 
   return (
-    <div className="mb-4 rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/10 via-white to-cyan-500/10 p-3.5 shadow-xs dark:border-emerald-400/20 dark:via-zinc-900/90 dark:shadow-none">
+    <div className="mb-4 rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/10 via-white to-cyan-500/10 p-3.5 dark:border-emerald-400/20 dark:via-zinc-900/90 dark:shadow-none">
       <div className="flex items-start gap-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 ring-1 ring-emerald-500/30 dark:ring-emerald-400/30">
           {isIos && !isIosNonSafari && !deferredPrompt ? (
@@ -140,7 +140,7 @@ export function InstallBanner({
             <button
               type="button"
               onClick={() => void handleInstallClick()}
-              className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-500 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
+              className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
             >
               <Download className="h-3.5 w-3.5" />
               {t.installBannerBtn}

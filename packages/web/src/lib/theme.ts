@@ -3,6 +3,7 @@ import { getLocalApiAdapter } from './localAdapter';
 export type Theme = 'light' | 'dark';
 
 const THEME_KEY = 'miband_pulse_theme_v1';
+const FOLLOW_SYSTEM_THEME: boolean = false;
 
 export function resolveInitialTheme(): Theme {
   if (typeof window === 'undefined') return 'dark';
@@ -14,7 +15,8 @@ export function resolveInitialTheme(): Theme {
   } catch {
     // ignore storage access errors
   }
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  // Personal build: dark is the default until the user picks a theme in Settings.
+  return 'dark';
 }
 
 export function applyTheme(theme: Theme, persist = true): void {
@@ -22,7 +24,7 @@ export function applyTheme(theme: Theme, persist = true): void {
   document.documentElement.classList.toggle('dark', isDark);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute('content', isDark ? '#09090b' : '#f4f4f5');
+    meta.setAttribute('content', isDark ? '#0e1012' : '#eef0f3');
   }
   getLocalApiAdapter()?.onThemeChange?.(theme);
   if (persist) {
@@ -35,6 +37,9 @@ export function applyTheme(theme: Theme, persist = true): void {
 }
 
 export function subscribeSystemTheme(onChange: (theme: Theme) => void): () => void {
+  // Personal build: the app stays dark unless the user switches it in Settings, so the
+  // system light/dark setting is not followed.
+  if (FOLLOW_SYSTEM_THEME === false) return () => {};
   const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
   if (!mq) return () => {};
   const handler = (e: MediaQueryListEvent) => {

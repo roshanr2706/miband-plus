@@ -106,7 +106,7 @@ export const WorkoutsCard = memo(function WorkoutsCard({
   return (
     <Card className="lg:col-span-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+        <h3 className="section-title flex items-center gap-1.5">
           <Timer className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
           <span>{compact ? t.todayWorkoutsTitle : t.workoutsTitle}</span>
         </h3>
@@ -134,7 +134,7 @@ export const WorkoutsCard = memo(function WorkoutsCard({
                 className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                   active
                     ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-500/20 dark:text-emerald-300'
-                    : 'border-zinc-200/90 bg-zinc-50 text-zinc-600 hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900/70 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200'
+                    : 'border-transparent bg-zinc-50 text-zinc-600 hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200'
                 }`}
               >
                 <span>{opt.label}</span>
@@ -151,7 +151,7 @@ export const WorkoutsCard = memo(function WorkoutsCard({
             <div className="truncate text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
               {t.totalDurationLabel}
             </div>
-            <div className="mt-1.5 whitespace-nowrap text-base font-bold leading-none tabular-nums text-zinc-900 dark:text-zinc-100 sm:text-xl">
+            <div className="num mt-1.5 whitespace-nowrap text-xl font-semibold leading-none text-zinc-900 dark:text-zinc-100">
               {formatDurationSec(totalSec)}
             </div>
           </div>
@@ -212,7 +212,7 @@ export const WorkoutsCard = memo(function WorkoutsCard({
             })}
           </div>
           {!compact && totalPages > 1 && (
-            <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-zinc-200/80 pt-3 dark:border-white/8">
+            <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-zinc-200/80 pt-3 dark:border-transparent">
               <span className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
                 {startIdx + 1}–{Math.min(startIdx + PAGE_SIZE, filteredWorkouts.length)} /{' '}
                 {filteredWorkouts.length}
@@ -222,7 +222,7 @@ export const WorkoutsCard = memo(function WorkoutsCard({
                   type="button"
                   disabled={safePage <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="flex h-8 items-center gap-1 rounded-full border border-zinc-200 bg-white px-3 text-[11px] font-medium text-zinc-700 shadow-xs hover:bg-zinc-100 disabled:opacity-35 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 dark:shadow-none dark:hover:bg-zinc-800"
+                  className="flex h-8 items-center gap-1 rounded-full border border-zinc-200 bg-white px-3 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-35 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 dark:shadow-none dark:hover:bg-zinc-800"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                   <span>{t.prevPage}</span>
@@ -231,7 +231,7 @@ export const WorkoutsCard = memo(function WorkoutsCard({
                   type="button"
                   disabled={safePage >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="flex h-8 items-center gap-1 rounded-full border border-zinc-200 bg-white px-3 text-[11px] font-medium text-zinc-700 shadow-xs hover:bg-zinc-100 disabled:opacity-35 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 dark:shadow-none dark:hover:bg-zinc-800"
+                  className="flex h-8 items-center gap-1 rounded-full border border-zinc-200 bg-white px-3 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-35 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 dark:shadow-none dark:hover:bg-zinc-800"
                 >
                   <span>{t.nextPage}</span>
                   <ChevronRight className="h-3.5 w-3.5" />

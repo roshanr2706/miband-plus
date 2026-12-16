@@ -1,4 +1,4 @@
-import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDismissableOverlay } from '../hooks/useDismissableOverlay';
@@ -168,10 +168,9 @@ export function DatePickerPopover({
         aria-label={t.selectDate}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-200 bg-white px-3 text-sm font-semibold text-zinc-900 shadow-xs transition-colors hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100 dark:shadow-none dark:hover:bg-zinc-800"
+        className="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-zinc-900 transition-colors hover:text-zinc-600 dark:text-zinc-50 dark:hover:text-zinc-300"
       >
-        <Calendar className="h-3.5 w-3.5 shrink-0 text-zinc-400 dark:text-zinc-500" />
-        <span className="tabular-nums">{label}</span>
+                <span className="tabular-nums">{label}</span>
       </button>
 
       {open &&

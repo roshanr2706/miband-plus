@@ -218,10 +218,10 @@ export function PullToRefresh({
         className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-center will-change-transform"
       >
         <div
-          className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-medium shadow-xs ${
+          className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-medium ${
             isActiveRefresh || ready
               ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-300'
-              : 'border-zinc-200/90 bg-white/90 text-zinc-600 dark:border-white/10 dark:bg-zinc-900/90 dark:text-zinc-300'
+              : 'border-transparent bg-white/90 text-zinc-600 dark:border-white/10 dark:bg-zinc-900/90 dark:text-zinc-300'
           }`}
         >
           {isActiveRefresh ? (

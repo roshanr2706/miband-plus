@@ -163,10 +163,10 @@ export const RecoveryStrainChart = memo(function RecoveryStrainChart({
           );
         })}
         {strainPath && (
-          <path d={strainPath} fill="none" stroke="#06b6d4" strokeWidth="2.2" strokeLinejoin="round" />
+          <path d={strainPath} fill="none" stroke="#1096ed" strokeWidth="2.2" strokeLinejoin="round" />
         )}
         {points.length === 1 && Number.isFinite(points[0].strainPct) && (
-          <circle cx={toX(0)} cy={toY(points[0].strainPct)} r="3.5" fill="#06b6d4" />
+          <circle cx={toX(0)} cy={toY(points[0].strainPct)} r="3.5" fill="#1096ed" />
         )}
         {activePoint && (
           <g className="pointer-events-none">
@@ -175,12 +175,12 @@ export const RecoveryStrainChart = memo(function RecoveryStrainChart({
               y1={padY}
               x2={ax}
               y2={H - padY}
-              stroke="#06b6d4"
+              stroke="#1096ed"
               strokeOpacity="0.45"
               strokeDasharray="3 3"
             />
-            <circle cx={ax} cy={ay} r="8" fill="#06b6d4" fillOpacity="0.22" />
-            <circle cx={ax} cy={ay} r="4" fill="#06b6d4" stroke="var(--app-bar-bg)" strokeWidth="2" />
+            <circle cx={ax} cy={ay} r="8" fill="#1096ed" fillOpacity="0.22" />
+            <circle cx={ax} cy={ay} r="4" fill="#1096ed" stroke="var(--app-bar-bg)" strokeWidth="2" />
           </g>
         )}
         <text x={padX} y={H + 14} fill="var(--chart-axis)" fontSize="11">

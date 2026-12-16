@@ -10,7 +10,7 @@ export function recoveryZoneHex(zone: TrendPoint['recoveryZone']): string {
     case 'red':
       return '#f43f5e';
     default:
-      return '#52525b';
+      return '#40464e';
   }
 }
 

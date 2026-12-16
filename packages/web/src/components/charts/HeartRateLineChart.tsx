@@ -190,8 +190,8 @@ export const HeartRateLineChart = memo(function HeartRateLineChart({
       >
         <defs>
           <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#06b6d4" stopOpacity="0.32" />
-            <stop offset="100%" stopColor="#06b6d4" stopOpacity="0" />
+            <stop offset="0%" stopColor="#1096ed" stopOpacity="0.32" />
+            <stop offset="100%" stopColor="#1096ed" stopOpacity="0" />
           </linearGradient>
         </defs>
         {ticks.map((tick) => (
@@ -226,7 +226,7 @@ export const HeartRateLineChart = memo(function HeartRateLineChart({
             );
           })}
         <path d={areaD} fill={`url(#${gradId})`} />
-        <path d={pathD} fill="none" stroke="#06b6d4" strokeWidth="2.2" strokeLinejoin="round" />
+        <path d={pathD} fill="none" stroke="#1096ed" strokeWidth="2.2" strokeLinejoin="round" />
         {activePoint && (
           <g className="pointer-events-none">
             <line
@@ -234,12 +234,12 @@ export const HeartRateLineChart = memo(function HeartRateLineChart({
               y1={padY}
               x2={ax}
               y2={H - padY}
-              stroke="#06b6d4"
+              stroke="#1096ed"
               strokeOpacity="0.45"
               strokeDasharray="3 3"
             />
-            <circle cx={ax} cy={ay} r="8" fill="#06b6d4" fillOpacity="0.22" />
-            <circle cx={ax} cy={ay} r="4" fill="#06b6d4" stroke="var(--app-bar-bg)" strokeWidth="2" />
+            <circle cx={ax} cy={ay} r="8" fill="#1096ed" fillOpacity="0.22" />
+            <circle cx={ax} cy={ay} r="4" fill="#1096ed" stroke="var(--app-bar-bg)" strokeWidth="2" />
           </g>
         )}
         <text x={padX} y={H + 12} fill="var(--chart-axis)" fontSize="11">

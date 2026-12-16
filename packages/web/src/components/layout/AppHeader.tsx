@@ -1,21 +1,9 @@
 import { useEffect, useRef } from 'react';
-import {
-  Activity,
-  BarChart3,
-  Check,
-  ChevronDown,
-  Flame,
-  Moon,
-  Settings,
-  Sun,
-  User,
-} from 'lucide-react';
+import { Activity, BarChart3, Check, ChevronDown, Flame, Settings, User } from 'lucide-react';
 import { useDismissableOverlay } from '../../hooks/useDismissableOverlay';
 import { IS_DEMO_MODE } from '../../lib/demoMode';
 import { copy, type CopyDict, type Lang, useCopy } from '../../lib/i18n';
-import type { Theme } from '../../lib/theme';
 import type { AuthUser, FamilyMemberSummary } from '../../lib/types';
-import { LanguageSwitcher } from '../LanguageSwitcher';
 
 export type AppTab = 'today' | 'trends' | 'activity' | 'settings';
 
@@ -31,7 +19,6 @@ export function buildNavItems(lang: Lang, dict?: CopyDict) {
 
 interface AppHeaderProps {
   lang: Lang;
-  theme: Theme;
   tab: AppTab;
   effectiveSyncing: boolean;
   isNightlyDemo: boolean;
@@ -44,13 +31,10 @@ interface AppHeaderProps {
   onSetSwitcherOpen: (open: boolean | ((prev: boolean) => boolean)) => void;
   onSelectTab: (tab: AppTab) => void;
   onSwitchUser: (userId: string) => void;
-  onToggleTheme: () => void;
-  onChangeLang: (lang: Lang) => void;
 }
 
 export function AppHeader({
   lang,
-  theme,
   tab,
   effectiveSyncing,
   isNightlyDemo,
@@ -63,8 +47,6 @@ export function AppHeader({
   onSetSwitcherOpen,
   onSelectTab,
   onSwitchUser,
-  onToggleTheme,
-  onChangeLang,
 }: AppHeaderProps) {
   const t = useCopy(lang);
   const headerRef = useRef<HTMLElement>(null);
@@ -107,21 +89,14 @@ export function AppHeader({
     >
       <div className="safe-x relative z-10 mx-auto flex h-[52px] max-w-6xl items-center justify-between gap-1 sm:gap-2 md:grid md:h-[56px] md:grid-cols-[1fr_auto_1fr] md:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2 justify-self-start">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 ring-1 ring-emerald-500/30 dark:ring-emerald-400/30 sm:h-8 sm:w-8 sm:rounded-xl">
-            <Activity className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 sm:h-4 sm:w-4" />
-          </div>
-          <span className="shrink-0 whitespace-nowrap text-[13.5px] font-bold tracking-tight text-zinc-900 dark:text-zinc-50 sm:text-base md:text-lg">
+          <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold uppercase tracking-[0.18em] text-zinc-900 dark:text-zinc-50 md:text-sm">
             {t.appName}
           </span>
           {IS_DEMO_MODE && (
             <a
               href={isNightlyDemo ? '../../' : '../'}
               title={isNightlyDemo ? `MiBand Pulse v${buildEnvVersion}` : 'MiBand Pulse'}
-              className={`shrink-0 rounded-md border px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide sm:px-1.5 sm:text-[10px] sm:tracking-wider ${
-                isNightlyDemo
-                  ? 'border-violet-500/35 bg-violet-500/12 text-violet-700 hover:bg-violet-500/20 dark:border-violet-400/35 dark:bg-violet-400/12 dark:text-violet-300'
-                  : 'border-amber-500/30 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300'
-              }`}
+              className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500 hover:text-zinc-800 dark:text-zinc-500 dark:hover:text-zinc-300"
             >
               {isNightlyDemo ? 'Nightly' : 'Demo'}
             </a>
@@ -131,10 +106,9 @@ export function AppHeader({
         {/* Tablet & Desktop segmented navigation (strictly centered) */}
         <nav
           aria-label="Primary"
-          className="hidden items-center gap-1 justify-self-center rounded-2xl border border-zinc-200 bg-white/90 p-1 shadow-xs dark:border-white/10 dark:bg-zinc-900/80 dark:shadow-none md:flex"
+          className="hidden items-center gap-1 justify-self-center rounded-full bg-white p-1 dark:bg-zinc-900 md:flex"
         >
           {navItems.map((item) => {
-            const Icon = item.icon;
             const active = tab === item.id;
             return (
               <button
@@ -142,13 +116,12 @@ export function AppHeader({
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => onSelectTab(item.id)}
-                className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-medium transition lg:px-3.5 ${
+                className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-medium transition lg:px-3.5 ${
                   active
-                    ? 'bg-emerald-500/15 text-emerald-700 ring-1 ring-emerald-500/30 dark:text-emerald-400 dark:ring-emerald-400/25'
-                    : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-zinc-100'
+                    ? 'bg-zinc-900 text-zinc-50 dark:bg-zinc-50 dark:text-zinc-950'
+                    : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
                 <span>{item.label}</span>
               </button>
             );
@@ -174,10 +147,10 @@ export function AppHeader({
                 }
                 aria-haspopup={!authRequired && familyUsers.length > 1 ? 'menu' : undefined}
                 aria-expanded={!authRequired && familyUsers.length > 1 ? switcherOpen : undefined}
-                className="flex h-8 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-1.5 text-[11px] font-medium text-zinc-700 shadow-xs hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 dark:shadow-none dark:hover:bg-zinc-800 sm:px-2"
+                className="flex h-8 items-center gap-1 rounded-full bg-white px-2.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
               >
-                <User className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                <span className="max-w-[36px] truncate sm:max-w-[84px]">
+                <User className="h-3.5 w-3.5 shrink-0 text-zinc-500 dark:text-zinc-400" />
+                <span className="max-w-[96px] truncate sm:max-w-[120px]">
                   {currentUser.displayName}
                 </span>
                 {!authRequired && familyUsers.length > 1 && (
@@ -216,20 +189,6 @@ export function AppHeader({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={t.toggleTheme}
-            title={t.toggleTheme}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 shadow-xs transition active:scale-95 hover:bg-zinc-100 hover:text-zinc-900 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:shadow-none dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
-          >
-            {theme === 'dark' ? (
-              <Sun className="h-3.5 w-3.5 text-amber-400" />
-            ) : (
-              <Moon className="h-3.5 w-3.5 text-indigo-600" />
-            )}
-          </button>
-          <LanguageSwitcher lang={lang} onChangeLang={onChangeLang} size="sm" />
         </div>
       </div>
 
@@ -237,9 +196,9 @@ export function AppHeader({
       {effectiveSyncing && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[2px] overflow-hidden bg-emerald-500/15 dark:bg-emerald-400/15"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[2px] overflow-hidden bg-zinc-300/40 dark:bg-zinc-700/40"
         >
-          <div className="animate-sync-slide h-full w-1/3 rounded-full bg-gradient-to-r from-emerald-500 via-cyan-400 to-emerald-500" />
+          <div className="animate-sync-slide h-full w-1/3 rounded-full bg-zinc-700 dark:bg-zinc-300" />
         </div>
       )}
     </header>

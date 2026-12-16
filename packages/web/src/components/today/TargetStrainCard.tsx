@@ -32,10 +32,10 @@ export const TargetStrainCard = memo(function TargetStrainCard({
   const bandWidth = Math.min(100 - bandLeft, Math.max(4, target.maxPct - target.minPct));
 
   return (
-    <div className="rounded-2xl border border-cyan-500/25 bg-white p-4 shadow-xs dark:border-cyan-400/15 dark:bg-zinc-900/75 dark:shadow-none md:p-5">
+    <div className="rounded-2xl bg-white p-4 dark:bg-zinc-900 md:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+          <h3 className="section-title flex items-center gap-1.5">
             <Flame className="h-3.5 w-3.5 shrink-0 text-cyan-600 dark:text-cyan-400" />
             <span>{t.targetStrainTitle}</span>
             <InfoTip text={t.tipTargetStrain} align="left" />
@@ -44,10 +44,10 @@ export const TargetStrainCard = memo(function TargetStrainCard({
             <span
               className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
                 target.progressStatus === 'in_zone'
-                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                  ? 'text-emerald-700 dark:text-emerald-400'
                   : target.progressStatus === 'above'
-                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                    : 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300'
+                    ? 'text-amber-700 dark:text-amber-300'
+                    : 'text-cyan-700 dark:text-cyan-300'
               }`}
             >
               {target.progressStatus === 'in_zone'

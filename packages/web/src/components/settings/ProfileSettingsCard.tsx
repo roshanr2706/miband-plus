@@ -122,16 +122,16 @@ export function ProfileSettingsCard({
 
   if (!profile) {
     return initialLoading ? (
-      <div className="h-80 animate-pulse rounded-2xl border border-zinc-200/90 bg-white p-5 dark:border-white/8 dark:bg-zinc-900/70" />
+      <div className="h-80 animate-pulse rounded-2xl border border-transparent bg-white p-5 dark:border-transparent dark:bg-zinc-900" />
     ) : null;
   }
 
   return (
     <form
       onSubmit={handleSaveProfile}
-      className="flex flex-col gap-3 rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none md:p-5"
+      className="flex flex-col gap-3 rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5"
     >
-      <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+      <h3 className="section-title flex items-center gap-1.5">
         <Sliders className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
         {t.profileSection}
       </h3>

@@ -81,7 +81,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           <button
             type="button"
             onClick={this.handleReload}
-            className="inline-flex items-center justify-center rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-5 py-2.5 transition"
+            className="inline-flex items-center justify-center rounded-xl bg-zinc-900 hover:bg-zinc-700 text-white text-sm font-medium px-5 py-2.5 transition dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
           >
             {reloadLabel}
           </button>

@@ -26,7 +26,7 @@ export const HeartRateCard = memo(function HeartRateCard({ lang, data }: HeartRa
     <Card className="flex h-full flex-col justify-between">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+          <h3 className="section-title flex items-center gap-1.5">
             <span>{t.hrCurve}</span>
             <InfoTip text={t.tipHrCurve} align="left" />
           </h3>

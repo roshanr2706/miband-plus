@@ -701,7 +701,6 @@ export function App() {
       <div className="min-h-screen">
       <AppHeader
         lang={lang}
-        theme={theme}
         tab={tab}
         effectiveSyncing={effectiveSyncing}
         isNightlyDemo={isNightlyDemo}
@@ -714,8 +713,6 @@ export function App() {
         onSetSwitcherOpen={setSwitcherOpen}
         onSelectTab={handleSelectTab}
         onSwitchUser={(id) => void handleSwitchUser(id)}
-        onToggleTheme={handleToggleTheme}
-        onChangeLang={handleSetLang}
       />
 
       <div className="safe-header-spacer">
@@ -840,6 +837,8 @@ export function App() {
                         window.scrollTo({ top: 0 });
                       }}
                       onChangeLang={handleSetLang}
+                      theme={theme}
+                      onToggleTheme={handleToggleTheme}
                       onUserUpdated={(u) => setCurrentUser(u)}
                       onSessionTokenChanged={handleSessionTokenChanged}
                       onUsersChanged={() => {

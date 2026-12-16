@@ -21,7 +21,7 @@ export const DailyBurnCard = memo(function DailyBurnCard({
   return (
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+        <h3 className="section-title flex items-center gap-1.5">
           <Flame className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
           <span>{t.dailyBurnTitle}</span>
           <InfoTip text={t.tipDailyBurn} align="left" />
@@ -85,7 +85,7 @@ export const DailyBurnCard = memo(function DailyBurnCard({
           <span className="text-xs text-zinc-500 dark:text-zinc-400">
             {t.activeCaloriesLabel}:
           </span>
-          <span className="text-2xl font-bold leading-none text-amber-600 dark:text-amber-400">
+          <span className="num text-[32px] font-semibold leading-none text-amber-600 dark:text-amber-400">
             {(data.activeCalories ?? 0).toLocaleString()}
           </span>
           <span className="text-xs font-medium text-zinc-500">kcal</span>

@@ -28,23 +28,23 @@ export function ActivityView({
   const ratingBadgeMap: Record<CardioFitnessRating, { label: string; cls: string }> = {
     superior: {
       label: t.ratingSuperior,
-      cls: 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300',
+      cls: 'text-emerald-700 dark:text-emerald-300',
     },
     excellent: {
       label: t.ratingExcellent,
-      cls: 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400',
+      cls: 'text-emerald-700 dark:text-emerald-400',
     },
     good: {
       label: t.ratingGood,
-      cls: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300',
+      cls: 'text-cyan-700 dark:text-cyan-300',
     },
     fair: {
       label: t.ratingFair,
-      cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+      cls: 'text-amber-700 dark:text-amber-300',
     },
     poor: {
       label: t.ratingPoor,
-      cls: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+      cls: 'text-rose-700 dark:text-rose-300',
     },
   };
 
@@ -62,19 +62,19 @@ export function ActivityView({
     },
     undertraining: {
       label: t.loadStatusUndertraining,
-      cls: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300',
+      cls: 'text-cyan-700 dark:text-cyan-300',
     },
     maintaining: {
       label: t.loadStatusMaintaining,
-      cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+      cls: 'text-emerald-700 dark:text-emerald-300',
     },
     productive: {
       label: t.loadStatusProductive,
-      cls: 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400',
+      cls: 'text-emerald-700 dark:text-emerald-400',
     },
     overreaching: {
       label: t.loadStatusOverreaching,
-      cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+      cls: 'text-amber-700 dark:text-amber-300',
     },
   };
 
@@ -91,7 +91,7 @@ export function ActivityView({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+        <h2 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
           {t.activityTitle}
         </h2>
         <DayRangeToggle days={days} onChangeDays={onChangeDays} />
@@ -104,9 +104,9 @@ export function ActivityView({
       >
         {/* 7d vs 28d Training Load Balance (ACWR + Weekly Fat-Burn Aerobic Goal) */}
         {load && (
-          <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none md:p-5 lg:col-span-2">
+          <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5 lg:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+              <h3 className="section-title flex items-center gap-1.5">
                 <Flame className="h-3.5 w-3.5 shrink-0 text-cyan-600 dark:text-cyan-400" />
                 <span>{t.trainingLoadTitle}</span>
               </h3>
@@ -219,9 +219,9 @@ export function ActivityView({
 
         {/* Cardio Fitness: Est. VO2 max & Fitness Age (100% preserved including full age-norm scale bar) */}
         {fitness && (
-          <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none md:p-5 lg:col-span-2">
+          <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5 lg:col-span-2">
             <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
-              <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+              <h3 className="section-title flex items-center gap-1.5">
                 <HeartPulse className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 <span>{t.cardioFitnessTitle}</span>
                 <InfoTip text={t.tipCardioFitness} align="left" />
@@ -280,7 +280,7 @@ export function ActivityView({
                       {t.vo2MaxLabel}
                     </div>
                     <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
-                      <span className="text-2xl font-bold leading-none text-emerald-600 dark:text-emerald-400">
+                      <span className="num text-[32px] font-semibold leading-none text-emerald-600 dark:text-emerald-400">
                         {fitness.vo2Max.toFixed(1)}
                       </span>
                       <span className="text-[11px] font-medium text-zinc-500">mL/kg/min</span>
@@ -300,7 +300,7 @@ export function ActivityView({
                       {t.fitnessAgeLabel}
                     </div>
                     <div className="mt-2 flex flex-wrap items-baseline gap-2 tabular-nums">
-                      <span className="text-2xl font-bold leading-none text-zinc-900 dark:text-zinc-100">
+                      <span className="num text-[32px] font-semibold leading-none text-zinc-900 dark:text-zinc-100">
                         {fitness.fitnessAge}
                         <span className="ml-1 text-xs font-medium text-zinc-500">
                           {t.yearsUnit}
@@ -415,9 +415,9 @@ export function ActivityView({
         )}
 
         {/* Daily Calorie Burn Trend */}
-        <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none md:p-5 lg:col-span-2">
+        <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5 lg:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+            <h3 className="section-title flex items-center gap-1.5">
               <Flame className="h-3.5 w-3.5 shrink-0 text-amber-500 dark:text-amber-400" />
               <span>{t.caloriesTrendTitle}</span>
               <InfoTip text={t.tipCaloriesTrend} align="left" />

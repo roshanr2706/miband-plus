@@ -68,9 +68,9 @@ export const TravelAndHealthBanners = memo(function TravelAndHealthBanners({
         data.travelStatus.direction != null &&
         data.travelStatus.daysSinceArrival != null &&
         data.travelStatus.estimatedAdaptationDays != null && (
-          <div className="rounded-2xl border border-sky-500/30 bg-sky-500/8 p-4 shadow-xs dark:border-sky-400/25 dark:bg-sky-500/10 dark:shadow-none md:p-5">
+          <div className="rounded-2xl border border-sky-500/30 bg-sky-500/8 p-4 dark:border-sky-400/25 dark:bg-sky-500/10 dark:shadow-none md:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+              <h3 className="section-title flex items-center gap-1.5">
                 <Plane className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
                 <span>{t.travelTitle}</span>
                 <InfoTip text={t.tipTravelProtection} align="left" />
@@ -83,7 +83,7 @@ export const TravelAndHealthBanners = memo(function TravelAndHealthBanners({
                   <button
                     type="button"
                     onClick={onGoToday}
-                    className="shrink-0 whitespace-nowrap rounded-full border border-zinc-300/80 bg-white/80 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-700 transition hover:bg-white dark:border-white/15 dark:bg-zinc-900/70 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                    className="shrink-0 whitespace-nowrap rounded-full border border-zinc-300/80 bg-white/80 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-700 transition hover:bg-white dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-900"
                   >
                     {t.backToToday}
                   </button>
@@ -120,14 +120,14 @@ export const TravelAndHealthBanners = memo(function TravelAndHealthBanners({
 
           return (
             <div
-              className={`rounded-2xl border p-4 shadow-xs dark:shadow-none md:p-5 ${
+              className={`rounded-2xl border p-4 dark:shadow-none md:p-5 ${
                 isAlert
                   ? 'border-rose-500/35 bg-rose-500/8 dark:border-rose-400/25 dark:bg-rose-500/10'
                   : 'border-amber-500/35 bg-amber-500/8 dark:border-amber-400/25 dark:bg-amber-500/10'
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+                <h3 className="section-title flex items-center gap-1.5">
                   <ShieldAlert
                     className={`h-4 w-4 shrink-0 ${
                       isAlert
@@ -152,7 +152,7 @@ export const TravelAndHealthBanners = memo(function TravelAndHealthBanners({
                     <button
                       type="button"
                       onClick={onGoToday}
-                      className="shrink-0 whitespace-nowrap rounded-full border border-zinc-300/80 bg-white/80 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-700 transition hover:bg-white dark:border-white/15 dark:bg-zinc-900/70 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                      className="shrink-0 whitespace-nowrap rounded-full border border-zinc-300/80 bg-white/80 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-700 transition hover:bg-white dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-900"
                     >
                       {t.backToToday}
                     </button>
@@ -204,7 +204,7 @@ export const TravelAndHealthBanners = memo(function TravelAndHealthBanners({
           const demoTravelDate = getDemoTravelDate(baseDate);
           if (!demoAlertDate && !demoTravelDate) return null;
           return (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-200/90 bg-white/90 px-4 py-2.5 shadow-xs dark:border-white/8 dark:bg-zinc-900/60 dark:shadow-none md:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-transparent bg-white/90 px-4 py-2.5 dark:border-transparent dark:bg-zinc-900/60 dark:shadow-none md:px-5">
               <div className="flex min-w-0 items-center gap-1.5 text-xs">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 <span className="font-semibold text-zinc-800 dark:text-zinc-200">

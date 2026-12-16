@@ -142,7 +142,7 @@ export function UnlockScreen({
             type="button"
             onClick={onToggleTheme}
             aria-label={t.toggleTheme}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 shadow-xs hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:shadow-none dark:hover:bg-zinc-800"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:shadow-none dark:hover:bg-zinc-800"
           >
             {theme === 'dark' ? (
               <Sun className="h-4 w-4 text-amber-400" />
@@ -154,7 +154,7 @@ export function UnlockScreen({
         </div>
       </div>
 
-      <div className="rounded-3xl border border-zinc-200/90 bg-white p-6 shadow-xl dark:border-white/10 dark:bg-zinc-900/70 dark:shadow-2xl dark:backdrop-blur">
+      <div className="rounded-3xl border border-transparent bg-white p-6 shadow-xl dark:border-white/10 dark:bg-zinc-900 dark:shadow-2xl dark:backdrop-blur">
         <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">{t.unlockTitle}</h2>
         <p className="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
           {t.unlockSubtitle}
@@ -168,7 +168,7 @@ export function UnlockScreen({
                 onClick={() => setAuthMode('password')}
                 className={`rounded-lg py-1.5 text-xs font-medium transition ${
                   authMode === 'password'
-                    ? 'bg-white text-zinc-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-50 dark:shadow-none'
+                    ? 'bg-white text-zinc-900 dark:bg-zinc-800 dark:text-zinc-50 dark:shadow-none'
                     : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
                 }`}
               >
@@ -179,7 +179,7 @@ export function UnlockScreen({
                 onClick={() => setAuthMode('token')}
                 className={`rounded-lg py-1.5 text-xs font-medium transition ${
                   authMode === 'token'
-                    ? 'bg-white text-zinc-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-50 dark:shadow-none'
+                    ? 'bg-white text-zinc-900 dark:bg-zinc-800 dark:text-zinc-50 dark:shadow-none'
                     : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
                 }`}
               >
@@ -285,7 +285,7 @@ export function UnlockScreen({
           <button
             type="submit"
             disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 py-3 text-sm font-semibold text-white transition hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
           >
             <ShieldCheck className="h-4 w-4" />
             {loading ? t.unlocking : t.unlockBtn}

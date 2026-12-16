@@ -4,6 +4,7 @@ import { ApiAuthError, type PulseApiClient } from '../lib/api';
 import type { UpdateCheckResult } from '../lib/appUpdate';
 import { IS_DEMO_MODE } from '../lib/demoMode';
 import { copy, type Lang } from '../lib/i18n';
+import type { Theme } from '../lib/theme';
 import { getLocalApiAdapter, IS_MOBILE_BUILD } from '../lib/localAdapter';
 import type {
   AuthUser,
@@ -32,6 +33,8 @@ interface SettingsViewProps {
   onDataChanged: () => void;
   onMiConnected?: () => void;
   onChangeLang: (lang: Lang) => void;
+  theme: Theme;
+  onToggleTheme: () => void;
   onUserUpdated: (user: AuthUser) => void;
   onSessionTokenChanged: (
     newToken: string,
@@ -53,6 +56,8 @@ export function SettingsView({
   onDataChanged,
   onMiConnected,
   onChangeLang,
+  theme,
+  onToggleTheme,
   onUserUpdated,
   onSessionTokenChanged,
   onUsersChanged,
@@ -205,6 +210,40 @@ export function SettingsView({
         onSyncBusyChange={setSyncBusy}
       />
 
+      {/* Theme lives here now that the header only carries the app name */}
+      <section className="rounded-2xl bg-white p-4 dark:bg-zinc-900 md:p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="section-title">{t.appearance}</h3>
+          <div
+            role="radiogroup"
+            aria-label={t.toggleTheme}
+            className="flex items-center gap-1 rounded-full bg-zinc-100 p-1 dark:bg-zinc-950"
+          >
+            {(['dark', 'light'] as const).map((opt) => {
+              const active = theme === opt;
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => {
+                    if (!active) onToggleTheme();
+                  }}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? 'bg-zinc-900 text-zinc-50 dark:bg-zinc-50 dark:text-zinc-950'
+                      : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                  }`}
+                >
+                  {opt === 'dark' ? t.themeDark : t.themeLight}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
       <ProfileSettingsCard
         lang={lang}
         api={api}
@@ -292,7 +331,7 @@ export function SettingsView({
         <button
           type="button"
           onClick={onLock}
-          className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-zinc-200/90 bg-white py-3 text-xs font-medium text-zinc-700 shadow-xs hover:border-rose-500/40 hover:text-rose-600 dark:border-white/10 dark:bg-zinc-900/70 dark:text-zinc-300 dark:shadow-none dark:hover:text-rose-300 md:col-span-2"
+          className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-transparent bg-white py-3 text-xs font-medium text-zinc-700 hover:border-rose-500/40 hover:text-rose-600 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:shadow-none dark:hover:text-rose-300 md:col-span-2"
         >
           <LogOut className="h-3.5 w-3.5" />
           {t.lockSession}
@@ -300,9 +339,9 @@ export function SettingsView({
       )}
 
       {SHOW_DONATE && (
-        <div className="rounded-2xl border border-amber-500/25 bg-gradient-to-br from-amber-500/[0.06] via-white to-white p-4 shadow-xs dark:border-amber-400/20 dark:from-amber-400/[0.07] dark:via-zinc-900/75 dark:to-zinc-900/70 dark:shadow-none md:col-span-2 md:flex md:items-center md:justify-between md:gap-5 md:p-5">
+        <div className="rounded-2xl border border-amber-500/25 bg-gradient-to-br from-amber-500/[0.06] via-white to-white p-4 dark:border-amber-400/20 dark:from-amber-400/[0.07] dark:via-zinc-900/75 dark:to-zinc-900/70 dark:shadow-none md:col-span-2 md:flex md:items-center md:justify-between md:gap-5 md:p-5">
           <div className="min-w-0">
-            <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-100">
+            <h3 className="section-title flex items-center gap-1.5">
               <Coffee className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
               {t.supportTitle}
             </h3>

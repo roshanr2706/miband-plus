@@ -350,16 +350,16 @@ export function MiAccountCard({
   const shownError = error ?? externalError ?? null;
 
   return (
-    <div className="flex flex-col rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none md:p-5">
+    <div className="flex flex-col rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+        <h3 className="section-title">
           {t.miAccountSection}
         </h3>
         {!initialLoading && (
           <span
             className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
               miStatus?.connected
-                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                ? 'text-emerald-700 dark:text-emerald-400'
                 : 'bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
             }`}
           >
@@ -441,7 +441,7 @@ export function MiAccountCard({
               type="button"
               disabled={syncBusy || bgSyncing}
               onClick={() => handleSync(7)}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-xs font-semibold text-white shadow-xs transition active:scale-[0.99] hover:bg-emerald-500 disabled:opacity-60 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 py-2.5 text-xs font-semibold text-white transition active:scale-[0.99] hover:bg-zinc-700 disabled:opacity-60 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${
@@ -464,7 +464,7 @@ export function MiAccountCard({
             </p>
           </div>
 
-          <details className="rounded-xl border border-zinc-200/80 bg-zinc-50/80 px-3 py-2.5 dark:border-white/8 dark:bg-zinc-950/60">
+          <details className="rounded-xl border border-zinc-200/80 bg-zinc-50/80 px-3 py-2.5 dark:border-transparent dark:bg-zinc-950/60">
             <summary className="cursor-pointer select-none text-[11px] font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-100">
               {t.backfillSectionTitle}
             </summary>
@@ -719,7 +719,7 @@ export function MiAccountCard({
                 (challenge.otpSendNeedsCaptcha ? !otpSendCaptcha.trim() : !otpCode.trim())) ||
               (challenge?.type === 'captcha' && !captchaCode.trim())
             }
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-xs font-semibold text-white transition active:scale-[0.99] hover:bg-emerald-500 disabled:opacity-60 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 py-2.5 text-xs font-semibold text-white transition active:scale-[0.99] hover:bg-zinc-700 disabled:opacity-60 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
           >
             {busy && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
             <span>

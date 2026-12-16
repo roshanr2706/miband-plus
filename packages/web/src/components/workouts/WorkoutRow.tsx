@@ -143,7 +143,7 @@ export const WorkoutRow = memo(function WorkoutRow({
         aria-expanded={isExpanded}
         aria-controls={`workout-details-${rowKey}`}
         aria-label={`${sportName} ${timeText} — ${isExpanded ? t.workoutDetailsCollapse : t.workoutDetailsExpand}`}
-        className={`shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg border border-zinc-200/80 bg-white/80 px-2 text-[11px] font-medium text-zinc-600 transition hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 ${extraCls}`}
+        className={`shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg border border-zinc-200/80 bg-white/80 px-2 text-[11px] font-medium text-zinc-600 transition hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 ${extraCls}`}
       >
         <span>{isExpanded ? t.workoutDetailsCollapse : t.workoutDetailsExpand}</span>
         <ChevronDown
@@ -274,7 +274,7 @@ export const WorkoutRow = memo(function WorkoutRow({
       {isExpanded && hasExpandableDetails && (
         <div
           id={`workout-details-${rowKey}`}
-          className="mt-2.5 space-y-2.5 border-t border-zinc-200/80 pt-2.5 dark:border-white/8"
+          className="mt-2.5 space-y-2.5 border-t border-zinc-200/80 pt-2.5 dark:border-transparent"
         >
           {totalZoneSec > 0 && (
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">

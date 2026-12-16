@@ -1,16 +1,5 @@
 import { memo } from 'react';
-import {
-  Activity,
-  BarChart2,
-  Brain,
-  Flame,
-  Footprints,
-  Heart,
-  HeartPulse,
-  Moon,
-  Wind,
-  Zap,
-} from 'lucide-react';
+import { BarChart2 } from 'lucide-react';
 import { formatMinutes, Lang, useCopy } from '../lib/i18n';
 import {
   ComparisonMetricKey,
@@ -87,12 +76,12 @@ function formatMetricDelta(key: ComparisonMetricKey, delta: number): string {
 
 function deltaPillClass(sentiment: ComparisonSentiment): string {
   if (sentiment === 'positive') {
-    return 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400';
+    return 'text-emerald-700 dark:text-emerald-400';
   }
   if (sentiment === 'negative') {
-    return 'bg-amber-500/12 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400';
+    return 'text-amber-700 dark:text-amber-400';
   }
-  return 'bg-zinc-200/75 text-zinc-500 dark:bg-zinc-800/90 dark:text-zinc-400';
+  return 'text-zinc-500 dark:text-zinc-400';
 }
 
 function metricUnitSuffix(key: ComparisonMetricKey): string {
@@ -105,29 +94,6 @@ function metricUnitSuffix(key: ComparisonMetricKey): string {
       return 'kcal';
     default:
       return '';
-  }
-}
-
-function renderMetricIcon(key: ComparisonMetricKey) {
-  switch (key) {
-    case 'recovery':
-      return <Activity className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />;
-    case 'hrv':
-      return <HeartPulse className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />;
-    case 'rhr':
-      return <Heart className="h-3.5 w-3.5 shrink-0 text-rose-500 dark:text-rose-400" />;
-    case 'sleep':
-      return <Moon className="h-3.5 w-3.5 shrink-0 text-indigo-500 dark:text-indigo-400" />;
-    case 'spo2':
-      return <Wind className="h-3.5 w-3.5 shrink-0 text-sky-500 dark:text-sky-400" />;
-    case 'steps':
-      return <Footprints className="h-3.5 w-3.5 shrink-0 text-amber-500 dark:text-amber-400" />;
-    case 'activeCalories':
-      return <Flame className="h-3.5 w-3.5 shrink-0 text-amber-500 dark:text-amber-400" />;
-    case 'strain':
-      return <Zap className="h-3.5 w-3.5 shrink-0 text-cyan-500 dark:text-cyan-400" />;
-    case 'stress':
-      return <Brain className="h-3.5 w-3.5 shrink-0 text-sky-500 dark:text-sky-400" />;
   }
 }
 
@@ -172,7 +138,7 @@ export const MetricComparisonCard = memo(function MetricComparisonCard({
 
   if (loading && !comparison) {
     return (
-      <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none md:p-5 lg:col-span-2">
+      <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5 lg:col-span-2">
         <div className="h-44 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-800/50" />
       </div>
     );
@@ -197,9 +163,9 @@ export const MetricComparisonCard = memo(function MetricComparisonCard({
   );
 
   return (
-    <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none md:p-5 lg:col-span-2">
+    <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5 lg:col-span-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+        <h3 className="section-title flex items-center gap-1.5">
           <BarChart2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
           <span>{t.comparisonTitle}</span>
           <InfoTip text={t.tipComparison} align="left" />
@@ -216,7 +182,7 @@ export const MetricComparisonCard = memo(function MetricComparisonCard({
           {groups.map((group) => (
             <div
               key={group.id}
-              className="overflow-x-auto rounded-xl border border-zinc-200/80 bg-zinc-50/70 px-3 py-2.5 dark:border-white/8 dark:bg-zinc-950/55 sm:px-3.5"
+              className="overflow-x-auto rounded-xl border border-zinc-200/80 bg-zinc-50/70 px-3 py-2.5 dark:border-transparent dark:bg-zinc-950/55 sm:px-3.5"
             >
               <table className="w-full border-collapse text-xs tabular-nums">
                 <thead>
@@ -252,7 +218,6 @@ export const MetricComparisonCard = memo(function MetricComparisonCard({
                       <tr key={row.key}>
                         <td className="py-2 pr-2 font-medium whitespace-nowrap text-zinc-700 dark:text-zinc-200">
                           <div className="flex items-center gap-1.5">
-                            {renderMetricIcon(row.key)}
                             <span>{metricLabelMap[row.key]}</span>
                             {unit && (
                               <span className="hidden text-[10px] font-normal text-zinc-500 dark:text-zinc-400 sm:inline">
@@ -281,7 +246,7 @@ export const MetricComparisonCard = memo(function MetricComparisonCard({
       )}
 
       {comparison.excludedMetrics.length > 0 && (
-        <p className="mt-2.5 border-t border-zinc-200/70 pt-2 text-[11px] leading-relaxed text-zinc-500 dark:border-white/8 dark:text-zinc-400">
+        <p className="mt-2.5 border-t border-zinc-200/70 pt-2 text-[11px] leading-relaxed text-zinc-500 dark:border-transparent dark:text-zinc-400">
           {t.comparisonExcludedFooter.replace('{metrics}', excludedNames)}
         </p>
       )}

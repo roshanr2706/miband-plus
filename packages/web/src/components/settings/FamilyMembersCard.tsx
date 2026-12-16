@@ -187,9 +187,9 @@ export function FamilyMembersCard({
   }
 
   return (
-    <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none md:p-5">
+    <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+        <h3 className="section-title flex items-center gap-1.5">
           <Users className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400" />
           {t.familySection}
         </h3>
@@ -200,7 +200,7 @@ export function FamilyMembersCard({
             setFamilyError(null);
             setFamilyMessage(null);
           }}
-          className="flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-emerald-500 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
+          className="flex items-center gap-1 rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
         >
           <Plus className="h-3.5 w-3.5" />
           {addingMember ? t.cancel : t.addMemberBtn}
@@ -275,7 +275,7 @@ export function FamilyMembersCard({
           <button
             type="submit"
             disabled={familyBusy}
-            className="w-full rounded-lg bg-emerald-600 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 dark:bg-emerald-500 dark:text-zinc-950"
+            className="w-full rounded-lg bg-zinc-900 py-2 text-xs font-semibold text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-950"
           >
             {t.createMemberBtn}
           </button>
@@ -384,7 +384,7 @@ export function FamilyMembersCard({
               {isEditingThis && (
                 <form
                   onSubmit={(e) => void handleSaveMemberEdit(e, member.id)}
-                  className="mt-2.5 space-y-2 border-t border-zinc-200/70 pt-2.5 dark:border-white/8"
+                  className="mt-2.5 space-y-2 border-t border-zinc-200/70 pt-2.5 dark:border-transparent"
                 >
                   <div className="grid grid-cols-2 gap-2">
                     <input

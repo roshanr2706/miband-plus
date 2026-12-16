@@ -145,17 +145,17 @@ export function AccountCard({
   }
 
   return (
-    <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none md:p-5">
+    <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-zinc-800 dark:text-zinc-200">
+        <h3 className="section-title flex items-center gap-1.5">
           <User className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
           {t.accountSection}
         </h3>
         <span
           className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
             activeUser.role === 'admin'
-              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-              : 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300'
+              ? 'text-emerald-700 dark:text-emerald-400'
+              : 'text-cyan-700 dark:text-cyan-300'
           }`}
         >
           {activeUser.role === 'admin' ? t.roleAdmin : t.roleMember}
@@ -208,7 +208,7 @@ export function AccountCard({
       {editingAccount && (
         <form
           onSubmit={handleSaveAccount}
-          className="mt-3 space-y-2.5 border-t border-zinc-200/80 pt-3 dark:border-white/8"
+          className="mt-3 space-y-2.5 border-t border-zinc-200/80 pt-3 dark:border-transparent"
         >
           <div className="grid grid-cols-2 gap-2.5">
             <div>
