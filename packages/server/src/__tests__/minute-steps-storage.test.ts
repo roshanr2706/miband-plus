@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { SCHEMA_VERSION } from '@miband-pulse/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PulseDatabase } from '../storage/db.js';
 
@@ -22,7 +23,7 @@ function emptyBatch() {
   return { heartRate: [], restingHr: [], sleep: [], spo2: [], stress: [], calories: [], workouts: [] };
 }
 
-describe('Server minute steps storage (schema v7)', () => {
+describe('Server minute steps storage (schema v7+)', () => {
   const tempFiles: string[] = [];
 
   afterEach(() => {
@@ -73,7 +74,7 @@ describe('Server minute steps storage (schema v7)', () => {
     inspect.close();
     expect(table?.name).toBe('steps_minute');
     expect(index?.name).toBe('idx_steps_minute_user_date_ts');
-    expect(ver?.value).toBe('7');
+    expect(ver?.value).toBe(String(SCHEMA_VERSION));
   });
 
   it('stores, reads back, prunes and clears minute steps alongside hourly steps', () => {

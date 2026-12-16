@@ -1,14 +1,17 @@
 import { DatabaseSync } from 'node:sqlite';
 import {
+  type ActiveMinuteRecord,
   buildMetricUpsertSpecs,
   type CaloriesRecord,
   DEFAULT_USER_ID,
+  encodeActiveMinuteParams,
   encodeCaloriesParams,
   encodeHeartRateParams,
   encodeMinuteStepsParams,
   encodeRestingHrParams,
   encodeSleepParams,
   encodeSpO2Params,
+  encodeStandHourParams,
   encodeStepsParams,
   encodeStressParams,
   encodeWorkoutParams,
@@ -22,6 +25,7 @@ import {
   type RestingHrSample,
   type SleepSession,
   type SpO2Sample,
+  type StandHourRecord,
   type StepsRecord,
   type StoredSleepRow,
   type StoredWorkoutRow,
@@ -42,6 +46,8 @@ const METRIC_TABLES = [
   'stress_samples',
   'steps_hourly',
   'steps_minute',
+  'active_minutes',
+  'stand_hours',
   'calories_hourly',
   'workouts',
 ] as const;
@@ -203,6 +209,8 @@ export class MetricsRepository {
       stress?: StressSample[];
       steps: StepsRecord[];
       minuteSteps?: MinuteStepsRecord[];
+      activeMinutes?: ActiveMinuteRecord[];
+      standHours?: StandHourRecord[];
       calories: CaloriesRecord[];
       workouts: WorkoutRecord[];
     },
@@ -241,6 +249,18 @@ export class MetricsRepository {
         batch.minuteSteps ?? [],
         userId,
         (r) => encodeMinuteStepsParams(r, timeZone),
+      );
+      this.upsertTableInTx(
+        SERVER_UPSERTS.activeMinutes.singleRowSql,
+        batch.activeMinutes ?? [],
+        userId,
+        (r) => encodeActiveMinuteParams(r, timeZone),
+      );
+      this.upsertTableInTx(
+        SERVER_UPSERTS.standHours.singleRowSql,
+        batch.standHours ?? [],
+        userId,
+        (r) => encodeStandHourParams(r, timeZone),
       );
       this.upsertTableInTx(SERVER_UPSERTS.calories.singleRowSql, batch.calories, userId, (r) =>
         encodeCaloriesParams(r, timeZone),
@@ -429,6 +449,40 @@ export class MetricsRepository {
       )
       .all(userId, startDate, endDate) as Array<{ date: string; ts: number; steps: number }>;
     return groupStepRowsByDate(rows);
+  }
+
+  /** Xiaomi-rated active minutes keyed by date (`ts` = minute start, sorted). */
+  getActiveMinutesByDateRange(
+    startDate: string,
+    endDate: string,
+    userId = DEFAULT_USER_ID,
+  ): Map<string, number[]> {
+    const rows = this.db
+      .prepare(
+        'SELECT date, ts FROM active_minutes WHERE user_id = ? AND date >= ? AND date <= ? ORDER BY date ASC, ts ASC',
+      )
+      .all(userId, startDate, endDate) as Array<{ date: string; ts: number }>;
+    const map = new Map<string, number[]>();
+    for (const r of rows) {
+      const arr = map.get(r.date) ?? [];
+      arr.push(Number(r.ts));
+      map.set(r.date, arr);
+    }
+    return map;
+  }
+
+  /** Number of hours with standing and movement per date. */
+  getStandHoursByDateRange(
+    startDate: string,
+    endDate: string,
+    userId = DEFAULT_USER_ID,
+  ): Map<string, number> {
+    const rows = this.db
+      .prepare(
+        'SELECT date, COUNT(*) AS n FROM stand_hours WHERE user_id = ? AND date >= ? AND date <= ? GROUP BY date',
+      )
+      .all(userId, startDate, endDate) as Array<{ date: string; n: number }>;
+    return new Map(rows.map((r) => [r.date, Number(r.n)]));
   }
 
   /** Per-minute steps keyed by date, `ts` = minute start, sorted, only minutes with steps. */

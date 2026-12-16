@@ -9,7 +9,8 @@
  *    included here because Android requires `conn.query()` instead of `conn.execute()`.
  */
 // v7: adds `steps_minute` (per-minute steps).
-export const SCHEMA_VERSION = 7;
+// v8: adds `active_minutes` (Xiaomi `intensity`) and `stand_hours` (Xiaomi `valid_stand`).
+export const SCHEMA_VERSION = 8;
 
 export const SLEEP_COLUMN_ADDITIONS: ReadonlyArray<readonly [column: string, sqlType: string]> = [
   ['in_bed_start_ts', 'INTEGER'],
@@ -123,6 +124,19 @@ ${uidCol}    ts INTEGER NOT NULL,
     ${pk('ts')}${fk}
   );`,
     idx('idx_steps_minute_date_ts', 'idx_steps_minute_user_date_ts', 'steps_minute', 'date, ts'),
+    `CREATE TABLE IF NOT EXISTS active_minutes (
+${uidCol}    ts INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    ${pk('ts')}${fk}
+  );`,
+    idx('idx_active_min_date_ts', 'idx_active_min_user_date_ts', 'active_minutes', 'date, ts'),
+    `CREATE TABLE IF NOT EXISTS stand_hours (
+${uidCol}    start_ts INTEGER NOT NULL,
+    end_ts INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    ${pk('start_ts')}${fk}
+  );`,
+    idx('idx_stand_date_ts', 'idx_stand_user_date_ts', 'stand_hours', 'date, start_ts'),
     `CREATE TABLE IF NOT EXISTS calories_hourly (
 ${uidCol}    ts INTEGER NOT NULL,
     date TEXT NOT NULL,

@@ -4,7 +4,9 @@ import {
   RestingHrSample,
   SleepSession,
   SpO2Sample,
+  ActiveMinuteRecord,
   MinuteStepsRecord,
+  StandHourRecord,
   StepsRecord,
   StressSample,
   WorkoutRecord,
@@ -184,6 +186,10 @@ export interface ParsedSyncBatch {
   steps: StepsRecord[];
   /** Per-minute steps from the same source the hourly `steps` totals were taken from. */
   minuteSteps?: MinuteStepsRecord[];
+  /** Minutes Xiaomi rated as active (`intensity`). */
+  activeMinutes?: ActiveMinuteRecord[];
+  /** Hours with standing and movement (`valid_stand`). */
+  standHours?: StandHourRecord[];
   calories: CaloriesRecord[];
   workouts: WorkoutRecord[];
   stress?: StressSample[];
@@ -251,6 +257,21 @@ export interface PulseDataReader {
     endDate: string,
     userId?: string,
   ): Map<string, Array<{ ts: number; steps: number }>>;
+  /**
+   * Optional: Xiaomi-rated active minutes per date (`ts` = minute start, sorted). Readers
+   * without the data omit it.
+   */
+  getActiveMinutesByDateRange?(
+    startDate: string,
+    endDate: string,
+    userId?: string,
+  ): Map<string, number[]>;
+  /** Optional: number of hours with standing and movement per date. */
+  getStandHoursByDateRange?(
+    startDate: string,
+    endDate: string,
+    userId?: string,
+  ): Map<string, number>;
   getCaloriesByDateRange(
     startDate: string,
     endDate: string,

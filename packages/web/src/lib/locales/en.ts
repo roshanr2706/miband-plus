@@ -276,6 +276,8 @@ export const en: CopyDict = {
   stepGoalLabel: 'Step Goal',
   stepsUnit: 'steps',
   stepGoalReached: 'Goal reached',
+  activeMinutesShort: 'Active {n} min ({w} min / 7d)',
+  standHoursShort: 'Stood {n} h',
   stepGoalRemaining: '{n} to go',
   sleepGoalTag: 'Goal',
   activeKcalUnit: 'active kcal',

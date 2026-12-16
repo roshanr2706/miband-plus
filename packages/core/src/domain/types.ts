@@ -82,6 +82,26 @@ export interface StepsRecord {
  * Steps counted in one minute. Xiaomi bands report steps per minute (only minutes with steps are
  * sent); `StepsRecord` keeps the hourly sum, this keeps the minute itself.
  */
+/**
+ * One minute that Xiaomi rated as active (Mi Fitness `intensity` stream, one entry per active
+ * minute). On a Xiaomi Smart Band 10 every minute at 100+ steps/min was in it.
+ */
+export interface ActiveMinuteRecord {
+  /** Start of the minute, epoch seconds (multiple of 60). */
+  timestamp: number;
+  tzOffsetMin?: number | null;
+}
+
+/**
+ * One hour in which the wearer stood up and moved (Mi Fitness `valid_stand` stream, at most one
+ * entry per hour).
+ */
+export interface StandHourRecord {
+  startTime: number;
+  endTime: number;
+  tzOffsetMin?: number | null;
+}
+
 export interface MinuteStepsRecord {
   /** Start of the minute, epoch seconds (multiple of 60). */
   timestamp: number;
