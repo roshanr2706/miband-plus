@@ -8,6 +8,7 @@ import {
   parseSleepSessions,
   parseSpO2Samples,
   parseSportRecords,
+  parseMinuteStepsRecords,
   parseStepsRecords,
   parseStressSamples,
 } from '../miclient/parsers.js';
@@ -289,6 +290,9 @@ export async function pullMiFitnessBatch(
     spo2: parseSpO2Samples(spo2Raw.value),
     stress: parseStressSamples([...stressMain.value, ...stressSingle.value]),
     steps: parseStepsRecords(stepsRaw.value, timeZone).filter(
+      (r) => r.timestamp >= alignedHourlyStartSec,
+    ),
+    minuteSteps: parseMinuteStepsRecords(stepsRaw.value, timeZone).filter(
       (r) => r.timestamp >= alignedHourlyStartSec,
     ),
     calories: parseCaloriesRecords(caloriesRaw.value, timeZone).filter(

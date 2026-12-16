@@ -78,6 +78,17 @@ export interface StepsRecord {
   tzOffsetMin?: number | null;
 }
 
+/**
+ * Steps counted in one minute. Xiaomi bands report steps per minute (only minutes with steps are
+ * sent); `StepsRecord` keeps the hourly sum, this keeps the minute itself.
+ */
+export interface MinuteStepsRecord {
+  /** Start of the minute, epoch seconds (multiple of 60). */
+  timestamp: number;
+  steps: number;
+  tzOffsetMin?: number | null;
+}
+
 export interface CaloriesRecord {
   timestamp: number;
   calories: number;

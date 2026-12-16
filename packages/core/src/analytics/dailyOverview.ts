@@ -75,6 +75,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     todayStressSamples,
     stepsMap,
     todayHourlySteps,
+    todayMinuteSteps,
     caloriesMap,
     allRecentWorkouts,
     todayWorkouts,
@@ -335,6 +336,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     customMaxHr: profile.customMaxHr,
     workouts: stressWorkouts,
     hourlySteps: todayHourlySteps,
+    minuteSteps: todayMinuteSteps ?? [],
   });
 
   const sevenDayStart = shiftIsoDate(effectiveDate, -6);
@@ -400,6 +402,9 @@ export function buildDailyOverview(
   const stepsMap = db.getStepsByDateRange(win.effectiveDate, win.effectiveDate, userId);
   const hourlyStepsMap =
     db.getHourlyStepsByDateRange?.(win.effectiveDate, win.effectiveDate, userId) ??
+    new Map<string, Array<{ ts: number; steps: number }>>();
+  const minuteStepsMap =
+    db.getMinuteStepsByDateRange?.(win.effectiveDate, win.effectiveDate, userId) ??
     new Map<string, Array<{ ts: number; steps: number }>>();
   const caloriesMap = db.getCaloriesByDateRange(win.effectiveDate, win.effectiveDate, userId);
   const allRecentWorkouts = dedupeWorkoutRows(
@@ -475,6 +480,7 @@ export function buildDailyOverview(
     todayStressSamples: stressMap.get(win.effectiveDate) ?? [],
     stepsMap,
     todayHourlySteps: hourlyStepsMap.get(win.effectiveDate) ?? [],
+    todayMinuteSteps: minuteStepsMap.get(win.effectiveDate) ?? [],
     caloriesMap,
     allRecentWorkouts,
     todayWorkouts,
@@ -499,6 +505,7 @@ export async function buildDailyOverviewAsync(
     stressMap,
     stepsMap,
     hourlyStepsMap,
+    minuteStepsMap,
     caloriesMap,
     rawAllRecentWorkouts,
   ] = await Promise.all([
@@ -517,6 +524,9 @@ export async function buildDailyOverviewAsync(
     db.getStepsByDateRange(win.effectiveDate, win.effectiveDate, userId),
     db.getHourlyStepsByDateRange
       ? db.getHourlyStepsByDateRange(win.effectiveDate, win.effectiveDate, userId)
+      : Promise.resolve(new Map<string, Array<{ ts: number; steps: number }>>()),
+    db.getMinuteStepsByDateRange
+      ? db.getMinuteStepsByDateRange(win.effectiveDate, win.effectiveDate, userId)
       : Promise.resolve(new Map<string, Array<{ ts: number; steps: number }>>()),
     db.getCaloriesByDateRange(win.effectiveDate, win.effectiveDate, userId),
     db.getWorkoutsByDateRange(win.baselineStart, win.effectiveDate, userId),
@@ -597,6 +607,7 @@ export async function buildDailyOverviewAsync(
     todayStressSamples: stressMap.get(win.effectiveDate) ?? [],
     stepsMap,
     todayHourlySteps: hourlyStepsMap.get(win.effectiveDate) ?? [],
+    todayMinuteSteps: minuteStepsMap.get(win.effectiveDate) ?? [],
     caloriesMap,
     allRecentWorkouts,
     todayWorkouts,

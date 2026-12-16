@@ -8,7 +8,8 @@
  *  - Row-returning PRAGMAs (`PRAGMA table_info`, `journal_mode`, `busy_timeout`) are NEVER
  *    included here because Android requires `conn.query()` instead of `conn.execute()`.
  */
-export const SCHEMA_VERSION = 6;
+// v7: adds `steps_minute` (per-minute steps).
+export const SCHEMA_VERSION = 7;
 
 export const SLEEP_COLUMN_ADDITIONS: ReadonlyArray<readonly [column: string, sqlType: string]> = [
   ['in_bed_start_ts', 'INTEGER'],
@@ -115,6 +116,13 @@ ${uidCol}    ts INTEGER NOT NULL,
     ${pk('ts')}${fk}
   );`,
     idx('idx_steps_date_ts_val', 'idx_steps_user_date_ts_val', 'steps_hourly', 'date, ts, steps'),
+    `CREATE TABLE IF NOT EXISTS steps_minute (
+${uidCol}    ts INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    steps INTEGER NOT NULL,
+    ${pk('ts')}${fk}
+  );`,
+    idx('idx_steps_minute_date_ts', 'idx_steps_minute_user_date_ts', 'steps_minute', 'date, ts'),
     `CREATE TABLE IF NOT EXISTS calories_hourly (
 ${uidCol}    ts INTEGER NOT NULL,
     date TEXT NOT NULL,

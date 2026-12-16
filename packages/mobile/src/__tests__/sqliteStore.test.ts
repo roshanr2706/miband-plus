@@ -117,8 +117,8 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     expect(runCalls.some((r) => r.sql.includes("VALUES ('schema_version'"))).toBe(true);
   });
 
-  it('skips DDL statements on cold boot when schema_version is already current (v6)', async () => {
-    const { mockSqlite, executed, runCalls } = createAndroidStrictMockSqlite({ schemaVersion: '6' });
+  it('skips DDL statements on cold boot when schema_version is already current (v7)', async () => {
+    const { mockSqlite, executed, runCalls } = createAndroidStrictMockSqlite({ schemaVersion: '7' });
     const store = new CapacitorSqliteHealthStore(mockSqlite);
 
     await expect(store.init()).resolves.toBeUndefined();
@@ -159,9 +159,28 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     expect(executed.some((s) => /ALTER TABLE workouts ADD COLUMN tz_offset_min INTEGER/i.test(s))).toBe(true);
     expect(executed.some((s) => /CREATE INDEX IF NOT EXISTS idx_steps_date_ts_val ON steps_hourly\(date, ts, steps\)/i.test(s))).toBe(true);
     expect(executed.some((s) => /DROP INDEX IF EXISTS idx_steps_date_val/i.test(s))).toBe(true);
+    expect(executed.some((s) => /CREATE TABLE IF NOT EXISTS steps_minute/i.test(s))).toBe(true);
     expect(
       runCalls.some(
-        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('6'),
+        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('7'),
+      ),
+    ).toBe(true);
+  });
+
+  it('upgrades a v6 database to v7 by creating steps_minute', async () => {
+    const { mockSqlite, executed, runCalls } = createAndroidStrictMockSqlite({ schemaVersion: '6' });
+    const store = new CapacitorSqliteHealthStore(mockSqlite);
+
+    await expect(store.init()).resolves.toBeUndefined();
+    expect(executed.some((s) => /CREATE TABLE IF NOT EXISTS steps_minute/i.test(s))).toBe(true);
+    expect(
+      executed.some((s) =>
+        /CREATE INDEX IF NOT EXISTS idx_steps_minute_date_ts ON steps_minute\(date, ts\)/i.test(s),
+      ),
+    ).toBe(true);
+    expect(
+      runCalls.some(
+        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('7'),
       ),
     ).toBe(true);
   });

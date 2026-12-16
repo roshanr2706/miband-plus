@@ -11,6 +11,7 @@ import {
   type RestingHrSample,
   type SleepSession,
   type SpO2Sample,
+  type MinuteStepsRecord,
   type StepsRecord,
   type StoredSleepRow,
   type StoredWorkoutRow,
@@ -325,6 +326,7 @@ export class PulseDatabase implements PulseDataReader {
       spo2: SpO2Sample[];
       stress?: StressSample[];
       steps: StepsRecord[];
+      minuteSteps?: MinuteStepsRecord[];
       calories: CaloriesRecord[];
       workouts: WorkoutRecord[];
     },
@@ -404,6 +406,14 @@ export class PulseDatabase implements PulseDataReader {
     userId = DEFAULT_USER_ID,
   ): Map<string, Array<{ ts: number; steps: number }>> {
     return this.metrics.getHourlyStepsByDateRange(startDate, endDate, userId);
+  }
+
+  getMinuteStepsByDateRange(
+    startDate: string,
+    endDate: string,
+    userId = DEFAULT_USER_ID,
+  ): Map<string, Array<{ ts: number; steps: number }>> {
+    return this.metrics.getMinuteStepsByDateRange(startDate, endDate, userId);
   }
 
   getWorkoutsByDateRange(

@@ -14,6 +14,7 @@ import {
   EMPTY_SYNC_STATUS,
   encodeCaloriesParams,
   encodeHeartRateParams,
+  encodeMinuteStepsParams,
   encodeRestingHrParams,
   encodeSleepParams,
   encodeSpO2Params,
@@ -58,6 +59,21 @@ const STATEMENTS_PER_TX = 8;
 
 const STANDALONE_UPSERTS = buildMetricUpsertSpecs(false);
 const LEGACY_DROP_INDEXES = buildLegacyDropIndexStatements({ multiUser: false });
+
+function groupStepRowsByDate(
+  rows: Array<{ date: string; ts: number; steps: number }>,
+): Map<string, Array<{ ts: number; steps: number }>> {
+  const map = new Map<string, Array<{ ts: number; steps: number }>>();
+  for (const r of rows) {
+    let arr = map.get(r.date);
+    if (!arr) {
+      arr = [];
+      map.set(r.date, arr);
+    }
+    arr.push({ ts: Number(r.ts), steps: Number(r.steps) });
+  }
+  return map;
+}
 
 export interface MobileHealthStore extends AsyncPulseDataReader {
   init(): Promise<void>;
@@ -382,6 +398,13 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
       )) &&
       (await streamTableUpserts(
         db,
+        STANDALONE_UPSERTS.minuteSteps,
+        batch.minuteSteps ?? [],
+        (r) => encodeMinuteStepsParams(r, timeZone),
+        shouldCancel,
+      )) &&
+      (await streamTableUpserts(
+        db,
         STANDALONE_UPSERTS.calories,
         batch.calories,
         (r) => encodeCaloriesParams(r, timeZone),
@@ -421,6 +444,7 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
       { statement: 'DELETE FROM heart_rate_samples WHERE date < ?', values: [sampleCutoff] },
       { statement: 'DELETE FROM spo2_samples WHERE date < ?', values: [sampleCutoff] },
       { statement: 'DELETE FROM stress_samples WHERE date < ?', values: [sampleCutoff] },
+      { statement: 'DELETE FROM steps_minute WHERE date < ?', values: [sampleCutoff] },
       { statement: 'DELETE FROM resting_hr_daily WHERE date < ?', values: [dailyCutoff] },
       { statement: 'DELETE FROM sleep_sessions WHERE date < ?', values: [dailyCutoff] },
       { statement: 'DELETE FROM steps_hourly WHERE date < ?', values: [dailyCutoff] },
@@ -439,6 +463,7 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
       { statement: 'DELETE FROM spo2_samples', values: [] },
       { statement: 'DELETE FROM stress_samples', values: [] },
       { statement: 'DELETE FROM steps_hourly', values: [] },
+      { statement: 'DELETE FROM steps_minute', values: [] },
       { statement: 'DELETE FROM calories_hourly', values: [] },
       { statement: 'DELETE FROM workouts', values: [] },
       {
@@ -601,16 +626,20 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
       'SELECT date, ts, steps FROM steps_hourly WHERE date >= ? AND date <= ? AND steps > 0 ORDER BY date ASC, ts ASC',
       [startDate, endDate],
     );
-    const map = new Map<string, Array<{ ts: number; steps: number }>>();
-    for (const r of (res.values ?? []) as Array<{ date: string; ts: number; steps: number }>) {
-      let arr = map.get(r.date);
-      if (!arr) {
-        arr = [];
-        map.set(r.date, arr);
-      }
-      arr.push({ ts: Number(r.ts), steps: Number(r.steps) });
-    }
-    return map;
+    return groupStepRowsByDate((res.values ?? []) as Array<{ date: string; ts: number; steps: number }>);
+  }
+
+  /** Per-minute steps keyed by date, `ts` = minute start, sorted, only minutes with steps. */
+  async getMinuteStepsByDateRange(
+    startDate: string,
+    endDate: string,
+  ): Promise<Map<string, Array<{ ts: number; steps: number }>>> {
+    const db = await this.ensureDb();
+    const res = await db.query(
+      'SELECT date, ts, steps FROM steps_minute WHERE date >= ? AND date <= ? AND steps > 0 ORDER BY date ASC, ts ASC',
+      [startDate, endDate],
+    );
+    return groupStepRowsByDate((res.values ?? []) as Array<{ date: string; ts: number; steps: number }>);
   }
 
   async getCaloriesByDateRange(startDate: string, endDate: string): Promise<Map<string, number>> {
@@ -655,6 +684,7 @@ export class InMemoryHealthStore implements MobileHealthStore {
   private readonly spo2 = new Map<number, { date: string; value: number }>();
   private readonly stress = new Map<number, { date: string; sample: StressSample }>();
   private readonly steps = new Map<number, { date: string; steps: number }>();
+  private readonly minuteSteps = new Map<number, { date: string; steps: number }>();
   private readonly calories = new Map<number, { date: string; calories: number }>();
   private readonly workouts = new Map<string, StoredWorkoutRow>();
 
@@ -732,6 +762,13 @@ export class InMemoryHealthStore implements MobileHealthStore {
         steps: r.steps > 0 ? r.steps : prev,
       });
     }
+    for (const r of batch.minuteSteps ?? []) {
+      const prev = this.minuteSteps.get(r.timestamp)?.steps ?? 0;
+      this.minuteSteps.set(r.timestamp, {
+        date: formatDateWithTzOffset(r.timestamp, r.tzOffsetMin, timeZone),
+        steps: r.steps > 0 ? r.steps : prev,
+      });
+    }
     for (const r of batch.calories) {
       const prev = this.calories.get(r.timestamp)?.calories ?? 0;
       this.calories.set(r.timestamp, {
@@ -764,6 +801,9 @@ export class InMemoryHealthStore implements MobileHealthStore {
     for (const [k, v] of this.hr.entries()) if (v.date < sampleCutoff) this.hr.delete(k);
     for (const [k, v] of this.spo2.entries()) if (v.date < sampleCutoff) this.spo2.delete(k);
     for (const [k, v] of this.stress.entries()) if (v.date < sampleCutoff) this.stress.delete(k);
+    for (const [k, v] of this.minuteSteps.entries()) {
+      if (v.date < sampleCutoff) this.minuteSteps.delete(k);
+    }
     for (const [k] of this.rhr.entries()) if (k < dailyCutoff) this.rhr.delete(k);
     for (const [k, v] of this.sleep.entries()) if (v.date < dailyCutoff) this.sleep.delete(k);
     for (const [k, v] of this.steps.entries()) if (v.date < dailyCutoff) this.steps.delete(k);
@@ -778,6 +818,7 @@ export class InMemoryHealthStore implements MobileHealthStore {
     this.spo2.clear();
     this.stress.clear();
     this.steps.clear();
+    this.minuteSteps.clear();
     this.calories.clear();
     this.workouts.clear();
     this.syncStatus = { ...EMPTY_SYNC_STATUS };
@@ -898,6 +939,18 @@ export class InMemoryHealthStore implements MobileHealthStore {
       arr.push({ ts, steps: v.steps });
     }
     return map;
+  }
+
+  async getMinuteStepsByDateRange(
+    startDate: string,
+    endDate: string,
+  ): Promise<Map<string, Array<{ ts: number; steps: number }>>> {
+    return groupStepRowsByDate(
+      [...this.minuteSteps.entries()]
+        .filter(([, v]) => v.date >= startDate && v.date <= endDate && v.steps > 0)
+        .sort(([a], [b]) => a - b)
+        .map(([ts, v]) => ({ date: v.date, ts, steps: v.steps })),
+    );
   }
 
   async getCaloriesByDateRange(startDate: string, endDate: string): Promise<Map<string, number>> {

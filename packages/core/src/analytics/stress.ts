@@ -71,6 +71,12 @@ export interface AutonomicStressInput {
   workouts?: Array<{ startTime: number; endTime: number }>;
   /** Local-hour step rollups (`{ ts, steps }` where `ts` is the local-hour start in epoch sec). */
   hourlySteps?: Array<{ ts: number; steps: number }>;
+  /**
+   * Optional per-minute steps (`ts` = minute start, epoch sec). When present, the walking check
+   * uses the steps inside each stress bin instead of the whole hour's total (see
+   * `binStepsPerHour`).
+   */
+  minuteSteps?: Array<{ ts: number; steps: number }>;
 }
 
 export interface DerivedAutonomicStressResult {
@@ -97,6 +103,8 @@ export interface ResolveDailyStressInput {
   customMaxHr?: number | null;
   workouts?: Array<{ startTime: number; endTime: number }>;
   hourlySteps?: Array<{ ts: number; steps: number }>;
+  /** Optional per-minute steps; see `AutonomicStressInput.minuteSteps`. */
+  minuteSteps?: Array<{ ts: number; steps: number }>;
   maxSeriesPoints?: number;
 }
 
@@ -110,6 +118,12 @@ const UNLOGGED_EXERCISE_STEPS_PER_HR = 3000;
 const UNLOGGED_AEROBIC_HRR_FRAC = 0.5;
 const UNLOGGED_VIGOROUS_HRR_FRAC = 0.6;
 const UNLOGGED_VIGOROUS_COOLDOWN_SEC = 15 * 60;
+/**
+ * Minute steps must account for at least this share of an hour's step total before they are
+ * trusted for that hour. Below it (for example an hour synced before minute steps were stored)
+ * the hourly total is used, exactly as before minute steps existed.
+ */
+const MINUTE_STEPS_MIN_HOUR_COVERAGE = 0.9;
 
 export function classifyStressLevel(score: number): StressLevel {
   if (score < 30) return 'relaxed';
@@ -170,11 +184,11 @@ function percentileSorted(sorted: number[], q: number): number {
   return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
 }
 
-function lookupHourlySteps(
+function findHourlyStepBucket(
   sortedHourly: Array<{ ts: number; steps: number }>,
   ts: number,
-): number {
-  if (sortedHourly.length === 0) return 0;
+): { ts: number; steps: number } | null {
+  if (sortedHourly.length === 0) return null;
   // Find rightmost bucket with h.ts <= ts; valid when ts < h.ts + 3600 (supports half-hour TZs).
   let lo = 0;
   let hi = sortedHourly.length - 1;
@@ -189,15 +203,77 @@ function lookupHourlySteps(
     }
   }
   if (idx >= 0 && ts < sortedHourly[idx].ts + 3600) {
-    return sortedHourly[idx].steps;
+    return sortedHourly[idx];
   }
-  return 0;
+  return null;
+}
+
+/** Sorted minute steps with prefix sums, for fast step totals over any time range. */
+interface MinuteStepIndex {
+  ts: number[];
+  /** `prefix[i]` = steps in minutes `0..i-1`. */
+  prefix: number[];
+}
+
+function buildMinuteStepIndex(minuteSteps: Array<{ ts: number; steps: number }>): MinuteStepIndex {
+  const sorted = minuteSteps
+    .filter((m) => Number.isFinite(m.ts) && m.ts > 0 && Number.isFinite(m.steps) && m.steps > 0)
+    .sort((a, b) => a.ts - b.ts);
+  const prefix = [0];
+  for (const m of sorted) prefix.push(prefix[prefix.length - 1] + m.steps);
+  return { ts: sorted.map((m) => m.ts), prefix };
+}
+
+function lowerBound(arr: number[], target: number): number {
+  let lo = 0;
+  let hi = arr.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (arr[mid] < target) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** Steps recorded in minutes starting within [startTs, endTs). */
+function sumMinuteSteps(index: MinuteStepIndex, startTs: number, endTs: number): number {
+  return index.prefix[lowerBound(index.ts, endTs)] - index.prefix[lowerBound(index.ts, startTs)];
+}
+
+/**
+ * Walking rate (steps per hour) to use for one stress bin.
+ *
+ * With minute steps, it counts only the steps inside the bin and scales them to an hourly rate,
+ * so a 10-minute walk no longer marks the whole hour as walking, and a walk in one quarter-hour
+ * no longer hides stress in the other three. The existing steps-per-hour thresholds therefore
+ * keep their meaning: steps spread evenly over an hour give the same rate either way.
+ *
+ * It falls back to the whole hour's total (the previous behavior) when there are no minute
+ * steps, or when the minute steps cover less than `MINUTE_STEPS_MIN_HOUR_COVERAGE` of the hour
+ * that contains the bin's midpoint.
+ */
+function binStepsPerHour(
+  sortedHourly: Array<{ ts: number; steps: number }>,
+  minuteIndex: MinuteStepIndex | null,
+  binStart: number,
+  binSec: number,
+): number {
+  const binMidTs = binStart + Math.floor(binSec / 2);
+  const hourBucket = findHourlyStepBucket(sortedHourly, binMidTs);
+  const hourlySteps = hourBucket?.steps ?? 0;
+  if (!minuteIndex || minuteIndex.ts.length === 0) return hourlySteps;
+  if (hourBucket) {
+    const covered = sumMinuteSteps(minuteIndex, hourBucket.ts, hourBucket.ts + 3600);
+    if (covered < hourBucket.steps * MINUTE_STEPS_MIN_HOUR_COVERAGE) return hourlySteps;
+  }
+  return (sumMinuteSteps(minuteIndex, binStart, binStart + binSec) * 3600) / binSec;
 }
 
 /**
  * Derives non-exercise daytime autonomic stress (1–100) from continuous heart rate,
- * personal resting HR baseline & HR reserve, hourly step lift compensation, and
- * sleep/workout (plus cross-midnight 45-min EPOC & unlogged aerobic) exclusion.
+ * personal resting HR baseline & HR reserve, step lift compensation (per bin from minute steps
+ * when available, else per hour), and sleep/workout (plus cross-midnight 45-min EPOC & unlogged
+ * aerobic) exclusion.
  *
  * Inspired by Whoop Stress Monitor: sustained non-exercise elevation in 25th-percentile
  * floor HR above a user's awake calm anchor reflects sympathetic cardiovascular arousal,
@@ -267,6 +343,10 @@ export function deriveAutonomicStressSamples(
   const sortedHourlySteps = (input.hourlySteps ?? [])
     .filter((h) => Number.isFinite(h.ts) && h.ts > 0 && Number.isFinite(h.steps) && h.steps >= 0)
     .sort((a, b) => a.ts - b.ts);
+  const minuteStepIndex =
+    input.minuteSteps && input.minuteSteps.length > 0
+      ? buildMinuteStepIndex(input.minuteSteps)
+      : null;
 
   const bins = new Map<number, number[]>();
   for (const s of awakeHr) {
@@ -292,7 +372,7 @@ export function deriveAutonomicStressSamples(
     const maxBpm = sortedBpms[sortedBpms.length - 1];
     const medBpm = percentileSorted(sortedBpms, 0.5);
     const binMidTs = binStart + Math.floor(binSec / 2);
-    const stepsHr = lookupHourlySteps(sortedHourlySteps, binMidTs);
+    const stepsHr = binStepsPerHour(sortedHourlySteps, minuteStepIndex, binStart, binSec);
 
     // Filter unlogged vigorous walking/running or sustained Zone 2+ aerobic exertion
     const isUnloggedExercise =
@@ -556,6 +636,7 @@ export function resolveDailyStress(input: ResolveDailyStressInput): {
       sleepIntervals: input.sleepEnvelopes ?? input.sleepIntervals ?? [],
       workouts: input.workouts ?? [],
       hourlySteps: input.hourlySteps ?? [],
+      minuteSteps: input.minuteSteps ?? [],
     });
     if (derived.samples.length >= 2) {
       return {
