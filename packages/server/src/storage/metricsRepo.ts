@@ -5,6 +5,7 @@ import {
   DEFAULT_USER_ID,
   encodeCaloriesParams,
   encodeHeartRateParams,
+  encodeMinuteStepsParams,
   encodeRestingHrParams,
   encodeSleepParams,
   encodeSpO2Params,
@@ -15,6 +16,7 @@ import {
   mapSleepRow,
   mapWorkoutRow,
   type MiCredentials,
+  type MinuteStepsRecord,
   type RawSleepSqlRow,
   type RawWorkoutSqlRow,
   type RestingHrSample,
@@ -39,9 +41,25 @@ const METRIC_TABLES = [
   'spo2_samples',
   'stress_samples',
   'steps_hourly',
+  'steps_minute',
   'calories_hourly',
   'workouts',
 ] as const;
+
+function groupStepRowsByDate(
+  rows: Array<{ date: string; ts: number; steps: number }>,
+): Map<string, Array<{ ts: number; steps: number }>> {
+  const map = new Map<string, Array<{ ts: number; steps: number }>>();
+  for (const r of rows) {
+    let arr = map.get(r.date);
+    if (!arr) {
+      arr = [];
+      map.set(r.date, arr);
+    }
+    arr.push({ ts: Number(r.ts), steps: Number(r.steps) });
+  }
+  return map;
+}
 
 export class MetricsRepository {
   constructor(
@@ -184,6 +202,7 @@ export class MetricsRepository {
       spo2: SpO2Sample[];
       stress?: StressSample[];
       steps: StepsRecord[];
+      minuteSteps?: MinuteStepsRecord[];
       calories: CaloriesRecord[];
       workouts: WorkoutRecord[];
     },
@@ -216,6 +235,12 @@ export class MetricsRepository {
       );
       this.upsertTableInTx(SERVER_UPSERTS.steps.singleRowSql, batch.steps, userId, (r) =>
         encodeStepsParams(r, timeZone),
+      );
+      this.upsertTableInTx(
+        SERVER_UPSERTS.minuteSteps.singleRowSql,
+        batch.minuteSteps ?? [],
+        userId,
+        (r) => encodeMinuteStepsParams(r, timeZone),
       );
       this.upsertTableInTx(SERVER_UPSERTS.calories.singleRowSql, batch.calories, userId, (r) =>
         encodeCaloriesParams(r, timeZone),
@@ -403,16 +428,21 @@ export class MetricsRepository {
         'SELECT date, ts, steps FROM steps_hourly WHERE user_id = ? AND date >= ? AND date <= ? AND steps > 0 ORDER BY date ASC, ts ASC',
       )
       .all(userId, startDate, endDate) as Array<{ date: string; ts: number; steps: number }>;
-    const map = new Map<string, Array<{ ts: number; steps: number }>>();
-    for (const r of rows) {
-      let arr = map.get(r.date);
-      if (!arr) {
-        arr = [];
-        map.set(r.date, arr);
-      }
-      arr.push({ ts: Number(r.ts), steps: Number(r.steps) });
-    }
-    return map;
+    return groupStepRowsByDate(rows);
+  }
+
+  /** Per-minute steps keyed by date, `ts` = minute start, sorted, only minutes with steps. */
+  getMinuteStepsByDateRange(
+    startDate: string,
+    endDate: string,
+    userId = DEFAULT_USER_ID,
+  ): Map<string, Array<{ ts: number; steps: number }>> {
+    const rows = this.db
+      .prepare(
+        'SELECT date, ts, steps FROM steps_minute WHERE user_id = ? AND date >= ? AND date <= ? AND steps > 0 ORDER BY date ASC, ts ASC',
+      )
+      .all(userId, startDate, endDate) as Array<{ date: string; ts: number; steps: number }>;
+    return groupStepRowsByDate(rows);
   }
 
   getWorkoutsByDateRange(

@@ -69,6 +69,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     stressByDate,
     stepsMap,
     hourlyStepsByDate,
+    minuteStepsByDate,
     caloriesMap,
     allWorkouts,
     rangeWorkouts,
@@ -273,6 +274,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       customMaxHr: dayMaxHr,
       workouts: dayStressWorkouts,
       hourlySteps: hourlyStepsByDate?.get(d) ?? [],
+      minuteSteps: minuteStepsByDate?.get(d) ?? [],
     });
     if (dayStress.source && dayStress.source !== 'none') {
       stressSourceByDate.set(d, dayStress.source);
@@ -480,6 +482,9 @@ export function buildTrends(
   const hourlyStepsByDate =
     db.getHourlyStepsByDateRange?.(win.evalDates[0], endDate, userId) ??
     new Map<string, Array<{ ts: number; steps: number }>>();
+  const minuteStepsByDate =
+    db.getMinuteStepsByDateRange?.(win.evalDates[0], endDate, userId) ??
+    new Map<string, Array<{ ts: number; steps: number }>>();
   const caloriesMap = db.getCaloriesByDateRange(win.evalDates[0], endDate, userId);
   const allWorkouts = dedupeWorkoutRows(db.getWorkoutsByDateRange(win.fetchStart, endDate, userId));
 
@@ -550,6 +555,7 @@ export function buildTrends(
     stressByDate,
     stepsMap,
     hourlyStepsByDate,
+    minuteStepsByDate,
     caloriesMap,
     allWorkouts,
     rangeWorkouts,
@@ -574,6 +580,7 @@ export async function buildTrendsAsync(
     stressByDate,
     stepsMap,
     hourlyStepsByDate,
+    minuteStepsByDate,
     caloriesMap,
     rawAllWorkouts,
     batchedSpo2,
@@ -589,6 +596,9 @@ export async function buildTrendsAsync(
     db.getStepsByDateRange(win.evalDates[0], endDate, userId),
     db.getHourlyStepsByDateRange
       ? db.getHourlyStepsByDateRange(win.evalDates[0], endDate, userId)
+      : Promise.resolve(new Map<string, Array<{ ts: number; steps: number }>>()),
+    db.getMinuteStepsByDateRange
+      ? db.getMinuteStepsByDateRange(win.evalDates[0], endDate, userId)
       : Promise.resolve(new Map<string, Array<{ ts: number; steps: number }>>()),
     db.getCaloriesByDateRange(win.evalDates[0], endDate, userId),
     db.getWorkoutsByDateRange(win.fetchStart, endDate, userId),
@@ -666,6 +676,7 @@ export async function buildTrendsAsync(
     stressByDate,
     stepsMap,
     hourlyStepsByDate,
+    minuteStepsByDate,
     caloriesMap,
     allWorkouts,
     rangeWorkouts,

@@ -4,6 +4,7 @@ import {
   RestingHrSample,
   SleepSession,
   SpO2Sample,
+  MinuteStepsRecord,
   StepsRecord,
   StressSample,
   WorkoutRecord,
@@ -181,6 +182,8 @@ export interface ParsedSyncBatch {
   sleep: SleepSession[];
   spo2: SpO2Sample[];
   steps: StepsRecord[];
+  /** Per-minute steps from the same source the hourly `steps` totals were taken from. */
+  minuteSteps?: MinuteStepsRecord[];
   calories: CaloriesRecord[];
   workouts: WorkoutRecord[];
   stress?: StressSample[];
@@ -234,6 +237,16 @@ export interface PulseDataReader {
   ): Map<string, number>;
   /** Optional hourly step buckets keyed by YYYY-MM-DD (used for HR + Steps timeline overlay). */
   getHourlyStepsByDateRange?(
+    startDate: string,
+    endDate: string,
+    userId?: string,
+  ): Map<string, Array<{ ts: number; steps: number }>>;
+  /**
+   * Optional per-minute steps keyed by YYYY-MM-DD, `ts` = minute start (epoch seconds), sorted by
+   * `ts`, only minutes with steps. Readers without minute data omit it and callers fall back to
+   * `getHourlyStepsByDateRange`.
+   */
+  getMinuteStepsByDateRange?(
     startDate: string,
     endDate: string,
     userId?: string,

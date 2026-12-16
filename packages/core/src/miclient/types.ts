@@ -1,6 +1,7 @@
 export type {
   CaloriesRecord,
   HeartRateSample,
+  MinuteStepsRecord,
   RestingHrSample,
   SleepSession,
   SleepStage,

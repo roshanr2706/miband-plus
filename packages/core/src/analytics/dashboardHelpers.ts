@@ -127,6 +127,8 @@ export interface DailySnapshot {
   todayStressSamples: StressSample[];
   stepsMap: Map<string, number>;
   todayHourlySteps: Array<{ ts: number; steps: number }>;
+  /** Per-minute steps for the day, when the reader stores them (see `getMinuteStepsByDateRange`). */
+  todayMinuteSteps?: Array<{ ts: number; steps: number }>;
   caloriesMap: Map<string, number>;
   allRecentWorkouts: StoredWorkoutRow[];
   todayWorkouts: WorkoutSummary[];
@@ -148,6 +150,7 @@ export interface TrendsSnapshot {
   stressByDate: Map<string, StressSample[]>;
   stepsMap: Map<string, number>;
   hourlyStepsByDate?: Map<string, Array<{ ts: number; steps: number }>>;
+  minuteStepsByDate?: Map<string, Array<{ ts: number; steps: number }>>;
   caloriesMap: Map<string, number>;
   allWorkouts: StoredWorkoutRow[];
   rangeWorkouts: WorkoutSummary[];

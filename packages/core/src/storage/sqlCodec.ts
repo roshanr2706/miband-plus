@@ -6,6 +6,7 @@ import type {
   SleepSession,
   SleepStage,
   SpO2Sample,
+  MinuteStepsRecord,
   StepsRecord,
   StressSample,
   WorkoutHrZonesSec,
@@ -268,6 +269,13 @@ export function buildMetricUpsertSpecs(multiUser: boolean) {
       'date = excluded.date, steps = CASE WHEN excluded.steps > 0 THEN excluded.steps ELSE steps_hourly.steps END',
       multiUser,
     ),
+    minuteSteps: makeUpsertSpec(
+      'steps_minute',
+      ['ts', 'date', 'steps'],
+      ['ts'],
+      'date = excluded.date, steps = CASE WHEN excluded.steps > 0 THEN excluded.steps ELSE steps_minute.steps END',
+      multiUser,
+    ),
     calories: makeUpsertSpec(
       'calories_hourly',
       ['ts', 'date', 'calories'],
@@ -385,6 +393,10 @@ export function encodeStressParams(s: StressSample, timeZone: string): unknown[]
 }
 
 export function encodeStepsParams(r: StepsRecord, timeZone: string): unknown[] {
+  return [r.timestamp, formatDateWithTzOffset(r.timestamp, r.tzOffsetMin, timeZone), r.steps];
+}
+
+export function encodeMinuteStepsParams(r: MinuteStepsRecord, timeZone: string): unknown[] {
   return [r.timestamp, formatDateWithTzOffset(r.timestamp, r.tzOffsetMin, timeZone), r.steps];
 }
 
