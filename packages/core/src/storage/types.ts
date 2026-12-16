@@ -17,6 +17,23 @@ export type ProfileLanguage = (typeof SUPPORTED_PROFILE_LANGUAGES)[number];
 export const SUPPORTED_STRESS_SOURCES = ['autonomic', 'device'] as const;
 export type StressSourcePreference = (typeof SUPPORTED_STRESS_SOURCES)[number];
 
+/** A one-off wake time the user set for one morning (bedtime planner). */
+export interface PlannedWake {
+  /** Local date of the morning it applies to. */
+  date: string;
+  /** Minutes after local midnight, 0–1439. */
+  min: number;
+}
+
+function normalizePlannedWake(v: unknown): PlannedWake | null | undefined {
+  if (v === null) return null;
+  if (!v || typeof v !== 'object') return undefined;
+  const { date, min } = v as Record<string, unknown>;
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
+  if (typeof min !== 'number' || !Number.isInteger(min) || min < 0 || min >= 1440) return undefined;
+  return { date, min };
+}
+
 export interface UserProfileSettings {
   age: number;
   sex: 'male' | 'female' | 'other';
@@ -28,6 +45,8 @@ export interface UserProfileSettings {
   syncIntervalMinutes: number;
   language: ProfileLanguage;
   stressSource: StressSourcePreference;
+  /** Wake time the user chose for one morning (bedtime planner); absent/null = usual wake time. */
+  plannedWake?: PlannedWake | null;
 }
 
 export const DEFAULT_USER_PROFILE: UserProfileSettings = {
@@ -106,7 +125,19 @@ export function normalizeUserProfilePatch(
       partial.stressSource === 'autonomic' || partial.stressSource === 'device'
         ? partial.stressSource
         : current.stressSource,
+    ...plannedWakePatch(current, partial),
   };
+}
+
+function plannedWakePatch(
+  current: UserProfileSettings,
+  partial: Partial<UserProfileSettings>,
+): { plannedWake?: PlannedWake | null } {
+  const next = Object.prototype.hasOwnProperty.call(partial, 'plannedWake')
+    ? normalizePlannedWake(partial.plannedWake)
+    : undefined;
+  const value = next !== undefined ? next : current.plannedWake;
+  return value !== undefined ? { plannedWake: value } : {};
 }
 
 export interface StoredSleepRow

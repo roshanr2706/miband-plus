@@ -7,6 +7,7 @@ import type {
 export type {
   AuthUser,
   BaselineStats,
+  BedtimePlan,
   BreathStatus,
   CaloriesSource,
   CardioFitnessMethod,

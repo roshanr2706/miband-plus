@@ -553,6 +553,13 @@ export function App() {
     }
   }
 
+  async function handleSetPlannedWake(forDate: string, min: number | null) {
+    if (!apiRef.current) return;
+    await apiRef.current.updateSettings({ plannedWake: min == null ? null : { date: forDate, min } });
+    invalidateCaches();
+    await loadDashboard(undefined, { bypassCache: true });
+  }
+
   async function handlePullRefresh() {
     if (!apiRef.current) return;
     if (dayDataRef.current?.miConnected) {
@@ -758,6 +765,7 @@ export function App() {
                   onGoToday={handleGoToday}
                   onSyncNow={handleSyncNow}
                   onGoSettings={() => handleSelectTab('settings')}
+                  onSetPlannedWake={handleSetPlannedWake}
                 />
               )}
               {tab === 'trends' && (

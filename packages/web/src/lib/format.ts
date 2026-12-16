@@ -50,3 +50,18 @@ export function formatClockHmWithOffset(tsSec: number, tzOffsetMin?: number | nu
   }
   return formatClockHm(tsSec);
 }
+
+/** Format minutes after local midnight (0–1439) as `HH:MM`. */
+export function formatMinuteOfDay(min: number): string {
+  const m = ((Math.round(min) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+/** Parse `HH:MM` into minutes after midnight; `null` when invalid. */
+export function parseMinuteOfDay(value: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const mm = Number(m[2]);
+  return h < 24 && mm < 60 ? h * 60 + mm : null;
+}

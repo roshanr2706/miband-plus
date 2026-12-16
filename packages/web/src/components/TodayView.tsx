@@ -13,6 +13,7 @@ import { RecoveryBreakdownCard } from './today/RecoveryBreakdownCard';
 import { SleepStagesCard } from './today/SleepStagesCard';
 import { TargetStrainCard } from './today/TargetStrainCard';
 import { TravelAndHealthBanners } from './today/TravelAndHealthBanners';
+import { BedtimePlanCard } from './today/BedtimePlanCard';
 import { WorkoutsCard } from './WorkoutsCard';
 
 interface TodayViewProps {
@@ -29,6 +30,7 @@ interface TodayViewProps {
   onGoToday: () => void;
   onSyncNow: () => void;
   onGoSettings: () => void;
+  onSetPlannedWake?: (forDate: string, min: number | null) => Promise<void>;
 }
 
 export function TodayView({
@@ -45,6 +47,7 @@ export function TodayView({
   onGoToday,
   onSyncNow,
   onGoSettings,
+  onSetPlannedWake,
 }: TodayViewProps) {
   const t = copy[lang];
   const activeDate = selectedDate || data?.date || todayDate;
@@ -231,6 +234,18 @@ export function TodayView({
                   />
                 )}
               </div>
+            )}
+
+            {data?.bedtimePlan && (
+              <BedtimePlanCard
+                lang={lang}
+                plan={data.bedtimePlan}
+                onSetWake={
+                  onSetPlannedWake
+                    ? (min) => onSetPlannedWake(data.bedtimePlan!.forDate, min)
+                    : undefined
+                }
+              />
             )}
 
             {data && <DailyBurnCard lang={lang} data={data} onGoSettings={onGoSettings} />}
