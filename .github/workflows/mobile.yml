@@ -122,6 +122,7 @@ jobs:
       - name: Build standalone mobile bundle & sync Android
         env:
           VITE_APP_VERSION: ${{ steps.meta.outputs.version_name }}
+          VITE_DISABLE_ANALYTICS: "true"
         run: |
           npm run build:mobile
           npm run cap:sync:android -w @miband-pulse/mobile
