@@ -111,7 +111,7 @@ export const WorkoutsCard = memo(function WorkoutsCard({
           <span>{compact ? t.todayWorkoutsTitle : t.workoutsTitle}</span>
         </h3>
         {!compact && days != null && (
-          <span className="shrink-0 whitespace-nowrap rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+          <span className="shrink-0 whitespace-nowrap rounded-full bg-surface-high px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-zinc-600 dark:text-zinc-300">
             {days}D · {filteredWorkouts.length}{' '}
             {lang === 'en' && filteredWorkouts.length === 1 ? 'workout' : t.workoutCountUnit}
           </span>
@@ -222,7 +222,7 @@ export const WorkoutsCard = memo(function WorkoutsCard({
                   type="button"
                   disabled={safePage <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="flex h-8 items-center gap-1 rounded-full border border-zinc-200 bg-white px-3 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-35 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 dark:shadow-none dark:hover:bg-zinc-800"
+                  className="flex h-8 items-center gap-1 rounded-full border border-zinc-200 bg-surface-low px-3 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-35 dark:border-white/10 dark:text-zinc-200 dark:shadow-none dark:hover:bg-zinc-800"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                   <span>{t.prevPage}</span>
@@ -231,7 +231,7 @@ export const WorkoutsCard = memo(function WorkoutsCard({
                   type="button"
                   disabled={safePage >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="flex h-8 items-center gap-1 rounded-full border border-zinc-200 bg-white px-3 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-35 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 dark:shadow-none dark:hover:bg-zinc-800"
+                  className="flex h-8 items-center gap-1 rounded-full border border-zinc-200 bg-surface-low px-3 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-35 dark:border-white/10 dark:text-zinc-200 dark:shadow-none dark:hover:bg-zinc-800"
                 >
                   <span>{t.nextPage}</span>
                   <ChevronRight className="h-3.5 w-3.5" />

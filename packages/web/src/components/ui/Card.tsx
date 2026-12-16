@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 export const CARD_SURFACE_CLS =
-  'rounded-2xl bg-white p-4 dark:bg-zinc-900 md:p-5';
+  'rounded-2xl bg-surface-low p-4 md:p-5';
 
 interface CardProps {
   children: ReactNode;

@@ -166,7 +166,7 @@ export const SleepStagesCard = memo(function SleepStagesCard({
             <button
               type="button"
               onClick={onGoSettings}
-              className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+              className="rounded-full bg-surface-high px-2 py-0.5 text-[10px] font-medium text-zinc-600 transition hover:bg-zinc-200 dark:text-zinc-300 dark:hover:bg-zinc-700"
             >
               {t.sleepGoalTag} {formatMinutes(sleep.baseSleepNeedMin)}
             </button>

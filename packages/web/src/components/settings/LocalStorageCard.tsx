@@ -42,7 +42,7 @@ export function LocalStorageCard({
   }
 
   return (
-    <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:col-span-2 md:p-5">
+    <div className="rounded-2xl border border-transparent bg-surface-low p-4 dark:border-transparent dark:shadow-none md:col-span-2 md:p-5">
       <div className="flex items-center justify-between gap-2">
         <h3 className="section-title flex items-center gap-1.5">
           <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -64,7 +64,7 @@ export function LocalStorageCard({
           <span>{t.standaloneDetailsSummary}</span>
           <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
         </summary>
-        <p className="mt-1.5 rounded-lg bg-zinc-50 px-2.5 py-2 leading-relaxed text-zinc-600 dark:bg-zinc-950/70 dark:text-zinc-400">
+        <p className="mt-1.5 rounded-lg bg-surface-mid px-2.5 py-2 leading-relaxed text-zinc-600 dark:text-zinc-400">
           {t.standaloneStorageHint}
         </p>
       </details>
@@ -97,7 +97,7 @@ export function LocalStorageCard({
                 type="button"
                 disabled={busy}
                 onClick={() => setConfirmClearCache(false)}
-                className="flex-1 rounded-lg border border-zinc-200 bg-white py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300"
+                className="flex-1 rounded-lg border border-zinc-200 bg-surface-low py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-white/10 dark:text-zinc-300"
               >
                 {t.cancel}
               </button>
@@ -108,7 +108,7 @@ export function LocalStorageCard({
             type="button"
             disabled={busy || syncBusy || bgSyncing}
             onClick={() => setConfirmClearCache(true)}
-            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-white/10 dark:bg-zinc-950/70 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-surface-mid py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-zinc-800"
           >
             <Trash2 className="h-3.5 w-3.5" />
             {t.clearLocalCacheBtn}

@@ -142,7 +142,7 @@ export function UnlockScreen({
             type="button"
             onClick={onToggleTheme}
             aria-label={t.toggleTheme}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:shadow-none dark:hover:bg-zinc-800"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-surface-low text-zinc-600 hover:bg-zinc-100 dark:border-white/10 dark:text-zinc-300 dark:shadow-none dark:hover:bg-zinc-800"
           >
             {theme === 'dark' ? (
               <Sun className="h-4 w-4 text-amber-400" />
@@ -154,7 +154,7 @@ export function UnlockScreen({
         </div>
       </div>
 
-      <div className="rounded-3xl border border-transparent bg-white p-6 shadow-xl dark:border-white/10 dark:bg-zinc-900 dark:shadow-2xl dark:backdrop-blur">
+      <div className="rounded-3xl border border-transparent bg-surface-low p-6 shadow-xl dark:border-white/10 dark:shadow-2xl dark:backdrop-blur">
         <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">{t.unlockTitle}</h2>
         <p className="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
           {t.unlockSubtitle}
@@ -208,7 +208,7 @@ export function UnlockScreen({
                   autoCorrect="off"
                   autoComplete="username"
                   autoFocus={multiUser}
-                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
+                  className="w-full rounded-xl border border-zinc-200 bg-surface-mid px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
                 />
               </div>
               <div>
@@ -228,7 +228,7 @@ export function UnlockScreen({
                     placeholder={t.passwordPlaceholder}
                     autoComplete="current-password"
                     autoFocus={!multiUser}
-                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50 py-2.5 pl-3.5 pr-10 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
+                    className="w-full rounded-xl border border-zinc-200 bg-surface-mid py-2.5 pl-3.5 pr-10 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
                   />
                   <button
                     type="button"
@@ -260,7 +260,7 @@ export function UnlockScreen({
                   autoCapitalize="none"
                   autoCorrect="off"
                   autoFocus
-                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 py-2.5 pl-3.5 pr-10 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
+                  className="w-full rounded-xl border border-zinc-200 bg-surface-mid py-2.5 pl-3.5 pr-10 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
                 />
                 <button
                   type="button"

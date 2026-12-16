@@ -86,7 +86,7 @@ export function AppUpdateAndPrivacyCard({
     : null;
 
   return (
-    <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:col-span-2 md:p-5">
+    <div className="rounded-2xl border border-transparent bg-surface-low p-4 dark:border-transparent dark:shadow-none md:col-span-2 md:p-5">
       <div className="flex items-center justify-between gap-2">
         <h3 className="section-title flex min-w-0 items-center gap-1.5">
           <Download className="h-3.5 w-3.5 shrink-0 text-cyan-600 dark:text-cyan-400" />
@@ -96,7 +96,7 @@ export function AppUpdateAndPrivacyCard({
           type="button"
           disabled={updateBusy}
           onClick={() => void handleCheckUpdate()}
-          className="flex shrink-0 items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-800 transition active:scale-95 hover:bg-zinc-100 disabled:opacity-60 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+          className="flex shrink-0 items-center gap-1.5 rounded-xl border border-zinc-200 bg-surface-mid px-2.5 py-1.5 text-xs font-medium text-zinc-800 transition active:scale-95 hover:bg-zinc-100 disabled:opacity-60 dark:border-white/10 dark:text-zinc-200 dark:hover:bg-zinc-800"
         >
           <RefreshCw
             className={`h-3.5 w-3.5 ${updateBusy ? 'animate-spin text-cyan-600 dark:text-cyan-400' : ''}`}
@@ -107,7 +107,7 @@ export function AppUpdateAndPrivacyCard({
 
       {appVersion && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 font-mono text-[11px] font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+          <span className="rounded-full bg-surface-high px-2.5 py-0.5 font-mono text-[11px] font-medium text-zinc-700 dark:text-zinc-200">
             v{appVersion}
           </span>
           {isNightlyVersion(appVersion) && (
@@ -221,7 +221,7 @@ export function AppUpdateAndPrivacyCard({
                 <span>{t.analyticsDetailsSummary}</span>
                 <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
               </summary>
-              <p className="mt-1.5 rounded-lg bg-zinc-50 px-2.5 py-2 leading-relaxed text-zinc-600 dark:bg-zinc-950/70 dark:text-zinc-400">
+              <p className="mt-1.5 rounded-lg bg-surface-mid px-2.5 py-2 leading-relaxed text-zinc-600 dark:text-zinc-400">
                 {t.analyticsDetailsBody}
               </p>
             </details>

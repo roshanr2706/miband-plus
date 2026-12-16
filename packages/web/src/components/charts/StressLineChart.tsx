@@ -171,9 +171,9 @@ export const StressLineChart = memo(function StressLineChart({
           >
             <stop offset="0%" stopColor="#f43f5e" />
             <stop offset="22%" stopColor="#f43f5e" />
-            <stop offset="40%" stopColor="#f59e0b" />
+            <stop offset="40%" stopColor="#e5b800" />
             <stop offset="68%" stopColor="#0ea5e9" />
-            <stop offset="100%" stopColor="#10b981" />
+            <stop offset="100%" stopColor="#16e040" />
           </linearGradient>
           <linearGradient
             id={areaGradId}
@@ -184,9 +184,9 @@ export const StressLineChart = memo(function StressLineChart({
             y2={toY(0)}
           >
             <stop offset="0%" stopColor="#f43f5e" stopOpacity="0.28" />
-            <stop offset="40%" stopColor="#f59e0b" stopOpacity="0.22" />
+            <stop offset="40%" stopColor="#e5b800" stopOpacity="0.22" />
             <stop offset="70%" stopColor="#0ea5e9" stopOpacity="0.16" />
-            <stop offset="100%" stopColor="#10b981" stopOpacity="0.02" />
+            <stop offset="100%" stopColor="#16e040" stopOpacity="0.02" />
           </linearGradient>
         </defs>
         {[0, 30, 60, 100].map((tick) => (
@@ -196,7 +196,7 @@ export const StressLineChart = memo(function StressLineChart({
               y1={toY(tick)}
               x2={W - padR}
               y2={toY(tick)}
-              stroke={tick === 60 ? '#f59e0b' : 'var(--chart-grid)'}
+              stroke={tick === 60 ? '#e5b800' : 'var(--chart-grid)'}
               strokeOpacity={tick === 60 ? 0.35 : 1}
               strokeDasharray="3 4"
             />

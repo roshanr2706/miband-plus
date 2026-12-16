@@ -91,7 +91,7 @@ export function ActivityView({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+        <h2 className="font-headline text-headline-md text-on-surface">
           {t.activityTitle}
         </h2>
         <DayRangeToggle days={days} onChangeDays={onChangeDays} />
@@ -104,7 +104,7 @@ export function ActivityView({
       >
         {/* 7d vs 28d Training Load Balance (ACWR + Weekly Fat-Burn Aerobic Goal) */}
         {load && (
-          <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5 lg:col-span-2">
+          <div className="rounded-2xl border border-transparent bg-surface-low p-4 dark:border-transparent dark:shadow-none md:p-5 lg:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="section-title flex items-center gap-1.5">
                 <Flame className="h-3.5 w-3.5 shrink-0 text-cyan-600 dark:text-cyan-400" />
@@ -219,7 +219,7 @@ export function ActivityView({
 
         {/* Cardio Fitness: Est. VO2 max & Fitness Age (100% preserved including full age-norm scale bar) */}
         {fitness && (
-          <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5 lg:col-span-2">
+          <div className="rounded-2xl border border-transparent bg-surface-low p-4 dark:border-transparent dark:shadow-none md:p-5 lg:col-span-2">
             <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
               <h3 className="section-title flex items-center gap-1.5">
                 <HeartPulse className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
@@ -229,7 +229,7 @@ export function ActivityView({
               <div className="flex items-center gap-1.5">
                 {(fitness.method === 'running_calibrated' ||
                   fitness.method === 'walking_calibrated') && (
-                  <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                  <span className="rounded-full bg-surface-high px-2 py-0.5 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
                     {fitness.method === 'running_calibrated'
                       ? `${t.methodRunningCalibrated} · ${t.estimatedBadge}`
                       : `${t.methodWalkingCalibrated} · ${t.estimatedBadge}`}
@@ -415,7 +415,7 @@ export function ActivityView({
         )}
 
         {/* Daily Calorie Burn Trend */}
-        <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5 lg:col-span-2">
+        <div className="rounded-2xl border border-transparent bg-surface-low p-4 dark:border-transparent dark:shadow-none md:p-5 lg:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="section-title flex items-center gap-1.5">
               <Flame className="h-3.5 w-3.5 shrink-0 text-amber-500 dark:text-amber-400" />

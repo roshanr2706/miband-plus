@@ -179,7 +179,7 @@ export function InfoTip({ text, align = 'center' }: InfoTipProps) {
                 ? { top: pos.top, left: pos.left, width: pos.width }
                 : { top: -9999, left: -9999, width: 256 }
             }
-            className="fixed z-50 max-h-[55vh] overflow-y-auto whitespace-normal break-words rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-left text-xs font-normal normal-case tracking-normal leading-relaxed text-zinc-700 shadow-xl dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-200"
+            className="fixed z-50 max-h-[55vh] overflow-y-auto whitespace-normal break-words rounded-xl border border-zinc-200 bg-surface-low px-3 py-2.5 text-left text-xs font-normal normal-case tracking-normal leading-relaxed text-zinc-700 shadow-xl dark:border-white/15 dark:text-zinc-200"
           >
             {text}
           </div>,

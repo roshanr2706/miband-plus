@@ -8,6 +8,7 @@ import { StressTrendChart } from './charts/StressTrendChart';
 import { InfoTip } from './InfoTip';
 import { MetricComparisonCard } from './MetricComparisonCard';
 import { DayRangeToggle } from './ui';
+import { TrendsHighlights } from './trends/TrendsHighlights';
 
 interface TrendsViewProps {
   lang: Lang;
@@ -15,9 +16,17 @@ interface TrendsViewProps {
   days: number;
   loading?: boolean;
   onChangeDays: (days: number) => void;
+  deviceName?: string | null;
 }
 
-export function TrendsView({ lang, trends, days, loading = false, onChangeDays }: TrendsViewProps) {
+export function TrendsView({
+  lang,
+  trends,
+  days,
+  loading = false,
+  onChangeDays,
+  deviceName = null,
+}: TrendsViewProps) {
   const t = copy[lang];
 
   const hrvPoints = useMemo(
@@ -32,8 +41,8 @@ export function TrendsView({ lang, trends, days, loading = false, onChangeDays }
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-          {t.trendsTitle}
+        <h2 className="font-headline text-headline-lg text-on-surface">
+          {t.tabTrends}
         </h2>
         <DayRangeToggle days={days} onChangeDays={onChangeDays} />
       </div>
@@ -43,6 +52,8 @@ export function TrendsView({ lang, trends, days, loading = false, onChangeDays }
           loading && trends ? 'opacity-65' : ''
         }`}
       >
+        <TrendsHighlights lang={lang} points={trends?.points ?? []} deviceName={deviceName} />
+
         {/* Today vs. 7D Avg vs. 30D Avg Comparison Table (Issue #36) */}
         <MetricComparisonCard
           lang={lang}
@@ -51,7 +62,7 @@ export function TrendsView({ lang, trends, days, loading = false, onChangeDays }
         />
 
         {/* Recovery vs Strain (Hero full-width chart on desktop) */}
-        <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5 lg:col-span-2">
+        <div className="rounded-2xl border border-transparent bg-surface-low p-4 dark:border-transparent dark:shadow-none md:p-5 lg:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="section-title flex items-center gap-1.5">
               <span>{t.recoveryStrainTitle}</span>
@@ -82,7 +93,7 @@ export function TrendsView({ lang, trends, days, loading = false, onChangeDays }
         </div>
 
         {/* HRV Trend */}
-        <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5">
+        <div className="rounded-2xl border border-transparent bg-surface-low p-4 dark:border-transparent dark:shadow-none md:p-5">
           <div className="flex items-center justify-between gap-2">
             <h3 className="section-title flex items-center gap-1.5">
               <span>{t.hrvTrendTitle}</span>
@@ -139,7 +150,7 @@ export function TrendsView({ lang, trends, days, loading = false, onChangeDays }
               points={hrvPoints}
               mean={trends?.hrvBaselineMean ?? null}
               std={trends?.hrvBaselineStd ?? null}
-              color="#10b981"
+              color="#16e040"
               tooltipValueClassName="text-emerald-700 dark:text-emerald-400"
               unit="ms"
             />
@@ -147,7 +158,7 @@ export function TrendsView({ lang, trends, days, loading = false, onChangeDays }
         </div>
 
         {/* RHR Trend */}
-        <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5">
+        <div className="rounded-2xl border border-transparent bg-surface-low p-4 dark:border-transparent dark:shadow-none md:p-5">
           <div className="flex items-center justify-between gap-2">
             <h3 className="section-title flex items-center gap-1.5">
               <span>{t.rhrTrendTitle}</span>
@@ -174,7 +185,7 @@ export function TrendsView({ lang, trends, days, loading = false, onChangeDays }
 
         {/* Daily Stress Trend & Next-Day HRV Correlation */}
         {trends && trends.points.some((p) => p.stressAvg != null && p.stressAvg > 0) && (
-          <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5 lg:col-span-2">
+          <div className="rounded-2xl border border-transparent bg-surface-low p-4 dark:border-transparent dark:shadow-none md:p-5 lg:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="section-title flex items-center gap-1.5">
@@ -190,7 +201,7 @@ export function TrendsView({ lang, trends, days, loading = false, onChangeDays }
                   />
                 </h3>
                 {(trends.stressSource === 'autonomic' || trends.stressSource === 'device') && (
-                  <span className="shrink-0 whitespace-nowrap rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800/80 dark:text-zinc-300">
+                  <span className="shrink-0 whitespace-nowrap rounded-full bg-surface-high px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-300">
                     {trends.stressSource === 'autonomic'
                       ? t.stressSourceBadgeAutonomic
                       : t.stressSourceBadgeDevice}

@@ -220,7 +220,7 @@ export const HeartRateLineChart = memo(function HeartRateLineChart({
                 width={bar.w}
                 height={bar.h}
                 rx="2.5"
-                fill="#f59e0b"
+                fill="#e5b800"
                 opacity={isActiveBar ? 0.38 : 0.16}
               />
             );

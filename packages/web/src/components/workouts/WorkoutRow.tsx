@@ -153,7 +153,7 @@ export const WorkoutRow = memo(function WorkoutRow({
     ) : null;
 
   return (
-    <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3 dark:border-white/6 dark:bg-zinc-950/65">
+    <div className="rounded-xl border border-zinc-200/80 bg-surface-mid p-3 dark:border-white/6">
       <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center justify-between gap-2.5 sm:justify-start">
           <div className="flex min-w-0 items-center gap-2.5">

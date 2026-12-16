@@ -145,7 +145,7 @@ export function AccountCard({
   }
 
   return (
-    <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5">
+    <div className="rounded-2xl border border-transparent bg-surface-low p-4 dark:border-transparent dark:shadow-none md:p-5">
       <div className="flex items-center justify-between gap-2">
         <h3 className="section-title flex items-center gap-1.5">
           <User className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -162,7 +162,7 @@ export function AccountCard({
         </span>
       </div>
 
-      <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-zinc-200/80 bg-zinc-50 px-3.5 py-2.5 dark:border-transparent dark:bg-zinc-950/80">
+      <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-zinc-200/80 bg-surface-mid px-3.5 py-2.5 dark:border-transparent">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-sm font-bold text-emerald-700 dark:text-emerald-400">
             {activeUser.displayName.slice(0, 1).toUpperCase()}
@@ -187,7 +187,7 @@ export function AccountCard({
             setAccountError(null);
             setAccountMessage(null);
           }}
-          className="flex shrink-0 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+          className="flex shrink-0 items-center gap-1 rounded-lg border border-zinc-200 bg-surface-low px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-white/10 dark:text-zinc-200 dark:hover:bg-zinc-800"
         >
           <UserCog className="h-3.5 w-3.5" />
           {editingAccount ? t.cancel : t.editAccountBtn}
@@ -223,7 +223,7 @@ export function AccountCard({
                 type="text"
                 value={accDisplayName}
                 onChange={(e) => setAccDisplayName(e.target.value)}
-                className="h-9 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
+                className="h-9 w-full rounded-xl border border-zinc-200 bg-surface-mid px-3 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
               />
             </div>
             <div>
@@ -240,7 +240,7 @@ export function AccountCard({
                 autoCapitalize="none"
                 autoCorrect="off"
                 onChange={(e) => setAccUsername(e.target.value)}
-                className="h-9 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
+                className="h-9 w-full rounded-xl border border-zinc-200 bg-surface-mid px-3 font-mono text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
               />
             </div>
           </div>
@@ -278,7 +278,7 @@ export function AccountCard({
                       required={Boolean(accNewPass)}
                       value={accCurrentPass}
                       onChange={(e) => setAccCurrentPass(e.target.value)}
-                      className="h-9 w-full rounded-xl border border-zinc-200 bg-zinc-50 pl-3 pr-9 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
+                      className="h-9 w-full rounded-xl border border-zinc-200 bg-surface-mid pl-3 pr-9 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
                     />
                     <button
                       type="button"
@@ -309,7 +309,7 @@ export function AccountCard({
                     minLength={accNewPass ? 4 : undefined}
                     value={accNewPass}
                     onChange={(e) => setAccNewPass(e.target.value)}
-                    className="h-9 w-full rounded-xl border border-zinc-200 bg-zinc-50 pl-3 pr-9 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
+                    className="h-9 w-full rounded-xl border border-zinc-200 bg-surface-mid pl-3 pr-9 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
                   />
                   <button
                     type="button"

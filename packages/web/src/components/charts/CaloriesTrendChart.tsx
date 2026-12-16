@@ -163,7 +163,7 @@ export const CaloriesTrendChart = memo(function CaloriesTrendChart({
             y1={toY(safeAvgActive)}
             x2={W - padR}
             y2={toY(safeAvgActive)}
-            stroke="#f59e0b"
+            stroke="#e5b800"
             strokeOpacity="0.6"
             strokeDasharray="5 4"
           />
@@ -182,7 +182,7 @@ export const CaloriesTrendChart = memo(function CaloriesTrendChart({
               width={barW}
               height={Math.max(2, H - padY - y)}
               rx="2.5"
-              fill="#f59e0b"
+              fill="#e5b800"
               opacity={isActive ? 0.95 : 0.65}
             />
           );
@@ -195,12 +195,12 @@ export const CaloriesTrendChart = memo(function CaloriesTrendChart({
               y1={padY}
               x2={ax}
               y2={H - padY}
-              stroke="#f59e0b"
+              stroke="#e5b800"
               strokeOpacity="0.45"
               strokeDasharray="3 3"
             />
-            <circle cx={ax} cy={ay} r="6" fill="#f59e0b" fillOpacity="0.22" />
-            <circle cx={ax} cy={ay} r="3.5" fill="#f59e0b" stroke="var(--app-bar-bg)" strokeWidth="2" />
+            <circle cx={ax} cy={ay} r="6" fill="#e5b800" fillOpacity="0.22" />
+            <circle cx={ax} cy={ay} r="3.5" fill="#e5b800" stroke="var(--app-bar-bg)" strokeWidth="2" />
           </g>
         )}
 

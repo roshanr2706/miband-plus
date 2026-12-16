@@ -95,7 +95,7 @@ export function ShortcutsTokenCard({
   const exportUrl = `${window.location.origin}/api/export/hrv?days=7`;
 
   return (
-    <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:col-span-2 md:p-5">
+    <div className="rounded-2xl border border-transparent bg-surface-low p-4 dark:border-transparent dark:shadow-none md:col-span-2 md:p-5">
       <h3 className="section-title flex items-center gap-1.5">
         <Smartphone className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
         {t.shortcutsSection}
@@ -103,7 +103,7 @@ export function ShortcutsTokenCard({
       <p className="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
         {t.shortcutsHint}
       </p>
-      <div className="mt-2 overflow-x-auto whitespace-nowrap rounded-xl border border-zinc-200/80 bg-zinc-50 px-3 py-2 font-mono text-[11px] text-emerald-700 dark:border-transparent dark:bg-zinc-950 dark:text-emerald-300">
+      <div className="mt-2 overflow-x-auto whitespace-nowrap rounded-xl border border-zinc-200/80 bg-surface-mid px-3 py-2 font-mono text-[11px] text-emerald-700 dark:border-transparent dark:text-emerald-300">
         GET {exportUrl}
       </div>
 
@@ -123,7 +123,7 @@ export function ShortcutsTokenCard({
               <button
                 type="button"
                 onClick={() => setShowPersonalToken((v) => !v)}
-                className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-zinc-200 bg-white px-2.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-zinc-200 bg-surface-low px-2.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-white/10 dark:text-zinc-200 dark:hover:bg-zinc-800"
               >
                 {showPersonalToken ? (
                   <>
@@ -138,7 +138,7 @@ export function ShortcutsTokenCard({
               <button
                 type="button"
                 onClick={() => void handleCopyPersonalToken()}
-                className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-zinc-200 bg-white px-2.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-zinc-200 bg-surface-low px-2.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-white/10 dark:text-zinc-200 dark:hover:bg-zinc-800"
               >
                 <Copy className="h-3.5 w-3.5" />
                 {copiedToken ? t.copiedBtn : t.copyTokenBtn}
@@ -170,14 +170,14 @@ export function ShortcutsTokenCard({
                 <button
                   type="button"
                   onClick={() => setConfirmRotateToken(false)}
-                  className="flex-1 rounded-lg border border-zinc-200 bg-white py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300"
+                  className="flex-1 rounded-lg border border-zinc-200 bg-surface-low py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-white/10 dark:text-zinc-300"
                 >
                   {t.cancel}
                 </button>
               </div>
             </div>
           )}
-          <div className="overflow-x-auto whitespace-nowrap rounded-xl border border-zinc-200/80 bg-zinc-50 px-3 py-2 font-mono text-[11px] text-zinc-700 dark:border-transparent dark:bg-zinc-950 dark:text-zinc-300">
+          <div className="overflow-x-auto whitespace-nowrap rounded-xl border border-zinc-200/80 bg-surface-mid px-3 py-2 font-mono text-[11px] text-zinc-700 dark:border-transparent dark:text-zinc-300">
             {showPersonalToken
               ? personalToken
               : `${personalToken.slice(0, 8)}••••••••••••••••${personalToken.slice(-4)}`}

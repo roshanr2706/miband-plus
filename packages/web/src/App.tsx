@@ -34,6 +34,7 @@ import {
 import { applyTheme, resolveInitialTheme, subscribeSystemTheme, type Theme } from './lib/theme';
 import type { AuthUser, FamilyMemberSummary } from './lib/types';
 import { AppHeader, type AppTab } from './components/layout/AppHeader';
+import { HeaderDatePill, HeaderLabelPill } from './components/layout/HeaderPills';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { StatusBanners } from './components/layout/StatusBanners';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -80,6 +81,7 @@ export function App() {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [familyUsers, setFamilyUsers] = useState<FamilyMemberSummary[]>([]);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [deviceName, setDeviceName] = useState<string | null>(null);
   const [unlockError, setUnlockError] = useState<string | null>(null);
 
   const [tab, setTab] = useState<AppTab>(resolveInitialTab);
@@ -406,6 +408,24 @@ export function App() {
     };
   }, [api, abortInFlight, loadDashboard, loadTrends, refreshFamilyMeta, trendDaysRef]);
 
+  // Band marketing name for the Today header (public model name only, never identifiers).
+  const lastSyncAt = dayData?.syncStatus?.lastSyncAt ?? null;
+  useEffect(() => {
+    if (!api || booting) return;
+    let cancelled = false;
+    api
+      .getMiStatus()
+      .then((status) => {
+        if (!cancelled) setDeviceName(status.connected ? (status.deviceModelName ?? null) : null);
+      })
+      .catch(() => {
+        // the header falls back to the app name
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [api, booting, lastSyncAt]);
+
   // Reload trends when the user changes `trendDays` (or on direct ?tab=trends / ?tab=activity boot)
   // without re-triggering or aborting in-flight fetches on unrelated tab switches.
   useEffect(() => {
@@ -713,6 +733,28 @@ export function App() {
         onSetSwitcherOpen={setSwitcherOpen}
         onSelectTab={handleSelectTab}
         onSwitchUser={(id) => void handleSwitchUser(id)}
+        miConnected={dayData?.miConnected !== false}
+        onSyncNow={() => void handleSyncNow()}
+        center={
+          tab === 'today' ? (
+            <HeaderDatePill
+              lang={lang}
+              selectedDate={selectedDate || dayData?.date || todayDate}
+              todayDate={todayDate}
+              isToday={!selectedDate || selectedDate === todayDate}
+              dayZones={dayZones}
+              onShiftDate={handleShiftDate}
+              onSelectDate={handleSelectDate}
+              onGoToday={handleGoToday}
+            />
+          ) : (
+            <HeaderLabelPill
+              label={
+                tab === 'settings' ? t.tabSettings : t.lastNDays.replace('{n}', String(trendDays))
+              }
+            />
+          )
+        }
       />
 
       <div className="safe-header-spacer">
@@ -745,16 +787,14 @@ export function App() {
                   lang={lang}
                   data={dayData}
                   loading={loading}
-                  syncing={effectiveSyncing}
                   selectedDate={selectedDate || dayData?.date || todayDate}
                   todayDate={todayDate}
-                  dayZones={dayZones}
                   isToday={!selectedDate || selectedDate === todayDate}
                   onShiftDate={handleShiftDate}
                   onSelectDate={handleSelectDate}
                   onGoToday={handleGoToday}
-                  onSyncNow={handleSyncNow}
                   onGoSettings={() => handleSelectTab('settings')}
+                  deviceName={deviceName}
                 />
               )}
               {tab === 'trends' && (
@@ -762,13 +802,14 @@ export function App() {
                   <Suspense
                     fallback={
                       <div className="space-y-4">
-                        <div className="h-36 animate-pulse rounded-2xl bg-zinc-200/70 dark:bg-zinc-900/70" />
-                        <div className="h-56 animate-pulse rounded-2xl bg-zinc-200/70 dark:bg-zinc-900/70" />
+                        <div className="h-36 animate-pulse rounded-2xl bg-surface-low" />
+                        <div className="h-56 animate-pulse rounded-2xl bg-surface-low" />
                       </div>
                     }
                   >
                     <TrendsView
                       lang={lang}
+                      deviceName={deviceName}
                       trends={trends}
                       days={trendDays}
                       loading={trendsLoading}
@@ -782,8 +823,8 @@ export function App() {
                   <Suspense
                     fallback={
                       <div className="space-y-4">
-                        <div className="h-36 animate-pulse rounded-2xl bg-zinc-200/70 dark:bg-zinc-900/70" />
-                        <div className="h-56 animate-pulse rounded-2xl bg-zinc-200/70 dark:bg-zinc-900/70" />
+                        <div className="h-36 animate-pulse rounded-2xl bg-surface-low" />
+                        <div className="h-56 animate-pulse rounded-2xl bg-surface-low" />
                       </div>
                     }
                   >
@@ -802,8 +843,8 @@ export function App() {
                   <Suspense
                     fallback={
                       <div className="space-y-4">
-                        <div className="h-44 animate-pulse rounded-2xl bg-zinc-200/70 dark:bg-zinc-900/70" />
-                        <div className="h-44 animate-pulse rounded-2xl bg-zinc-200/70 dark:bg-zinc-900/70" />
+                        <div className="h-44 animate-pulse rounded-2xl bg-surface-low" />
+                        <div className="h-44 animate-pulse rounded-2xl bg-surface-low" />
                       </div>
                     }
                   >

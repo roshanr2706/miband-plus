@@ -4,9 +4,9 @@ import type { TrendPoint } from './types';
 export function recoveryZoneHex(zone: TrendPoint['recoveryZone']): string {
   switch (zone) {
     case 'green':
-      return '#10b981';
+      return '#16e040';
     case 'yellow':
-      return '#f59e0b';
+      return '#e5b800';
     case 'red':
       return '#f43f5e';
     default:
@@ -30,9 +30,9 @@ export function recoveryZoneTextCls(zone: TrendPoint['recoveryZone']): string {
 
 /** Stress level (1–100) hex color for SVG charts & gauges. */
 export function stressZoneHex(value: number): string {
-  if (value < 30) return '#10b981';
+  if (value < 30) return '#16e040';
   if (value < 60) return '#0ea5e9';
-  if (value < 80) return '#f59e0b';
+  if (value < 80) return '#e5b800';
   return '#f43f5e';
 }
 

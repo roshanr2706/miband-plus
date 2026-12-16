@@ -138,7 +138,7 @@ export const MetricComparisonCard = memo(function MetricComparisonCard({
 
   if (loading && !comparison) {
     return (
-      <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5 lg:col-span-2">
+      <div className="rounded-2xl border border-transparent bg-surface-low p-4 dark:border-transparent dark:shadow-none md:p-5 lg:col-span-2">
         <div className="h-44 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-800/50" />
       </div>
     );
@@ -163,7 +163,7 @@ export const MetricComparisonCard = memo(function MetricComparisonCard({
   );
 
   return (
-    <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5 lg:col-span-2">
+    <div className="rounded-2xl border border-transparent bg-surface-low p-4 dark:border-transparent dark:shadow-none md:p-5 lg:col-span-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="section-title flex items-center gap-1.5">
           <BarChart2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
@@ -182,7 +182,7 @@ export const MetricComparisonCard = memo(function MetricComparisonCard({
           {groups.map((group) => (
             <div
               key={group.id}
-              className="overflow-x-auto rounded-xl border border-zinc-200/80 bg-zinc-50/70 px-3 py-2.5 dark:border-transparent dark:bg-zinc-950/55 sm:px-3.5"
+              className="overflow-x-auto rounded-xl border border-zinc-200/80 bg-surface-mid px-3 py-2.5 dark:border-transparent sm:px-3.5"
             >
               <table className="w-full border-collapse text-xs tabular-nums">
                 <thead>

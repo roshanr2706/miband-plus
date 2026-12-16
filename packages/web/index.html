@@ -36,12 +36,12 @@
             : true;
           document.documentElement.classList.toggle('dark', isDark);
           const meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', isDark ? '#0e1012' : '#eef0f3');
+          if (meta) meta.setAttribute('content', isDark ? '#0e1012' : '#f9f9fc');
         } catch {}
       })();
     </script>
   </head>
-  <body class="bg-zinc-100 text-zinc-900 antialiased selection:bg-emerald-500/30 dark:bg-zinc-950 dark:text-zinc-100">
+  <body class="bg-surface text-on-surface antialiased selection:bg-strain/30">
     <div class="ios-pwa-top-strip" aria-hidden="true"></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

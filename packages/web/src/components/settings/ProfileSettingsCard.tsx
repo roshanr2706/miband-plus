@@ -122,14 +122,14 @@ export function ProfileSettingsCard({
 
   if (!profile) {
     return initialLoading ? (
-      <div className="h-80 animate-pulse rounded-2xl border border-transparent bg-white p-5 dark:border-transparent dark:bg-zinc-900" />
+      <div className="h-80 animate-pulse rounded-2xl border border-transparent bg-surface-low p-5 dark:border-transparent" />
     ) : null;
   }
 
   return (
     <form
       onSubmit={handleSaveProfile}
-      className="flex flex-col gap-3 rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5"
+      className="flex flex-col gap-3 rounded-2xl border border-transparent bg-surface-low p-4 dark:border-transparent dark:shadow-none md:p-5"
     >
       <h3 className="section-title flex items-center gap-1.5">
         <Sliders className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
@@ -174,7 +174,7 @@ export function ProfileSettingsCard({
               setAgeDraft(String(clamped));
               setProfile({ ...profile, age: clamped });
             }}
-            className="h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-sm text-zinc-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
+            className="h-10 w-full rounded-xl border border-zinc-200 bg-surface-mid px-3 text-sm text-zinc-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
           />
         </div>
         <div>
@@ -195,7 +195,7 @@ export function ProfileSettingsCard({
                   sex: e.target.value as UserProfileSettings['sex'],
                 });
               }}
-              className="h-10 w-full appearance-none rounded-xl border border-zinc-200 bg-zinc-50 pl-3 pr-10 text-sm text-zinc-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
+              className="h-10 w-full appearance-none rounded-xl border border-zinc-200 bg-surface-mid pl-3 pr-10 text-sm text-zinc-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
             >
               <option value="male">{t.male}</option>
               <option value="female">{t.female}</option>
@@ -229,7 +229,7 @@ export function ProfileSettingsCard({
               });
             }}
             placeholder="175 cm"
-            className="h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
+            className="h-10 w-full rounded-xl border border-zinc-200 bg-surface-mid px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
           />
         </div>
         <div>
@@ -254,7 +254,7 @@ export function ProfileSettingsCard({
               });
             }}
             placeholder="70 kg"
-            className="h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
+            className="h-10 w-full rounded-xl border border-zinc-200 bg-surface-mid px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
           />
         </div>
       </div>
@@ -280,7 +280,7 @@ export function ProfileSettingsCard({
             });
           }}
           placeholder={`${Math.round(208 - 0.7 * profile.age)} bpm`}
-          className="h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
+          className="h-10 w-full rounded-xl border border-zinc-200 bg-surface-mid px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
         />
       </div>
 
@@ -300,7 +300,7 @@ export function ProfileSettingsCard({
                 dirtyRef.current = true;
                 setProfile({ ...profile, baseSleepNeedMin: Number(e.target.value) || 450 });
               }}
-              className="h-10 w-full appearance-none rounded-xl border border-zinc-200 bg-zinc-50 pl-3 pr-10 text-sm text-zinc-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
+              className="h-10 w-full appearance-none rounded-xl border border-zinc-200 bg-surface-mid pl-3 pr-10 text-sm text-zinc-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
             >
               {Array.from({ length: 19 }, (_, idx) => 330 + idx * 15).map((min) => (
                 <option key={min} value={min}>
@@ -347,7 +347,7 @@ export function ProfileSettingsCard({
                 setSyncIntervalDraft(String(clamped));
                 setProfile({ ...profile, syncIntervalMinutes: clamped });
               }}
-              className="h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-sm text-zinc-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
+              className="h-10 w-full rounded-xl border border-zinc-200 bg-surface-mid px-3 text-sm text-zinc-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
             />
           </div>
         )}
@@ -369,7 +369,7 @@ export function ProfileSettingsCard({
                 dirtyRef.current = true;
                 setProfile({ ...profile, stepGoal: Number(e.target.value) || 8000 });
               }}
-              className="h-10 w-full appearance-none rounded-xl border border-zinc-200 bg-zinc-50 pl-3 pr-10 text-sm text-zinc-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
+              className="h-10 w-full appearance-none rounded-xl border border-zinc-200 bg-surface-mid pl-3 pr-10 text-sm text-zinc-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
             >
               {Array.from({ length: 35 }, (_, idx) => 3000 + idx * 500).map((n) => (
                 <option key={n} value={n}>
@@ -398,7 +398,7 @@ export function ProfileSettingsCard({
                   setProfile({ ...profile, language: next });
                 }
               }}
-              className="h-10 w-full appearance-none rounded-xl border border-zinc-200 bg-zinc-50 pl-3 pr-10 text-sm text-zinc-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
+              className="h-10 w-full appearance-none rounded-xl border border-zinc-200 bg-surface-mid pl-3 pr-10 text-sm text-zinc-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
             >
               {SUPPORTED_LANGUAGES.map((opt) => (
                 <option key={opt.code} value={opt.code}>
@@ -427,7 +427,7 @@ export function ProfileSettingsCard({
               const next = e.target.value === 'device' ? 'device' : 'autonomic';
               setProfile({ ...profile, stressSource: next });
             }}
-            className="h-10 w-full appearance-none rounded-xl border border-zinc-200 bg-zinc-50 pl-3 pr-10 text-sm text-zinc-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
+            className="h-10 w-full appearance-none rounded-xl border border-zinc-200 bg-surface-mid pl-3 pr-10 text-sm text-zinc-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
           >
             <option value="autonomic">{t.stressSourceAutonomic}</option>
             <option value="device">{t.stressSourceDevice}</option>

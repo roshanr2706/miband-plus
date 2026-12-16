@@ -28,7 +28,7 @@ export const DailyBurnCard = memo(function DailyBurnCard({
         </h3>
         <div className="flex flex-wrap items-center gap-2">
           {(data.caloriesSource === 'heart_rate' || data.caloriesSource === 'device') && (
-            <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+            <span className="rounded-full bg-surface-high px-2 py-0.5 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
               {data.caloriesSource === 'heart_rate' ? t.caloriesFromHr : t.caloriesFromDevice}
             </span>
           )}

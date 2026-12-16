@@ -168,7 +168,7 @@ export function DatePickerPopover({
         aria-label={t.selectDate}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-zinc-900 transition-colors hover:text-zinc-600 dark:text-zinc-50 dark:hover:text-zinc-300"
+        className="flex h-8 items-center whitespace-nowrap rounded-full px-1 font-label text-label-sm uppercase tracking-widest text-on-surface"
       >
                 <span className="tabular-nums">{label}</span>
       </button>
@@ -185,7 +185,7 @@ export function DatePickerPopover({
                 ? { top: `${pos.top}px`, left: `${pos.left}px`, visibility: 'visible' }
                 : { top: '0px', left: '0px', visibility: 'hidden' }
             }
-            className="fixed z-50 w-[min(280px,calc(100vw-24px))] rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-xl dark:border-white/10 dark:bg-zinc-900 dark:shadow-2xl"
+            className="fixed z-50 w-[min(280px,calc(100vw-24px))] rounded-2xl border border-zinc-200 bg-surface-low p-3.5 shadow-xl dark:border-white/10 dark:shadow-2xl"
           >
             {/* Month navigation */}
             <div className="mb-2.5 flex items-center justify-between">
@@ -272,7 +272,7 @@ export function DatePickerPopover({
                   onGoToday();
                   setOpen(false);
                 }}
-                className="w-full rounded-xl bg-zinc-100 py-1.5 text-xs font-semibold text-emerald-600 transition-colors hover:bg-emerald-500/10 disabled:opacity-40 dark:bg-zinc-800/80 dark:text-emerald-400 dark:hover:bg-emerald-500/15"
+                className="w-full rounded-xl bg-surface-high py-1.5 text-xs font-semibold text-emerald-600 transition-colors hover:bg-emerald-500/10 disabled:opacity-40 dark:text-emerald-400 dark:hover:bg-emerald-500/15"
               >
                 {t.backToToday}
               </button>

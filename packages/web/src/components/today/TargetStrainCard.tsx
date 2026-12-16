@@ -32,7 +32,7 @@ export const TargetStrainCard = memo(function TargetStrainCard({
   const bandWidth = Math.min(100 - bandLeft, Math.max(4, target.maxPct - target.minPct));
 
   return (
-    <div className="rounded-2xl bg-white p-4 dark:bg-zinc-900 md:p-5">
+    <div className="rounded-2xl bg-surface-low p-4 md:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="section-title flex items-center gap-1.5">

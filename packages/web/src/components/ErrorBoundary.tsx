@@ -70,7 +70,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
     return (
       <div className="flex min-h-screen items-center justify-center bg-zinc-100 p-6 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-        <div className="w-full max-w-md space-y-4 rounded-2xl border border-zinc-200 bg-white p-6 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="w-full max-w-md space-y-4 rounded-2xl border border-zinc-200 bg-surface-low p-6 text-center shadow-sm dark:border-zinc-800">
           <h1 className="text-lg font-semibold">{title}</h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">{desc}</p>
           {this.state.message && (

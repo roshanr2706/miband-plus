@@ -111,22 +111,27 @@ describe('App render smoke check', () => {
 
     for (const { code: lang } of SUPPORTED_LANGUAGES) {
       const t = copy[lang];
-      const todayHtml = renderToString(
-        createElement(TodayView, {
-          lang,
-          data: alertDay,
-          loading: false,
-          syncing: false,
-          selectedDate: alertDay.date,
-          todayDate: alertDay.date,
-          isToday: true,
-          onShiftDate: () => {},
-          onSelectDate: () => {},
-          onGoToday: () => {},
-          onSyncNow: () => {},
-          onGoSettings: () => {},
-        }),
-      );
+      // Today is split into Overview / Health / Recovery / Strain views; render each one.
+      const todayHtml = (['overview', 'health', 'recovery', 'strain'] as const)
+        .map((initialSub) =>
+          renderToString(
+            createElement(TodayView, {
+              lang,
+              data: alertDay,
+              loading: false,
+              selectedDate: alertDay.date,
+              todayDate: alertDay.date,
+              isToday: true,
+              onShiftDate: () => {},
+              onSelectDate: () => {},
+              onGoToday: () => {},
+              onGoSettings: () => {},
+              deviceName: null,
+              initialSub,
+            }),
+          ),
+        )
+        .join('');
       expect(todayHtml).toContain(t.travelTitle);
       expect(todayHtml).toContain('UTC+8 → UTC-8');
       expect(todayHtml).toContain(t.jetLagRecoveryNote);
@@ -283,15 +288,15 @@ describe('App render smoke check', () => {
         lang: 'en',
         data: autoToday,
         loading: false,
-        syncing: false,
         selectedDate: autoToday.date,
         todayDate: autoToday.date,
         isToday: true,
         onShiftDate: () => {},
         onSelectDate: () => {},
         onGoToday: () => {},
-        onSyncNow: () => {},
         onGoSettings: () => {},
+        deviceName: null,
+        initialSub: 'strain',
       }),
     );
     expect(autoTodayHtml).toContain(copy.en.stressSourceBadgeAutonomic);

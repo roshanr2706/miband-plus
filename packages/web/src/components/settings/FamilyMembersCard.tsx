@@ -187,7 +187,7 @@ export function FamilyMembersCard({
   }
 
   return (
-    <div className="rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5">
+    <div className="rounded-2xl border border-transparent bg-surface-low p-4 dark:border-transparent dark:shadow-none md:p-5">
       <div className="flex items-center justify-between gap-2">
         <h3 className="section-title flex items-center gap-1.5">
           <Users className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400" />
@@ -225,7 +225,7 @@ export function FamilyMembersCard({
       {addingMember && (
         <form
           onSubmit={handleCreateMember}
-          className="mt-3 space-y-2.5 rounded-xl border border-zinc-200/80 bg-zinc-50 p-3 dark:border-white/10 dark:bg-zinc-950/75"
+          className="mt-3 space-y-2.5 rounded-xl border border-zinc-200/80 bg-surface-mid p-3 dark:border-white/10"
         >
           <div className="grid grid-cols-2 gap-2">
             <input
@@ -235,7 +235,7 @@ export function FamilyMembersCard({
               onChange={(e) => setNewName(e.target.value)}
               aria-label={t.displayNameLabel}
               placeholder={t.newMemberNamePlaceholder}
-              className="h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100"
+              className="h-9 rounded-lg border border-zinc-200 bg-surface-low px-2.5 text-xs text-zinc-900 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:text-zinc-100"
             />
             <input
               type="text"
@@ -246,7 +246,7 @@ export function FamilyMembersCard({
               onChange={(e) => setNewUsername(e.target.value)}
               aria-label={t.accountUsernameLabel}
               placeholder={t.newMemberUserPlaceholder}
-              className="h-9 rounded-lg border border-zinc-200 bg-white px-2.5 font-mono text-xs text-zinc-900 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100"
+              className="h-9 rounded-lg border border-zinc-200 bg-surface-low px-2.5 font-mono text-xs text-zinc-900 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:text-zinc-100"
             />
           </div>
           <div className="grid grid-cols-3 gap-2">
@@ -257,14 +257,14 @@ export function FamilyMembersCard({
               onChange={(e) => setNewPassword(e.target.value)}
               aria-label={t.passwordLabel}
               placeholder={authRequired ? t.newMemberPassPlaceholder : t.newMemberPassOptional}
-              className="col-span-2 h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100"
+              className="col-span-2 h-9 rounded-lg border border-zinc-200 bg-surface-low px-2.5 text-xs text-zinc-900 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:text-zinc-100"
             />
             <div className="relative">
               <select
                 value={newRole}
                 aria-label={`${t.roleMember} / ${t.roleAdmin}`}
                 onChange={(e) => setNewRole(e.target.value as UserRole)}
-                className="h-9 w-full appearance-none rounded-lg border border-zinc-200 bg-white pl-2.5 pr-7 text-xs text-zinc-900 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100"
+                className="h-9 w-full appearance-none rounded-lg border border-zinc-200 bg-surface-low pl-2.5 pr-7 text-xs text-zinc-900 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:text-zinc-100"
               >
                 <option value="member">{t.roleMember}</option>
                 <option value="admin">{t.roleAdmin}</option>
@@ -289,7 +289,7 @@ export function FamilyMembersCard({
           return (
             <div
               key={member.id}
-              className="rounded-xl border border-zinc-200/80 bg-zinc-50 p-3 dark:border-white/6 dark:bg-zinc-950/70"
+              className="rounded-xl border border-zinc-200/80 bg-surface-mid p-3 dark:border-white/6"
             >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-center gap-2.5">
@@ -335,7 +335,7 @@ export function FamilyMembersCard({
                         setEditPassword('');
                       }
                     }}
-                    className="h-8 whitespace-nowrap rounded-lg border border-zinc-200 bg-white px-2.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    className="h-8 whitespace-nowrap rounded-lg border border-zinc-200 bg-surface-low px-2.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-zinc-800"
                   >
                     {isEditingThis ? t.cancel : t.resetPasswordBtn}
                   </button>
@@ -373,7 +373,7 @@ export function FamilyMembersCard({
                       type="button"
                       disabled={familyBusy}
                       onClick={() => setConfirmDeleteMemberId(null)}
-                      className="flex-1 rounded-lg border border-zinc-200 bg-white py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300"
+                      className="flex-1 rounded-lg border border-zinc-200 bg-surface-low py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-white/10 dark:text-zinc-300"
                     >
                       {t.cancel}
                     </button>
@@ -394,7 +394,7 @@ export function FamilyMembersCard({
                       onChange={(e) => setEditName(e.target.value)}
                       aria-label={t.displayNameLabel}
                       placeholder={t.displayNameLabel}
-                      className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100"
+                      className="h-8 rounded-lg border border-zinc-200 bg-surface-low px-2.5 text-xs text-zinc-900 dark:border-white/10 dark:text-zinc-100"
                     />
                     <input
                       type="text"
@@ -404,7 +404,7 @@ export function FamilyMembersCard({
                       onChange={(e) => setEditUsername(e.target.value)}
                       aria-label={t.accountUsernameLabel}
                       placeholder={t.accountUsernameLabel}
-                      className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 font-mono text-xs text-zinc-900 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100"
+                      className="h-8 rounded-lg border border-zinc-200 bg-surface-low px-2.5 font-mono text-xs text-zinc-900 dark:border-white/10 dark:text-zinc-100"
                     />
                   </div>
                   <div className="grid grid-cols-3 gap-2">
@@ -419,7 +419,7 @@ export function FamilyMembersCard({
                         onChange={(e) => setEditPassword(e.target.value)}
                         aria-label={t.newPasswordLabel}
                         placeholder={t.newPasswordLabel}
-                        className="col-span-2 h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100"
+                        className="col-span-2 h-8 rounded-lg border border-zinc-200 bg-surface-low px-2.5 text-xs text-zinc-900 dark:border-white/10 dark:text-zinc-100"
                       />
                     )}
                     <div className="relative">
@@ -427,7 +427,7 @@ export function FamilyMembersCard({
                         value={editRole}
                         aria-label={`${t.roleMember} / ${t.roleAdmin}`}
                         onChange={(e) => setEditRole(e.target.value as UserRole)}
-                        className="h-8 w-full appearance-none rounded-lg border border-zinc-200 bg-white pl-2 pr-6 text-xs text-zinc-900 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100"
+                        className="h-8 w-full appearance-none rounded-lg border border-zinc-200 bg-surface-low pl-2 pr-6 text-xs text-zinc-900 dark:border-white/10 dark:text-zinc-100"
                       >
                         <option value="member">{t.roleMember}</option>
                         <option value="admin">{t.roleAdmin}</option>

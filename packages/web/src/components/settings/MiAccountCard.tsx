@@ -350,7 +350,7 @@ export function MiAccountCard({
   const shownError = error ?? externalError ?? null;
 
   return (
-    <div className="flex flex-col rounded-2xl border border-transparent bg-white p-4 dark:border-transparent dark:bg-zinc-900 dark:shadow-none md:p-5">
+    <div className="flex flex-col rounded-2xl border border-transparent bg-surface-low p-4 dark:border-transparent dark:shadow-none md:p-5">
       <div className="flex items-center justify-between gap-2">
         <h3 className="section-title">
           {t.miAccountSection}
@@ -386,7 +386,7 @@ export function MiAccountCard({
         </div>
       ) : miStatus?.connected ? (
         <div className="mt-3 flex flex-1 flex-col gap-3">
-          <div className="rounded-xl border border-zinc-200/80 bg-zinc-50 p-3 text-xs text-zinc-700 dark:border-transparent dark:bg-zinc-950/80 dark:text-zinc-300">
+          <div className="rounded-xl border border-zinc-200/80 bg-surface-mid p-3 text-xs text-zinc-700 dark:border-transparent dark:text-zinc-300">
             <div>
               {t.userIdLabel}:{' '}
               <span className="font-mono text-zinc-900 dark:text-zinc-100">{miStatus.userId}</span>
@@ -412,7 +412,7 @@ export function MiAccountCard({
                   value={miStatus.region ?? 'sg'}
                   disabled={busy || syncBusy || bgSyncing}
                   onChange={(e) => void handleRegionChange(e.target.value)}
-                  className="h-9 w-full appearance-none rounded-lg border border-zinc-200 bg-white pl-2.5 pr-10 text-xs text-zinc-900 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-emerald-400/60"
+                  className="h-9 w-full appearance-none rounded-lg border border-zinc-200 bg-surface-low pl-2.5 pr-10 text-xs text-zinc-900 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:focus:border-emerald-400/60"
                 >
                   {MI_REGIONS.map((r) => (
                     <option key={r.code} value={r.code}>
@@ -464,7 +464,7 @@ export function MiAccountCard({
             </p>
           </div>
 
-          <details className="rounded-xl border border-zinc-200/80 bg-zinc-50/80 px-3 py-2.5 dark:border-transparent dark:bg-zinc-950/60">
+          <details className="rounded-xl border border-zinc-200/80 bg-surface-mid px-3 py-2.5 dark:border-transparent">
             <summary className="cursor-pointer select-none text-[11px] font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-100">
               {t.backfillSectionTitle}
             </summary>
@@ -479,7 +479,7 @@ export function MiAccountCard({
                     type="button"
                     disabled={syncBusy || bgSyncing}
                     onClick={() => handleSync(opt.days)}
-                    className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-[11px] font-medium text-zinc-700 transition active:scale-[0.98] hover:bg-zinc-100 disabled:opacity-50 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-zinc-200 bg-surface-low px-2.5 py-2 text-[11px] font-medium text-zinc-700 transition active:scale-[0.98] hover:bg-zinc-100 disabled:opacity-50 dark:border-white/10 dark:text-zinc-200 dark:hover:bg-zinc-800"
                   >
                     <RefreshCw
                       className={`h-3 w-3 shrink-0 ${
@@ -514,7 +514,7 @@ export function MiAccountCard({
                   type="button"
                   disabled={busy}
                   onClick={() => setConfirmDisconnectMi(false)}
-                  className="flex-1 rounded-lg border border-zinc-200 bg-white py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300"
+                  className="flex-1 rounded-lg border border-zinc-200 bg-surface-low py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-white/10 dark:text-zinc-300"
                 >
                   {t.cancel}
                 </button>
@@ -556,7 +556,7 @@ export function MiAccountCard({
               autoCorrect="off"
               spellCheck={false}
               autoComplete="username"
-              className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
+              className="w-full rounded-xl border border-zinc-200 bg-surface-mid px-3 py-2 text-sm text-zinc-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
             />
           </div>
           <div>
@@ -580,7 +580,7 @@ export function MiAccountCard({
                   }
                 }}
                 autoComplete="current-password"
-                className="w-full rounded-xl border border-zinc-200 bg-zinc-50 py-2 pl-3 pr-10 text-sm text-zinc-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
+                className="w-full rounded-xl border border-zinc-200 bg-surface-mid py-2 pl-3 pr-10 text-sm text-zinc-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
               />
               <button
                 type="button"
@@ -594,7 +594,7 @@ export function MiAccountCard({
           </div>
 
           {challenge?.type === 'captcha' && challenge.captchaImageBase64 && (
-            <div className="space-y-2 rounded-xl border border-amber-400/40 bg-zinc-50 p-3 dark:border-amber-400/30 dark:bg-zinc-950">
+            <div className="space-y-2 rounded-xl border border-amber-400/40 bg-surface-mid p-3 dark:border-amber-400/30">
               <img
                 src={challenge.captchaImageBase64}
                 alt="Captcha"
@@ -606,7 +606,7 @@ export function MiAccountCard({
                 onChange={(e) => setCaptchaCode(e.target.value)}
                 aria-label={t.captchaLabel}
                 placeholder={t.captchaLabel}
-                className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm text-zinc-900 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100"
+                className="w-full rounded-lg border border-zinc-200 bg-surface-low px-3 py-1.5 text-sm text-zinc-900 dark:border-white/10 dark:text-zinc-100"
               />
               <button
                 type="button"
@@ -639,7 +639,7 @@ export function MiAccountCard({
                     onChange={(e) => setOtpSendCaptcha(e.target.value)}
                     aria-label={t.captchaLabel}
                     placeholder={t.captchaLabel}
-                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-emerald-400/60"
+                    className="w-full rounded-lg border border-zinc-200 bg-surface-low px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-emerald-400/60"
                   />
                 </div>
               ) : (
@@ -662,7 +662,7 @@ export function MiAccountCard({
                         ? t.otpPlaceholderEmail
                         : t.otpPlaceholder
                   }
-                  className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-emerald-400/60"
+                  className="w-full rounded-lg border border-zinc-200 bg-surface-low px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-emerald-400/60"
                 />
               )}
               <div className="flex flex-wrap items-center justify-between gap-2">

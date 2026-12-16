@@ -211,7 +211,7 @@ export function SettingsView({
       />
 
       {/* Theme lives here now that the header only carries the app name */}
-      <section className="rounded-2xl bg-white p-4 dark:bg-zinc-900 md:p-5">
+      <section className="rounded-2xl bg-surface-low p-4 md:p-5">
         <div className="flex items-center justify-between gap-3">
           <h3 className="section-title">{t.appearance}</h3>
           <div
@@ -331,7 +331,7 @@ export function SettingsView({
         <button
           type="button"
           onClick={onLock}
-          className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-transparent bg-white py-3 text-xs font-medium text-zinc-700 hover:border-rose-500/40 hover:text-rose-600 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:shadow-none dark:hover:text-rose-300 md:col-span-2"
+          className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-transparent bg-surface-low py-3 text-xs font-medium text-zinc-700 hover:border-rose-500/40 hover:text-rose-600 dark:border-white/10 dark:text-zinc-300 dark:shadow-none dark:hover:text-rose-300 md:col-span-2"
         >
           <LogOut className="h-3.5 w-3.5" />
           {t.lockSession}
