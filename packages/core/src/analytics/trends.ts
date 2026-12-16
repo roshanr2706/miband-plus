@@ -14,6 +14,7 @@ import {
   collectDailyTzOffsets,
   dedupeWorkoutRows,
   extractHrvFromPrimaryEpisode,
+  extractOvernightBreathRate,
   extractSleepEnvelopeIntervalsForDate,
   extractSleepIntervalsForDate,
   findMissingRhrDateSpans,
@@ -23,7 +24,10 @@ import {
   meanValidRhr,
   medianRecoverySpo2,
   resolveActiveCalories,
+  resolveRecoveryHrDipPct,
   resolveRestingHr,
+  summarizeXiaomiActivity,
+  xiaomiActivityWindowStart,
   summarizeWorkoutSpO2,
   type TrendPoint,
   type TrendsResponse,
@@ -69,6 +73,9 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     stressByDate,
     stepsMap,
     hourlyStepsByDate,
+    minuteStepsByDate,
+    activeMinutesByDate,
+    standHoursByDate,
     caloriesMap,
     allWorkouts,
     rangeWorkouts,
@@ -108,10 +115,13 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
   );
   const dailyHrv = new Map<string, number>();
   const dailyRhr = new Map<string, number>();
+  const dailyBreath = new Map<string, number>();
   for (const d of allDatesInFetch) {
     const sess = sleepByDate.get(d) ?? [];
     const hrv = extractHrvFromPrimaryEpisode(primaryEpisodeByDate.get(d)).avg;
     if (hrv != null) dailyHrv.set(d, hrv);
+    const breath = extractOvernightBreathRate(primaryEpisodeByDate.get(d));
+    if (breath != null) dailyBreath.set(d, breath);
     const rhr = resolveRestingHr(d, rhrMap, sess, hrByDate.get(d) ?? []);
     if (rhr != null) dailyRhr.set(d, rhr);
   }
@@ -184,6 +194,10 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     for (const [bd, val] of dailyRhr.entries()) {
       if (bd >= baselineStart && bd < d) baseRhr.push(val);
     }
+    const baseBreath: number[] = [];
+    for (const [bd, val] of dailyBreath.entries()) {
+      if (bd >= baselineStart && bd < d) baseBreath.push(val);
+    }
     const dayRhrBaseline = meanValidRhr(baseRhr);
 
     const sess = sleepByDate.get(d) ?? [];
@@ -230,6 +244,13 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       baselineHrvValues: baseHrv,
       baselineRhrValues: baseRhr,
       jetLagProtection: dayTravelStatus.active,
+      breathRate: dailyBreath.get(d) ?? null,
+      baselineBreathRates: baseBreath,
+      hrDipPct: resolveRecoveryHrDipPct(
+        primaryEpisodeByDate.get(d),
+        hrByDate.get(shiftIsoDate(d, -1)) ?? [],
+        hr,
+      ),
     });
 
     // Compute per-date rolling calibrated VO2 max (w.date in [d-60, d]) so historical
@@ -273,6 +294,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       customMaxHr: dayMaxHr,
       workouts: dayStressWorkouts,
       hourlySteps: hourlyStepsByDate?.get(d) ?? [],
+      minuteSteps: minuteStepsByDate?.get(d) ?? [],
     });
     if (dayStress.source && dayStress.source !== 'none') {
       stressSourceByDate.set(d, dayStress.source);
@@ -303,6 +325,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       stressAvg: dayStress.avg,
       highStressMin: dayStress.highStressMin,
       steps: stepsMap.get(d) ?? 0,
+      ...summarizeXiaomiActivity(d, activeMinutesByDate, standHoursByDate),
       activeCalories: resolveActiveCalories(
         hr,
         { ...profile, customMaxHr: dayMaxHr },
@@ -441,6 +464,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
 
   return {
     days: clampedDays,
+    hasHrv: dailyHrv.size > 0,
     hrvBaselineMean,
     hrvBaselineStd,
     hrvStatus,
@@ -480,6 +504,12 @@ export function buildTrends(
   const hourlyStepsByDate =
     db.getHourlyStepsByDateRange?.(win.evalDates[0], endDate, userId) ??
     new Map<string, Array<{ ts: number; steps: number }>>();
+  const minuteStepsByDate =
+    db.getMinuteStepsByDateRange?.(win.evalDates[0], endDate, userId) ??
+    new Map<string, Array<{ ts: number; steps: number }>>();
+  const activityStart = xiaomiActivityWindowStart(win.evalDates[0]);
+  const activeMinutesByDate = db.getActiveMinutesByDateRange?.(activityStart, endDate, userId);
+  const standHoursByDate = db.getStandHoursByDateRange?.(activityStart, endDate, userId);
   const caloriesMap = db.getCaloriesByDateRange(win.evalDates[0], endDate, userId);
   const allWorkouts = dedupeWorkoutRows(db.getWorkoutsByDateRange(win.fetchStart, endDate, userId));
 
@@ -550,6 +580,9 @@ export function buildTrends(
     stressByDate,
     stepsMap,
     hourlyStepsByDate,
+    minuteStepsByDate,
+    activeMinutesByDate,
+    standHoursByDate,
     caloriesMap,
     allWorkouts,
     rangeWorkouts,
@@ -574,6 +607,9 @@ export async function buildTrendsAsync(
     stressByDate,
     stepsMap,
     hourlyStepsByDate,
+    minuteStepsByDate,
+    activeMinutesByDate,
+    standHoursByDate,
     caloriesMap,
     rawAllWorkouts,
     batchedSpo2,
@@ -590,6 +626,15 @@ export async function buildTrendsAsync(
     db.getHourlyStepsByDateRange
       ? db.getHourlyStepsByDateRange(win.evalDates[0], endDate, userId)
       : Promise.resolve(new Map<string, Array<{ ts: number; steps: number }>>()),
+    db.getMinuteStepsByDateRange
+      ? db.getMinuteStepsByDateRange(win.evalDates[0], endDate, userId)
+      : Promise.resolve(new Map<string, Array<{ ts: number; steps: number }>>()),
+    db.getActiveMinutesByDateRange
+      ? db.getActiveMinutesByDateRange(xiaomiActivityWindowStart(win.evalDates[0]), endDate, userId)
+      : Promise.resolve(undefined),
+    db.getStandHoursByDateRange
+      ? db.getStandHoursByDateRange(xiaomiActivityWindowStart(win.evalDates[0]), endDate, userId)
+      : Promise.resolve(undefined),
     db.getCaloriesByDateRange(win.evalDates[0], endDate, userId),
     db.getWorkoutsByDateRange(win.fetchStart, endDate, userId),
     db.getSpO2SamplesWithTimestampsByDateRange
@@ -666,6 +711,9 @@ export async function buildTrendsAsync(
     stressByDate,
     stepsMap,
     hourlyStepsByDate,
+    minuteStepsByDate,
+    activeMinutesByDate,
+    standHoursByDate,
     caloriesMap,
     allWorkouts,
     rangeWorkouts,

@@ -27,7 +27,12 @@ export const RecoveryBreakdownCard = memo(function RecoveryBreakdownCard({
   const includeRhrWeight =
     data.recovery.rhrComponent != null && (rhrEstablished || !hrvEstablished);
 
-  const rawRows = [
+  // Bands that do not record HRV use the no-HRV formula (core `NO_HRV_RECOVERY_WEIGHTS`):
+  // Resting HR 45%, Sleep 30%, Breathing Rate 15%, HR Low Point 10%, renormalized over the
+  // components available tonight.
+  const noHrvBand = data.recovery.mode === 'no_hrv';
+
+  const hrvRows = [
     {
       key: 'hrv',
       label: t.hrvContrib,
@@ -115,6 +120,52 @@ export const RecoveryBreakdownCard = memo(function RecoveryBreakdownCard({
         ) : null,
     },
   ];
+
+  const [, rhrRow, sleepRow] = hrvRows;
+  const noHrvRows = [
+    { ...rhrRow, includedInScore: data.recovery.rhrComponent != null, rawWeight: 0.45 },
+    { ...sleepRow, rawWeight: 0.3 },
+    {
+      key: 'breath',
+      label: t.breathContrib,
+      value: data.recovery.breathComponent ?? null,
+      includedInScore: data.recovery.breathComponent != null,
+      rawWeight: 0.15,
+      color: 'bg-sky-500 dark:bg-sky-400',
+      detail:
+        data.sleep.breathRate != null ? (
+          <>
+            <span className="font-medium text-zinc-700 dark:text-zinc-200">
+              {data.sleep.breathRate} {t.breathUnit}
+            </span>
+            {data.recovery.breathBaseline != null && (
+              <>
+                {' '}
+                vs {t.baselineShort} {data.recovery.breathBaseline} {t.breathUnit}
+              </>
+            )}
+          </>
+        ) : null,
+    },
+    {
+      key: 'hrDip',
+      label: t.hrDipContrib,
+      value: data.recovery.hrDipComponent ?? null,
+      includedInScore: data.recovery.hrDipComponent != null,
+      rawWeight: 0.1,
+      color: 'bg-violet-500 dark:bg-violet-400',
+      detail:
+        data.sleep.hrDip != null ? (
+          <>
+            <span className="font-medium text-zinc-700 dark:text-zinc-200">
+              {data.sleep.hrDip.nadirBpm} bpm
+            </span>{' '}
+            {t.hrDipIntoNight.replace('{pct}', String(data.sleep.hrDip.nadirPct))}
+          </>
+        ) : null,
+    },
+  ];
+  const rawRows = noHrvBand ? noHrvRows : hrvRows;
   const activeWeightSum = rawRows.reduce(
     (sum, r) => sum + (r.includedInScore ? r.rawWeight : 0),
     0,
@@ -178,7 +229,9 @@ export const RecoveryBreakdownCard = memo(function RecoveryBreakdownCard({
             </p>
           )}
           {data.recovery.score != null && data.recovery.notes.includes('no_hrv') && (
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t.noHrvNote}</p>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              {noHrvBand ? t.noHrvBandNote : t.noHrvNote}
+            </p>
           )}
           {data.recovery.score != null && data.recovery.notes.includes('jet_lag_protected') && (
             <p className="text-[11px] font-medium text-sky-700 dark:text-sky-400">

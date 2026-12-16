@@ -26,6 +26,9 @@ import {
   SleepSession,
   SleepStage,
   SpO2Sample,
+  ActiveMinuteRecord,
+  MinuteStepsRecord,
+  StandHourRecord,
   StepsRecord,
   StressSample,
   WorkoutRecord,
@@ -477,11 +480,25 @@ export function parseStressSamples(entries: RawFitnessEntry[]): StressSample[] {
     .sort((a, b) => a.timestamp - b.timestamp);
 }
 
-function aggregateHourlyMetric(
+/** One local-hour bucket of an hourly metric, with each source stream kept apart. */
+interface HourlyMetricBucket {
+  /** Wearable streams by `sid`, each mapping raw entry timestamp -> value. */
+  wearableBySid: Map<string, Map<number, number>>;
+  /** Phone streams by `sid`, each mapping raw entry timestamp -> value. */
+  phoneBySid: Map<string, Map<number, number>>;
+  wearableTzOffsetMin?: number;
+  phoneTzOffsetMin?: number;
+}
+
+/**
+ * Groups raw per-minute metric entries (steps, calories) into local-hour buckets, keeping each
+ * wearable and phone stream separate so `pickWinningHourlyStream` can avoid double counting.
+ */
+function bucketHourlyMetric(
   entries: RawFitnessEntry[],
   fieldNames: string[],
   timeZone?: string,
-): Array<{ timestamp: number; total: number; tzOffsetMin?: number }> {
+): Map<number, HourlyMetricBucket> {
   // Pass 1: parse valid rows and collect wearable timezone observations so phone/default-zero
   // entries in non-integer-hour timezones (e.g. Asia/Kolkata +5:30, Asia/Kathmandu +5:45)
   // align to the same local-hour bucket as the wearable instead of splitting and double-counting.
@@ -549,15 +566,7 @@ function aggregateHourlyMetric(
 
   // Pass 2: partition both hardware wearable and phone streams by `sid` per local-hour bucket so
   // distinct sources never double-count, and an off-wrist `0` heartbeat never wipes phone steps.
-  const buckets = new Map<
-    number,
-    {
-      wearableBySid: Map<string, Map<number, number>>;
-      phoneBySid: Map<string, Map<number, number>>;
-      wearableTzOffsetMin?: number;
-      phoneTzOffsetMin?: number;
-    }
-  >();
+  const buckets = new Map<number, HourlyMetricBucket>();
 
   for (const row of parsed) {
     let effectiveTz = row.tzOffsetMin;
@@ -603,30 +612,59 @@ function aggregateHourlyMetric(
     stream.set(row.t, Math.max(stream.get(row.t) ?? 0, row.val));
   }
 
+  return buckets;
+}
+
+/**
+ * Chooses the one stream that counts for an hour: the wearable stream with the largest sum, or,
+ * when no wearable stream has any, the phone stream with the largest sum. Distinct sources are
+ * never added together, and an off-wrist `0` from the band never hides phone steps.
+ */
+function pickWinningHourlyStream(bucket: HourlyMetricBucket): {
+  stream: Map<number, number> | null;
+  total: number;
+  tzOffsetMin?: number;
+} {
+  let bestWearable: Map<number, number> | null = null;
+  let bestWearableTotal = 0;
+  for (const stream of bucket.wearableBySid.values()) {
+    let sum = 0;
+    for (const v of stream.values()) sum += v;
+    if (sum > bestWearableTotal) {
+      bestWearableTotal = sum;
+      bestWearable = stream;
+    }
+  }
+  let bestPhone: Map<number, number> | null = null;
+  let bestPhoneTotal = 0;
+  for (const stream of bucket.phoneBySid.values()) {
+    let sum = 0;
+    for (const v of stream.values()) sum += v;
+    if (sum > bestPhoneTotal) {
+      bestPhoneTotal = sum;
+      bestPhone = stream;
+    }
+  }
+  const useWearable = bestWearableTotal > 0;
+  const tzOffsetMin = useWearable
+    ? (bucket.wearableTzOffsetMin ?? bucket.phoneTzOffsetMin)
+    : (bucket.phoneTzOffsetMin ?? bucket.wearableTzOffsetMin);
+  return {
+    stream: useWearable ? bestWearable : bestPhone,
+    total: useWearable ? bestWearableTotal : bestPhoneTotal,
+    ...(tzOffsetMin != null ? { tzOffsetMin } : {}),
+  };
+}
+
+function aggregateHourlyMetric(
+  entries: RawFitnessEntry[],
+  fieldNames: string[],
+  timeZone?: string,
+): Array<{ timestamp: number; total: number; tzOffsetMin?: number }> {
   const out: Array<{ timestamp: number; total: number; tzOffsetMin?: number }> = [];
-  for (const [hourTs, bucket] of buckets.entries()) {
-    let bestWearableTotal = 0;
-    for (const stream of bucket.wearableBySid.values()) {
-      let sum = 0;
-      for (const v of stream.values()) sum += v;
-      if (sum > bestWearableTotal) bestWearableTotal = sum;
-    }
-    let bestPhoneTotal = 0;
-    for (const stream of bucket.phoneBySid.values()) {
-      let sum = 0;
-      for (const v of stream.values()) sum += v;
-      if (sum > bestPhoneTotal) bestPhoneTotal = sum;
-    }
-    const total = bestWearableTotal > 0 ? bestWearableTotal : bestPhoneTotal;
-    const winningTz =
-      bestWearableTotal > 0
-        ? (bucket.wearableTzOffsetMin ?? bucket.phoneTzOffsetMin)
-        : (bucket.phoneTzOffsetMin ?? bucket.wearableTzOffsetMin);
-    out.push({
-      timestamp: hourTs,
-      total,
-      ...(winningTz != null ? { tzOffsetMin: winningTz } : {}),
-    });
+  for (const [hourTs, bucket] of bucketHourlyMetric(entries, fieldNames, timeZone)) {
+    const { total, tzOffsetMin } = pickWinningHourlyStream(bucket);
+    out.push({ timestamp: hourTs, total, ...(tzOffsetMin != null ? { tzOffsetMin } : {}) });
   }
   return out.sort((a, b) => a.timestamp - b.timestamp);
 }
@@ -639,6 +677,83 @@ export function parseStepsRecords(entries: RawFitnessEntry[], timeZone?: string)
       ...(tzOffsetMin != null ? { tzOffsetMin } : {}),
     }),
   );
+}
+
+/**
+ * Parses per-minute steps, using the same source per local hour as `parseStepsRecords`, so the
+ * minutes of an hour always add up to that hour's total. Minutes without steps are not returned
+ * (Xiaomi does not send them either). Entries falling in the same minute are added together.
+ */
+export function parseMinuteStepsRecords(
+  entries: RawFitnessEntry[],
+  timeZone?: string,
+): MinuteStepsRecord[] {
+  const out: MinuteStepsRecord[] = [];
+  for (const bucket of bucketHourlyMetric(entries, ['steps', 'step'], timeZone).values()) {
+    const { stream, tzOffsetMin } = pickWinningHourlyStream(bucket);
+    if (!stream) continue;
+    const byMinute = new Map<number, number>();
+    for (const [t, v] of stream) {
+      if (v <= 0) continue;
+      const minuteTs = t - (t % 60);
+      byMinute.set(minuteTs, (byMinute.get(minuteTs) ?? 0) + v);
+    }
+    for (const [timestamp, steps] of byMinute) {
+      out.push({ timestamp, steps, ...(tzOffsetMin != null ? { tzOffsetMin } : {}) });
+    }
+  }
+  return out.sort((a, b) => a.timestamp - b.timestamp);
+}
+
+/**
+ * Parses Mi Fitness `intensity` entries (`{ time }`, one per minute Xiaomi rated as active) into
+ * one record per minute, deduplicated across sources and floored to the minute.
+ */
+export function parseActiveMinuteRecords(entries: RawFitnessEntry[]): ActiveMinuteRecord[] {
+  const byMinute = new Map<number, ActiveMinuteRecord>();
+  for (const entry of entries) {
+    try {
+      const obj = JSON.parse(entry.value) as Record<string, unknown>;
+      const ts = numField(obj, 'time') ?? entry.time;
+      if (!isValidEpochSec(ts)) continue;
+      const minute = Math.floor(ts) - (Math.floor(ts) % 60);
+      if (byMinute.has(minute)) continue;
+      const tzOffsetMin = extractEntryTzOffsetMin(obj, entry.zoneOffset);
+      byMinute.set(minute, { timestamp: minute, ...(tzOffsetMin != null ? { tzOffsetMin } : {}) });
+    } catch {
+      // skip malformed row
+    }
+  }
+  return [...byMinute.values()].sort((a, b) => a.timestamp - b.timestamp);
+}
+
+/**
+ * Parses Mi Fitness `valid_stand` entries (`{ start_time, end_time }`, about one per hour in
+ * which the wearer stood and moved), deduplicated by start time.
+ */
+export function parseStandHourRecords(entries: RawFitnessEntry[]): StandHourRecord[] {
+  const byStart = new Map<number, StandHourRecord>();
+  for (const entry of entries) {
+    try {
+      const obj = JSON.parse(entry.value) as Record<string, unknown>;
+      const start = numField(obj, 'start_time');
+      const end = numField(obj, 'end_time');
+      if (!isValidEpochSec(start) || !isValidEpochSec(end) || end < start) continue;
+      if (end - start > 2 * 3600) continue;
+      const startTime = Math.floor(start);
+      const prev = byStart.get(startTime);
+      if (prev && prev.endTime >= Math.floor(end)) continue;
+      const tzOffsetMin = extractEntryTzOffsetMin(obj, entry.zoneOffset);
+      byStart.set(startTime, {
+        startTime,
+        endTime: Math.floor(end),
+        ...(tzOffsetMin != null ? { tzOffsetMin } : {}),
+      });
+    } catch {
+      // skip malformed row
+    }
+  }
+  return [...byStart.values()].sort((a, b) => a.startTime - b.startTime);
 }
 
 export function parseCaloriesRecords(

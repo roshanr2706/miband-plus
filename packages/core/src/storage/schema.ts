@@ -8,7 +8,10 @@
  *  - Row-returning PRAGMAs (`PRAGMA table_info`, `journal_mode`, `busy_timeout`) are NEVER
  *    included here because Android requires `conn.query()` instead of `conn.execute()`.
  */
-export const SCHEMA_VERSION = 6;
+// v7: adds `steps_minute` (per-minute steps).
+// v8: adds `active_minutes` (Xiaomi `intensity`) and `stand_hours` (Xiaomi `valid_stand`).
+// v9: adds `sleep_sessions.rest_hr` (resting HR from sleeping heart rate).
+export const SCHEMA_VERSION = 9;
 
 export const SLEEP_COLUMN_ADDITIONS: ReadonlyArray<readonly [column: string, sqlType: string]> = [
   ['in_bed_start_ts', 'INTEGER'],
@@ -16,6 +19,7 @@ export const SLEEP_COLUMN_ADDITIONS: ReadonlyArray<readonly [column: string, sql
   ['breath_rate', 'REAL'],
   ['breath_quality', 'INTEGER'],
   ['tz_offset_min', 'INTEGER'],
+  ['rest_hr', 'INTEGER'],
 ];
 
 export const WORKOUT_COLUMN_ADDITIONS: ReadonlyArray<readonly [column: string, sqlType: string]> = [
@@ -90,6 +94,7 @@ ${uidCol}    start_ts INTEGER NOT NULL,
     breath_rate REAL,
     breath_quality INTEGER,
     tz_offset_min INTEGER,
+    rest_hr INTEGER,
     ${pk('start_ts')}${fk}
   );`,
     idx('idx_sleep_date_ts', 'idx_sleep_user_date_ts', 'sleep_sessions', 'date, start_ts'),
@@ -115,6 +120,26 @@ ${uidCol}    ts INTEGER NOT NULL,
     ${pk('ts')}${fk}
   );`,
     idx('idx_steps_date_ts_val', 'idx_steps_user_date_ts_val', 'steps_hourly', 'date, ts, steps'),
+    `CREATE TABLE IF NOT EXISTS steps_minute (
+${uidCol}    ts INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    steps INTEGER NOT NULL,
+    ${pk('ts')}${fk}
+  );`,
+    idx('idx_steps_minute_date_ts', 'idx_steps_minute_user_date_ts', 'steps_minute', 'date, ts'),
+    `CREATE TABLE IF NOT EXISTS active_minutes (
+${uidCol}    ts INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    ${pk('ts')}${fk}
+  );`,
+    idx('idx_active_min_date_ts', 'idx_active_min_user_date_ts', 'active_minutes', 'date, ts'),
+    `CREATE TABLE IF NOT EXISTS stand_hours (
+${uidCol}    start_ts INTEGER NOT NULL,
+    end_ts INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    ${pk('start_ts')}${fk}
+  );`,
+    idx('idx_stand_date_ts', 'idx_stand_user_date_ts', 'stand_hours', 'date, start_ts'),
     `CREATE TABLE IF NOT EXISTS calories_hourly (
 ${uidCol}    ts INTEGER NOT NULL,
     date TEXT NOT NULL,

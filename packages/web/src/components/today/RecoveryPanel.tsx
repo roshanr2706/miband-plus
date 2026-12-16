@@ -92,6 +92,15 @@ export const RecoveryPanel = memo(function RecoveryPanel({
                 {rec.rhrBaseline ? ` · ${t.baselineShort} ${rec.rhrBaseline.mean} bpm` : ''}
               </>
             )}
+            {rec.mode === 'no_hrv' && s.breathRate != null && (
+              <>
+                <br />
+                {t.breathContrib} {s.breathRate} {t.breathUnit}
+                {rec.breathBaseline != null
+                  ? ` · ${t.baselineShort} ${rec.breathBaseline} ${t.breathUnit}`
+                  : ''}
+              </>
+            )}
           </p>
         </div>
       </Panel>

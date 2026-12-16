@@ -6,6 +6,9 @@ import type {
   SleepSession,
   SleepStage,
   SpO2Sample,
+  ActiveMinuteRecord,
+  MinuteStepsRecord,
+  StandHourRecord,
   StepsRecord,
   StressSample,
   WorkoutHrZonesSec,
@@ -34,6 +37,7 @@ export interface RawSleepSqlRow {
   breath_rate?: number | null;
   breath_quality?: number | null;
   tz_offset_min?: number | null;
+  rest_hr?: number | null;
 }
 
 export interface RawWorkoutSqlRow {
@@ -101,6 +105,7 @@ export function mapSleepRow(r: RawSleepSqlRow): StoredSleepRow {
     breathRate: r.breath_rate ?? null,
     breathQuality: r.breath_quality ?? null,
     tzOffsetMin: r.tz_offset_min ?? null,
+    restHr: r.rest_hr ?? null,
   };
 }
 
@@ -244,7 +249,8 @@ export function buildMetricUpsertSpecs(multiUser: boolean) {
        in_bed_end_ts = COALESCE(excluded.in_bed_end_ts, sleep_sessions.in_bed_end_ts),
        breath_rate = COALESCE(excluded.breath_rate, sleep_sessions.breath_rate),
        breath_quality = COALESCE(excluded.breath_quality, sleep_sessions.breath_quality),
-       tz_offset_min = COALESCE(excluded.tz_offset_min, sleep_sessions.tz_offset_min)`,
+       tz_offset_min = COALESCE(excluded.tz_offset_min, sleep_sessions.tz_offset_min),
+       rest_hr = CASE WHEN ${SLEEP_UPDATE_CORE_EXPR} AND excluded.end_ts <> sleep_sessions.end_ts THEN NULL ELSE sleep_sessions.rest_hr END`,
       multiUser,
     ),
     spo2: makeUpsertSpec(
@@ -266,6 +272,21 @@ export function buildMetricUpsertSpecs(multiUser: boolean) {
       ['ts', 'date', 'steps'],
       ['ts'],
       'date = excluded.date, steps = CASE WHEN excluded.steps > 0 THEN excluded.steps ELSE steps_hourly.steps END',
+      multiUser,
+    ),
+    minuteSteps: makeUpsertSpec(
+      'steps_minute',
+      ['ts', 'date', 'steps'],
+      ['ts'],
+      'date = excluded.date, steps = CASE WHEN excluded.steps > 0 THEN excluded.steps ELSE steps_minute.steps END',
+      multiUser,
+    ),
+    activeMinutes: makeUpsertSpec('active_minutes', ['ts', 'date'], ['ts'], 'date = excluded.date', multiUser),
+    standHours: makeUpsertSpec(
+      'stand_hours',
+      ['start_ts', 'end_ts', 'date'],
+      ['start_ts'],
+      'end_ts = excluded.end_ts, date = excluded.date',
       multiUser,
     ),
     calories: makeUpsertSpec(
@@ -388,6 +409,19 @@ export function encodeStepsParams(r: StepsRecord, timeZone: string): unknown[] {
   return [r.timestamp, formatDateWithTzOffset(r.timestamp, r.tzOffsetMin, timeZone), r.steps];
 }
 
+export function encodeMinuteStepsParams(r: MinuteStepsRecord, timeZone: string): unknown[] {
+  return [r.timestamp, formatDateWithTzOffset(r.timestamp, r.tzOffsetMin, timeZone), r.steps];
+}
+
+export function encodeActiveMinuteParams(r: ActiveMinuteRecord, timeZone: string): unknown[] {
+  return [r.timestamp, formatDateWithTzOffset(r.timestamp, r.tzOffsetMin, timeZone)];
+}
+
+/** A stand hour belongs to the local date it started on. */
+export function encodeStandHourParams(r: StandHourRecord, timeZone: string): unknown[] {
+  return [r.startTime, r.endTime, formatDateWithTzOffset(r.startTime, r.tzOffsetMin, timeZone)];
+}
+
 export function encodeCaloriesParams(r: CaloriesRecord, timeZone: string): unknown[] {
   return [r.timestamp, formatDateWithTzOffset(r.timestamp, r.tzOffsetMin, timeZone), r.calories];
 }
@@ -451,6 +485,7 @@ export function mergeSleepRowInMemory(
       breathRate: incoming.breathRate ?? null,
       breathQuality: incoming.breathQuality ?? null,
       tzOffsetMin: incoming.tzOffsetMin ?? null,
+      restHr: null,
     };
   }
   const incomingHasStages = incoming.deepMin + incoming.lightMin + incoming.remMin > 0;
@@ -488,6 +523,9 @@ export function mergeSleepRowInMemory(
     breathRate: incoming.breathRate ?? existing.breathRate ?? null,
     breathQuality: incoming.breathQuality ?? existing.breathQuality ?? null,
     tzOffsetMin: incoming.tzOffsetMin ?? existing.tzOffsetMin ?? null,
+    // A changed end time means a different night window: recalculate on the next fill.
+    restHr:
+      shouldUpdateCore && incoming.endTime !== existing.endTime ? null : (existing.restHr ?? null),
   };
 }
 

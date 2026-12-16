@@ -1,25 +1,32 @@
 import { DatabaseSync } from 'node:sqlite';
 import {
+  type ActiveMinuteRecord,
   buildMetricUpsertSpecs,
   type CaloriesRecord,
   DEFAULT_USER_ID,
+  encodeActiveMinuteParams,
   encodeCaloriesParams,
   encodeHeartRateParams,
+  encodeMinuteStepsParams,
   encodeRestingHrParams,
   encodeSleepParams,
   encodeSpO2Params,
+  encodeStandHourParams,
   encodeStepsParams,
   encodeStressParams,
   encodeWorkoutParams,
   type HeartRateSample,
   mapSleepRow,
   mapWorkoutRow,
+  resolveSleepRestHrForStorage,
   type MiCredentials,
+  type MinuteStepsRecord,
   type RawSleepSqlRow,
   type RawWorkoutSqlRow,
   type RestingHrSample,
   type SleepSession,
   type SpO2Sample,
+  type StandHourRecord,
   type StepsRecord,
   type StoredSleepRow,
   type StoredWorkoutRow,
@@ -39,9 +46,27 @@ const METRIC_TABLES = [
   'spo2_samples',
   'stress_samples',
   'steps_hourly',
+  'steps_minute',
+  'active_minutes',
+  'stand_hours',
   'calories_hourly',
   'workouts',
 ] as const;
+
+function groupStepRowsByDate(
+  rows: Array<{ date: string; ts: number; steps: number }>,
+): Map<string, Array<{ ts: number; steps: number }>> {
+  const map = new Map<string, Array<{ ts: number; steps: number }>>();
+  for (const r of rows) {
+    let arr = map.get(r.date);
+    if (!arr) {
+      arr = [];
+      map.set(r.date, arr);
+    }
+    arr.push({ ts: Number(r.ts), steps: Number(r.steps) });
+  }
+  return map;
+}
 
 export class MetricsRepository {
   constructor(
@@ -184,6 +209,9 @@ export class MetricsRepository {
       spo2: SpO2Sample[];
       stress?: StressSample[];
       steps: StepsRecord[];
+      minuteSteps?: MinuteStepsRecord[];
+      activeMinutes?: ActiveMinuteRecord[];
+      standHours?: StandHourRecord[];
       calories: CaloriesRecord[];
       workouts: WorkoutRecord[];
     },
@@ -217,15 +245,72 @@ export class MetricsRepository {
       this.upsertTableInTx(SERVER_UPSERTS.steps.singleRowSql, batch.steps, userId, (r) =>
         encodeStepsParams(r, timeZone),
       );
+      this.upsertTableInTx(
+        SERVER_UPSERTS.minuteSteps.singleRowSql,
+        batch.minuteSteps ?? [],
+        userId,
+        (r) => encodeMinuteStepsParams(r, timeZone),
+      );
+      this.upsertTableInTx(
+        SERVER_UPSERTS.activeMinutes.singleRowSql,
+        batch.activeMinutes ?? [],
+        userId,
+        (r) => encodeActiveMinuteParams(r, timeZone),
+      );
+      this.upsertTableInTx(
+        SERVER_UPSERTS.standHours.singleRowSql,
+        batch.standHours ?? [],
+        userId,
+        (r) => encodeStandHourParams(r, timeZone),
+      );
       this.upsertTableInTx(SERVER_UPSERTS.calories.singleRowSql, batch.calories, userId, (r) =>
         encodeCaloriesParams(r, timeZone),
       );
       this.upsertTableInTx(SERVER_UPSERTS.workouts.singleRowSql, batch.workouts, userId, (w) =>
         encodeWorkoutParams(w, timeZone),
       );
+      this.fillSleepRestHrInTx(userId, Math.floor(Date.now() / 1000));
       this.kv.setUserKv(userId, 'sync_status', JSON.stringify(doneStatus));
     });
     this.onMutate(userId);
+  }
+
+  /**
+   * Fills `sleep_sessions.rest_hr` for sessions that have none yet, from the stored heart rate
+   * inside each session (see `resolveSleepRestHrForStorage`). Sessions whose heart rate may still
+   * be syncing stay `NULL` and are retried on the next sync. Returns the number of rows updated.
+   */
+  fillSleepRestHr(userId = DEFAULT_USER_ID, nowSec = Math.floor(Date.now() / 1000)): number {
+    let updated = 0;
+    this.kv.runInTransaction(() => {
+      updated = this.fillSleepRestHrInTx(userId, nowSec);
+    });
+    if (updated > 0) this.onMutate(userId);
+    return updated;
+  }
+
+  private fillSleepRestHrInTx(userId: string, nowSec: number): number {
+    const pending = this.db
+      .prepare('SELECT start_ts, end_ts FROM sleep_sessions WHERE user_id = ? AND rest_hr IS NULL')
+      .all(userId) as Array<{ start_ts: number; end_ts: number }>;
+    if (pending.length === 0) return 0;
+    const hrStmt = this.db.prepare(
+      'SELECT ts, bpm FROM heart_rate_samples WHERE user_id = ? AND ts >= ? AND ts < ? ORDER BY ts ASC',
+    );
+    const updateStmt = this.db.prepare(
+      'UPDATE sleep_sessions SET rest_hr = ? WHERE user_id = ? AND start_ts = ?',
+    );
+    let updated = 0;
+    for (const row of pending) {
+      const hr = (
+        hrStmt.all(userId, row.start_ts, row.end_ts) as Array<{ ts: number; bpm: number }>
+      ).map((r) => ({ timestamp: Number(r.ts), bpm: Number(r.bpm) }));
+      const value = resolveSleepRestHrForStorage(hr, row.start_ts, row.end_ts, nowSec);
+      if (value == null) continue;
+      updateStmt.run(value, userId, row.start_ts);
+      updated++;
+    }
+    return updated;
   }
 
   /**
@@ -322,7 +407,7 @@ export class MetricsRepository {
       .prepare(
         `SELECT start_ts, end_ts, date, duration_min, deep_min, light_min, rem_min, awake_min,
                 efficiency, stages_json, avg_hrv, min_hrv, max_hrv, hrv_ts, avg_hr,
-                in_bed_start_ts, in_bed_end_ts, breath_rate, breath_quality, tz_offset_min
+                in_bed_start_ts, in_bed_end_ts, breath_rate, breath_quality, tz_offset_min, rest_hr
          FROM sleep_sessions WHERE user_id = ? AND date >= ? AND date <= ? ORDER BY date ASC, start_ts ASC`,
       )
       .all(userId, startDate, endDate) as unknown as RawSleepSqlRow[];
@@ -403,16 +488,55 @@ export class MetricsRepository {
         'SELECT date, ts, steps FROM steps_hourly WHERE user_id = ? AND date >= ? AND date <= ? AND steps > 0 ORDER BY date ASC, ts ASC',
       )
       .all(userId, startDate, endDate) as Array<{ date: string; ts: number; steps: number }>;
-    const map = new Map<string, Array<{ ts: number; steps: number }>>();
+    return groupStepRowsByDate(rows);
+  }
+
+  /** Xiaomi-rated active minutes keyed by date (`ts` = minute start, sorted). */
+  getActiveMinutesByDateRange(
+    startDate: string,
+    endDate: string,
+    userId = DEFAULT_USER_ID,
+  ): Map<string, number[]> {
+    const rows = this.db
+      .prepare(
+        'SELECT date, ts FROM active_minutes WHERE user_id = ? AND date >= ? AND date <= ? ORDER BY date ASC, ts ASC',
+      )
+      .all(userId, startDate, endDate) as Array<{ date: string; ts: number }>;
+    const map = new Map<string, number[]>();
     for (const r of rows) {
-      let arr = map.get(r.date);
-      if (!arr) {
-        arr = [];
-        map.set(r.date, arr);
-      }
-      arr.push({ ts: Number(r.ts), steps: Number(r.steps) });
+      const arr = map.get(r.date) ?? [];
+      arr.push(Number(r.ts));
+      map.set(r.date, arr);
     }
     return map;
+  }
+
+  /** Number of hours with standing and movement per date. */
+  getStandHoursByDateRange(
+    startDate: string,
+    endDate: string,
+    userId = DEFAULT_USER_ID,
+  ): Map<string, number> {
+    const rows = this.db
+      .prepare(
+        'SELECT date, COUNT(*) AS n FROM stand_hours WHERE user_id = ? AND date >= ? AND date <= ? GROUP BY date',
+      )
+      .all(userId, startDate, endDate) as Array<{ date: string; n: number }>;
+    return new Map(rows.map((r) => [r.date, Number(r.n)]));
+  }
+
+  /** Per-minute steps keyed by date, `ts` = minute start, sorted, only minutes with steps. */
+  getMinuteStepsByDateRange(
+    startDate: string,
+    endDate: string,
+    userId = DEFAULT_USER_ID,
+  ): Map<string, Array<{ ts: number; steps: number }>> {
+    const rows = this.db
+      .prepare(
+        'SELECT date, ts, steps FROM steps_minute WHERE user_id = ? AND date >= ? AND date <= ? AND steps > 0 ORDER BY date ASC, ts ASC',
+      )
+      .all(userId, startDate, endDate) as Array<{ date: string; ts: number; steps: number }>;
+    return groupStepRowsByDate(rows);
   }
 
   getWorkoutsByDateRange(

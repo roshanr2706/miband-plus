@@ -8,6 +8,9 @@ import {
   parseSleepSessions,
   parseSpO2Samples,
   parseSportRecords,
+  parseActiveMinuteRecords,
+  parseMinuteStepsRecords,
+  parseStandHourRecords,
   parseStepsRecords,
   parseStressSamples,
 } from '../miclient/parsers.js';
@@ -153,6 +156,8 @@ export async function pullMiFitnessBatch(
     stressSingle,
     stepsRaw,
     caloriesRaw,
+    intensityRaw,
+    standRaw,
     sportRaw,
     deviceModel,
   ] = await Promise.all([
@@ -243,6 +248,18 @@ export async function pullMiFitnessBatch(
       [],
       false,
     ),
+    // Optional streams: Xiaomi-rated active minutes and hours with standing + movement.
+    runStream(
+      'intensity',
+      client.fetchAllByTimeChunked('intensity', hourlyQueryStartSec, nowSec, {
+        chunkSec: 3 * 86_400,
+        overlapSec: CHUNK_BOUNDARY_OVERLAP_SEC,
+        concurrency: 4,
+      }),
+      [],
+      false,
+    ),
+    runStream('valid_stand', client.fetchAllByTime('valid_stand', hourlyQueryStartSec, nowSec), [], false),
     runStream('sport_records', client.fetchSportRecords(lowFreqStartSec, nowSec), [], false),
     runStream(
       'device_model',
@@ -267,6 +284,8 @@ export async function pullMiFitnessBatch(
     stressSingle,
     stepsRaw,
     caloriesRaw,
+    intensityRaw,
+    standRaw,
     sportRaw,
     deviceModel,
   ];
@@ -290,6 +309,15 @@ export async function pullMiFitnessBatch(
     stress: parseStressSamples([...stressMain.value, ...stressSingle.value]),
     steps: parseStepsRecords(stepsRaw.value, timeZone).filter(
       (r) => r.timestamp >= alignedHourlyStartSec,
+    ),
+    minuteSteps: parseMinuteStepsRecords(stepsRaw.value, timeZone).filter(
+      (r) => r.timestamp >= alignedHourlyStartSec,
+    ),
+    activeMinutes: parseActiveMinuteRecords(intensityRaw.value).filter(
+      (r) => r.timestamp >= alignedHourlyStartSec,
+    ),
+    standHours: parseStandHourRecords(standRaw.value).filter(
+      (r) => r.startTime >= alignedHourlyStartSec,
     ),
     calories: parseCaloriesRecords(caloriesRaw.value, timeZone).filter(
       (r) => r.timestamp >= alignedHourlyStartSec,

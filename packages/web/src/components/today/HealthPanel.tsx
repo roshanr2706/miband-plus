@@ -1,10 +1,10 @@
-import { memo, type ReactNode } from 'react';
-import { type Lang, useCopy } from '../../lib/i18n';
-import type { DailyOverview } from '../../lib/types';
-import { InfoTip } from '../InfoTip';
-import { Panel, PanelHeader, PULSE_HEX } from '../ui/pulse';
-import { DailyBurnCard } from './DailyBurnCard';
-import { HeartRateCard } from './HeartRateCard';
+import { memo, type ReactNode } from "react";
+import { type Lang, useCopy } from "../../lib/i18n";
+import type { DailyOverview } from "../../lib/types";
+import { InfoTip } from "../InfoTip";
+import { Panel, PanelHeader, PULSE_HEX } from "../ui/pulse";
+import { DailyBurnCard } from "./DailyBurnCard";
+import { HeartRateCard } from "./HeartRateCard";
 
 interface HealthPanelProps {
   lang: Lang;
@@ -45,9 +45,9 @@ function ParticleRing({ color, active }: { color: string; active: boolean }) {
           cx={d.x}
           cy={d.y}
           r={d.r}
-          fill={active ? color : 'currentColor'}
+          fill={active ? color : "currentColor"}
           opacity={d.o}
-          className={active ? undefined : 'text-outline'}
+          className={active ? undefined : "text-outline"}
         />
       ))}
     </svg>
@@ -74,10 +74,16 @@ function VitalTile({
         {tip}
       </span>
       <span className="flex flex-wrap items-baseline gap-1">
-        <span className="font-headline text-headline-md tabular-nums text-on-surface">{value}</span>
-        {unit && <span className="font-body text-body-sm text-on-variant">{unit}</span>}
+        <span className="font-headline text-headline-md tabular-nums text-on-surface">
+          {value}
+        </span>
+        {unit && (
+          <span className="font-body text-body-sm text-on-variant">{unit}</span>
+        )}
       </span>
-      <span className="min-h-4 font-mono text-mono-sm tabular-nums text-on-variant">{sub}</span>
+      <span className="min-h-4 font-mono text-mono-sm tabular-nums text-on-variant">
+        {sub}
+      </span>
     </div>
   );
 }
@@ -90,17 +96,20 @@ export const HealthPanel = memo(function HealthPanel({
 }: HealthPanelProps) {
   const t = useCopy(lang);
   const cf = data.cardioFitness;
+  const noHrvBand = data.recovery.mode === "no_hrv";
   const stepGoal = data.stepGoal > 0 ? data.stepGoal : 8000;
   const stepPct = Math.round((data.steps / stepGoal) * 100);
 
-  const evaluated = data.healthMonitor.signals.filter((s) => s.severity !== 'no_data');
-  const inRange = evaluated.filter((s) => s.severity === 'normal').length;
+  const evaluated = data.healthMonitor.signals.filter(
+    (s) => s.severity !== "no_data",
+  );
+  const inRange = evaluated.filter((s) => s.severity === "normal").length;
   const allIn = evaluated.length > 0 && inRange === evaluated.length;
 
   const ageDelta = cf.ageDelta;
   const ageNote =
     ageDelta != null && ageDelta < 0
-      ? t.youngerBy.replace('{n}', String(Math.abs(Math.round(ageDelta))))
+      ? t.youngerBy.replace("{n}", String(Math.abs(Math.round(ageDelta))))
       : null;
 
   return (
@@ -109,16 +118,21 @@ export const HealthPanel = memo(function HealthPanel({
 
       <Panel className="items-center">
         <div className="relative flex aspect-square w-full max-w-[240px] items-center justify-center">
-          <ParticleRing color={PULSE_HEX.recoveryGreen} active={cf.fitnessAge != null} />
+          <ParticleRing
+            color={PULSE_HEX.recoveryGreen}
+            active={cf.fitnessAge != null}
+          />
           <div className="relative flex flex-col items-center text-center">
             <span className="font-display text-display-lg tabular-nums text-on-surface">
-              {cf.fitnessAge != null ? cf.fitnessAge : '—'}
+              {cf.fitnessAge != null ? cf.fitnessAge : "—"}
             </span>
             <span className="font-label text-label-sm uppercase text-on-variant">
               {t.fitnessAgeLabel}
             </span>
             {ageNote ? (
-              <span className="mt-1 font-body text-body-sm text-recovery-green">{ageNote}</span>
+              <span className="mt-1 font-body text-body-sm text-recovery-green">
+                {ageNote}
+              </span>
             ) : cf.fitnessAge == null ? (
               <span className="mt-1 max-w-[150px] font-body text-body-sm text-on-variant">
                 {t.cardioFitnessUncalibratedTitle}
@@ -137,15 +151,19 @@ export const HealthPanel = memo(function HealthPanel({
           </div>
           <div className="flex flex-col gap-1">
             <span className="font-mono text-mono-sm tabular-nums text-recovery-green">
-              {cf.vo2Max != null ? cf.vo2Max.toFixed(1) : '—'}
+              {cf.vo2Max != null ? cf.vo2Max.toFixed(1) : "—"}
             </span>
-            <span className="font-label text-label-sm uppercase text-on-variant">VO₂ max</span>
+            <span className="font-label text-label-sm uppercase text-on-variant">
+              VO₂ max
+            </span>
           </div>
           <div className="flex flex-col gap-1">
             <span className="font-mono text-mono-sm tabular-nums text-recovery-green">
-              {data.restingHrBpm != null ? `${data.restingHrBpm} bpm` : '—'}
+              {data.restingHrBpm != null ? `${data.restingHrBpm} bpm` : "—"}
             </span>
-            <span className="font-label text-label-sm uppercase text-on-variant">{t.healthSignalRhr}</span>
+            <span className="font-label text-label-sm uppercase text-on-variant">
+              {t.healthSignalRhr}
+            </span>
           </div>
         </div>
       </Panel>
@@ -157,70 +175,94 @@ export const HealthPanel = memo(function HealthPanel({
             evaluated.length > 0 ? (
               <span
                 className={`font-label text-label-sm uppercase ${
-                  allIn ? 'text-recovery-green' : 'text-stress-amber'
+                  allIn ? "text-recovery-green" : "text-stress-amber"
                 }`}
               >
                 {t.inRangeBadge
-                  .replace('{n}', String(inRange))
-                  .replace('{total}', String(evaluated.length))}
+                  .replace("{n}", String(inRange))
+                  .replace("{total}", String(evaluated.length))}
               </span>
             ) : undefined
           }
         />
         <div className="grid grid-cols-2 gap-2">
-          <VitalTile
-            label={t.hrv}
-            tip={<InfoTip text={t.tipHrv} align="left" />}
-            value={data.hrvMs != null ? String(data.hrvMs) : '—'}
-            unit={data.hrvMs != null ? 'ms' : undefined}
-            sub={
-              data.recovery.hrvDeltaPct != null ? (
-                <>
-                  <span
-                    className={
-                      data.recovery.hrvDeltaPct >= 0 ? 'text-recovery-green' : 'text-stress-high'
-                    }
-                  >
-                    {data.recovery.hrvDeltaPct >= 0 ? '+' : ''}
-                    {data.recovery.hrvDeltaPct}%
-                  </span>{' '}
-                  · {t.baseline} {data.recovery.hrvBaseline?.mean}
-                </>
-              ) : (
-                '—'
-              )
-            }
-          />
+          {noHrvBand ? (
+            // Bands without HRV: overnight breathing rate (a no-HRV Recovery input) instead of
+            // an HRV tile that would never fill in.
+            <VitalTile
+              label={t.breathContrib}
+              tip={<InfoTip text={t.tipBreathDetail} align="left" />}
+              value={
+                data.sleep.breathRate != null
+                  ? String(data.sleep.breathRate)
+                  : "—"
+              }
+              unit={data.sleep.breathRate != null ? t.breathUnit : undefined}
+              sub={
+                data.recovery.breathBaseline != null
+                  ? `${t.baseline} ${data.recovery.breathBaseline} ${t.breathUnit}`
+                  : "—"
+              }
+            />
+          ) : (
+            <VitalTile
+              label={t.hrv}
+              tip={<InfoTip text={t.tipHrv} align="left" />}
+              value={data.hrvMs != null ? String(data.hrvMs) : "—"}
+              unit={data.hrvMs != null ? "ms" : undefined}
+              sub={
+                data.recovery.hrvDeltaPct != null ? (
+                  <>
+                    <span
+                      className={
+                        data.recovery.hrvDeltaPct >= 0
+                          ? "text-recovery-green"
+                          : "text-stress-high"
+                      }
+                    >
+                      {data.recovery.hrvDeltaPct >= 0 ? "+" : ""}
+                      {data.recovery.hrvDeltaPct}%
+                    </span>{" "}
+                    · {t.baseline} {data.recovery.hrvBaseline?.mean}
+                  </>
+                ) : (
+                  "—"
+                )
+              }
+            />
+          )}
           <VitalTile
             label={t.rhr}
             tip={<InfoTip text={t.tipRhr} align="right" />}
-            value={data.restingHrBpm != null ? String(data.restingHrBpm) : '—'}
-            unit={data.restingHrBpm != null ? 'bpm' : undefined}
+            value={data.restingHrBpm != null ? String(data.restingHrBpm) : "—"}
+            unit={data.restingHrBpm != null ? "bpm" : undefined}
             sub={
               data.recovery.rhrDeltaBpm != null ? (
                 <>
                   <span
                     className={
-                      data.recovery.rhrDeltaBpm <= 0 ? 'text-recovery-green' : 'text-stress-amber'
+                      data.recovery.rhrDeltaBpm <= 0
+                        ? "text-recovery-green"
+                        : "text-stress-amber"
                     }
                   >
-                    {data.recovery.rhrDeltaBpm > 0 ? '+' : ''}
+                    {data.recovery.rhrDeltaBpm > 0 ? "+" : ""}
                     {data.recovery.rhrDeltaBpm}
-                  </span>{' '}
+                  </span>{" "}
                   · {t.baseline} {data.recovery.rhrBaseline?.mean}
                 </>
               ) : (
-                '—'
+                "—"
               )
             }
           />
           <VitalTile
             label={t.spo2}
-            value={data.spo2Avg != null ? String(data.spo2Avg) : '—'}
-            unit={data.spo2Avg != null ? '%' : undefined}
+            value={data.spo2Avg != null ? String(data.spo2Avg) : "—"}
+            unit={data.spo2Avg != null ? "%" : undefined}
             sub={
               data.spo2Avg == null ? (
-                '—'
+                "—"
               ) : data.spo2Avg >= 95 ? (
                 t.spo2NormalNote
               ) : (
@@ -240,7 +282,9 @@ export const HealthPanel = memo(function HealthPanel({
                     style={{
                       width: `${Math.min(100, stepPct)}%`,
                       backgroundColor:
-                        data.steps >= stepGoal ? PULSE_HEX.recoveryGreen : PULSE_HEX.strain,
+                        data.steps >= stepGoal
+                          ? PULSE_HEX.recoveryGreen
+                          : PULSE_HEX.strain,
                     }}
                   />
                 </span>
@@ -250,8 +294,36 @@ export const HealthPanel = memo(function HealthPanel({
                   </span>
                 ) : (
                   <span>
-                    {stepPct}% ·{' '}
-                    {t.stepGoalRemaining.replace('{n}', (stepGoal - data.steps).toLocaleString())}
+                    {stepPct}% ·{" "}
+                    {t.stepGoalRemaining.replace(
+                      "{n}",
+                      (stepGoal - data.steps).toLocaleString(),
+                    )}
+                  </span>
+                )}
+                {/* Xiaomi-rated active minutes and stand hours; hidden when the band sends neither. */}
+                {(data.activeMinutes != null || data.standHours != null) && (
+                  <span data-xiaomi-activity="true">
+                    {[
+                      data.activeMinutes != null
+                        ? t.activeMinutesShort
+                            .replace("{n}", String(data.activeMinutes))
+                            .replace(
+                              "{w}",
+                              String(
+                                data.activeMinutes7d ?? data.activeMinutes,
+                              ),
+                            )
+                        : null,
+                      data.standHours != null
+                        ? t.standHoursShort.replace(
+                            "{n}",
+                            String(data.standHours),
+                          )
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </span>
                 )}
               </span>
