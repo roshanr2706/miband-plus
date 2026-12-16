@@ -3,6 +3,7 @@ import { copy, Lang } from '../lib/i18n';
 import { CardioFitnessRating, TrainingLoadStatus, TrendsResponse } from '../lib/types';
 import { CaloriesTrendChart } from './charts/CaloriesTrendChart';
 import { DayRangeToggle } from './ui';
+import { type ActivityLabelChoice, DetectedActivitiesCard } from './DetectedActivitiesCard';
 import { WorkoutsCard } from './WorkoutsCard';
 import { CardStack } from './ui/CardStack';
 
@@ -12,6 +13,7 @@ interface ActivityViewProps {
   days: number;
   loading?: boolean;
   onChangeDays: (days: number) => void;
+  onSaveActivityLabel?: (choice: ActivityLabelChoice) => Promise<void>;
 }
 
 export function ActivityView({
@@ -20,6 +22,7 @@ export function ActivityView({
   days,
   loading = false,
   onChangeDays,
+  onSaveActivityLabel,
 }: ActivityViewProps) {
   const t = copy[lang];
   const load = trends?.trainingLoad;
@@ -472,6 +475,19 @@ export function ActivityView({
                   loading={loading || trends === null}
                 />
               </>
+            ),
+          },
+          {
+            id: 'detected',
+            label: t.detectedActivitiesTitle,
+            wide: true,
+            node: (
+              <DetectedActivitiesCard
+                lang={lang}
+                activities={[...(trends?.detectedActivities ?? [])].reverse()}
+                onSaveLabel={onSaveActivityLabel}
+                showDate
+              />
             ),
           },
         ]}

@@ -117,13 +117,44 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     expect(runCalls.some((r) => r.sql.includes("VALUES ('schema_version'"))).toBe(true);
   });
 
-  it('skips DDL statements on cold boot when schema_version is already current (v9)', async () => {
-    const { mockSqlite, executed, runCalls } = createAndroidStrictMockSqlite({ schemaVersion: '9' });
+  it('skips DDL statements on cold boot when schema_version is already current (v10)', async () => {
+    const { mockSqlite, executed, runCalls } = createAndroidStrictMockSqlite({ schemaVersion: '10' });
     const store = new CapacitorSqliteHealthStore(mockSqlite);
 
     await expect(store.init()).resolves.toBeUndefined();
     expect(executed.some((s) => /CREATE TABLE/i.test(s))).toBe(false);
     expect(runCalls).toHaveLength(0);
+  });
+
+  it('saves activity labels with one executeSet and reads them with query()', async () => {
+    const { mockSqlite, mockConn } = createAndroidStrictMockSqlite({ schemaVersion: '10' });
+    const sets: Array<Array<{ statement: string; values: unknown[] }>> = [];
+    (mockConn as unknown as { executeSet: unknown }).executeSet = vi.fn(
+      async (set: Array<{ statement: string; values: unknown[] }>) => {
+        sets.push(set);
+        return { changes: { changes: set.length } };
+      },
+    );
+    const store = new CapacitorSqliteHealthStore(mockSqlite);
+    await store.init();
+    await store.saveActivityLabel({
+      startTime: 1765500000,
+      endTime: 1765501200,
+      date: '2026-12-12',
+      kind: 'walking',
+      dismissed: false,
+    });
+    expect(sets).toHaveLength(1);
+    expect(sets[0].map((s) => s.statement.split(' ')[0])).toEqual(['DELETE', 'INSERT']);
+    expect(sets[0][1].values).toEqual([1765500000, 1765501200, '2026-12-12', 'walking', 0]);
+    expect(mockConn.execute).not.toHaveBeenCalledWith(expect.stringMatching(/activity_labels/));
+
+    (mockConn.query as ReturnType<typeof vi.fn>).mockImplementationOnce(async () => ({
+      values: [{ start_ts: 1765500000, end_ts: 1765501200, date: '2026-12-12', kind: 'bogus', dismissed: 1 }],
+    }));
+    expect(await store.getActivityLabelsByDateRange('2026-12-12', '2026-12-12')).toEqual([
+      { startTime: 1765500000, endTime: 1765501200, date: '2026-12-12', kind: null, dismissed: true },
+    ]);
   });
 
   it('upgrades v3/v4 -> v6 via conn.query(PRAGMA table_info), newline-separated ALTER TABLE, and covering steps index', async () => {
@@ -163,12 +194,12 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     expect(executed.some((s) => /CREATE TABLE IF NOT EXISTS steps_minute/i.test(s))).toBe(true);
     expect(
       runCalls.some(
-        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('9'),
+        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('10'),
       ),
     ).toBe(true);
   });
 
-  it('upgrades a v6 database to v9 by creating steps_minute, active_minutes and stand_hours', async () => {
+  it('upgrades a v6 database to v10 by creating steps_minute, active_minutes, stand_hours and activity_labels', async () => {
     const { mockSqlite, executed, runCalls } = createAndroidStrictMockSqlite({ schemaVersion: '6' });
     const store = new CapacitorSqliteHealthStore(mockSqlite);
 
@@ -183,7 +214,7 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     ).toBe(true);
     expect(
       runCalls.some(
-        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('9'),
+        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('10'),
       ),
     ).toBe(true);
   });

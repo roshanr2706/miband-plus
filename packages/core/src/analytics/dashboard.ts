@@ -2,6 +2,7 @@ export { shiftIsoDate } from '../time/index.js';
 export type {
   CaloriesSource,
   DailyOverview,
+  DatedDetectedActivity,
   TrendPoint,
   TrendsResponse,
   WorkoutSummary,

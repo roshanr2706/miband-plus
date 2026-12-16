@@ -6,6 +6,7 @@ import type { DailyOverview } from '../../lib/types';
 import { formatHm, Panel, PanelHeader, PULSE_HEX, recoveryHex, Ring } from '../ui/pulse';
 import { localizeSportName, sportVisual, formatWorkoutTime } from '../workouts/workoutMeta';
 import { CardStack } from '../ui/CardStack';
+import { type ActivityLabelChoice, DetectedActivitiesCard } from '../DetectedActivitiesCard';
 import { TargetStrainCard } from './TargetStrainCard';
 import type { TodaySubTab } from './TodaySubNav';
 
@@ -14,6 +15,7 @@ interface OverviewPanelProps {
   data: DailyOverview | null;
   banners: ReactNode;
   onOpen: (sub: TodaySubTab) => void;
+  onSaveActivityLabel?: (choice: ActivityLabelChoice) => Promise<void>;
 }
 
 export function stressLevelCls(level: string | null | undefined): string {
@@ -131,6 +133,7 @@ export const OverviewPanel = memo(function OverviewPanel({
   data,
   banners,
   onOpen,
+  onSaveActivityLabel,
 }: OverviewPanelProps) {
   const t = useCopy(lang);
   const [outlookOpen, setOutlookOpen] = useState(false);
@@ -375,6 +378,18 @@ export const OverviewPanel = memo(function OverviewPanel({
               </div>
             </Panel>
           ),
+        },
+        {
+          id: 'detected',
+          label: t.detectedActivitiesTitle,
+          node:
+            (data?.detectedActivities?.length ?? 0) > 0 ? (
+              <DetectedActivitiesCard
+                lang={lang}
+                activities={data?.detectedActivities ?? []}
+                onSaveLabel={onSaveActivityLabel}
+              />
+            ) : null,
         },
       ]}
     />

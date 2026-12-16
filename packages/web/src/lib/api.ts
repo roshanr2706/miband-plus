@@ -248,6 +248,19 @@ export class PulseApiClient {
     return this.request('/api/settings');
   }
 
+  /** Confirms, retypes or dismisses a detected activity. */
+  saveActivityLabel(choice: {
+    startTime: number;
+    endTime: number;
+    kind?: string | null;
+    dismissed?: boolean;
+  }): Promise<{ ok: boolean }> {
+    return this.request('/api/activities/label', {
+      method: 'PUT',
+      body: JSON.stringify(choice),
+    });
+  }
+
   updateSettings(profile: Partial<UserProfileSettings>): Promise<{ profile: UserProfileSettings }> {
     return this.request('/api/settings', {
       method: 'PUT',

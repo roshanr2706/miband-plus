@@ -28,6 +28,7 @@ import {
   medianRecoverySpo2,
   mergeEpisodeStages,
   resolveActiveCalories,
+  resolveDetectedActivitiesForDate,
   resolveRestingHr,
   summarizeXiaomiActivity,
   xiaomiActivityWindowStart,
@@ -82,6 +83,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     todayMinuteSteps,
     activeMinutesByDate,
     standHoursByDate,
+    activityLabels,
     caloriesMap,
     allRecentWorkouts,
     todayWorkouts,
@@ -353,16 +355,31 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
   const stressWorkouts = allRecentWorkouts.filter(
     (w) => w.date === effectiveDate || w.date === yesterday,
   );
+  const stressBaselineRhr = todayRecovery.rhrBaseline?.mean ?? todayRhr;
+  const detected = resolveDetectedActivitiesForDate({
+    date: effectiveDate,
+    dayHr: todayHr,
+    prevDayHr: yHr,
+    sleepIntervals: todaySleepIntervals,
+    workouts: stressWorkouts,
+    thresholdRhr: stressBaselineRhr,
+    strainRhr: effectiveTodayRhr,
+    profile: { ...profile, customMaxHr: effectiveMaxHr },
+    minuteSteps: todayMinuteSteps,
+    hourlySteps: todayHourlySteps,
+    activeMinutesByDate,
+    labels: activityLabels,
+  });
   const { stress: todayStress, series: stressSeries } = resolveDailyStress({
     preference: profile.stressSource,
     deviceSamples: todayStressSamples,
     sleepIntervals: todaySleepIntervals,
     sleepEnvelopes: todaySleepEnvelopes,
     hrSamples: todayHr,
-    baselineRhrBpm: todayRecovery.rhrBaseline?.mean ?? todayRhr,
+    baselineRhrBpm: stressBaselineRhr,
     age: profile.age,
     customMaxHr: effectiveMaxHr,
-    workouts: stressWorkouts,
+    workouts: [...stressWorkouts, ...detected.stressExclusions],
     hourlySteps: todayHourlySteps,
     minuteSteps: todayMinuteSteps ?? [],
   });
@@ -385,6 +402,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     trainingLoad,
     cardioFitness,
     workouts: enrichedTodayWorkouts,
+    detectedActivities: detected.listed,
     hasRecentWorkouts: allRecentWorkouts.length > 0,
     recentWorkouts7d,
     hasRecentHrv,
@@ -438,6 +456,9 @@ export function buildDailyOverview(
   const activityStart = xiaomiActivityWindowStart(win.effectiveDate);
   const activeMinutesByDate = db.getActiveMinutesByDateRange?.(activityStart, win.effectiveDate, userId);
   const standHoursByDate = db.getStandHoursByDateRange?.(activityStart, win.effectiveDate, userId);
+  const activityLabels =
+    db.getActivityLabelsByDateRange?.(shiftIsoDate(win.effectiveDate, -1), win.effectiveDate, userId) ??
+    [];
   const caloriesMap = db.getCaloriesByDateRange(win.effectiveDate, win.effectiveDate, userId);
   const allRecentWorkouts = dedupeWorkoutRows(
     db.getWorkoutsByDateRange(win.baselineStart, win.effectiveDate, userId),
@@ -515,6 +536,7 @@ export function buildDailyOverview(
     todayMinuteSteps: minuteStepsMap.get(win.effectiveDate) ?? [],
     activeMinutesByDate,
     standHoursByDate,
+    activityLabels,
     caloriesMap,
     allRecentWorkouts,
     todayWorkouts,
@@ -582,6 +604,13 @@ export async function buildDailyOverviewAsync(
     db.getWorkoutsByDateRange(win.baselineStart, win.effectiveDate, userId),
   ]);
   const allRecentWorkouts = dedupeWorkoutRows(rawAllRecentWorkouts);
+  const activityLabels = db.getActivityLabelsByDateRange
+    ? await db.getActivityLabelsByDateRange(
+        shiftIsoDate(win.effectiveDate, -1),
+        win.effectiveDate,
+        userId,
+      )
+    : [];
 
   const sleepByDate = groupSleepRowsByDate(sleepRows);
   const primaryEpisodeByDate = buildPrimaryOvernightMap(sleepByDate);
@@ -660,6 +689,7 @@ export async function buildDailyOverviewAsync(
     todayMinuteSteps: minuteStepsMap.get(win.effectiveDate) ?? [],
     activeMinutesByDate,
     standHoursByDate,
+    activityLabels,
     caloriesMap,
     allRecentWorkouts,
     todayWorkouts,

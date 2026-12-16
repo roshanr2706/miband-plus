@@ -4,6 +4,7 @@ import {
   buildTrends,
   dedupeStoredSleepRows,
   formatDateInTz,
+  parseActivityLabelPayload,
   getLocalHourInTz,
   shiftIsoDate,
 } from '@miband-pulse/core';
@@ -95,6 +96,19 @@ export function registerDashboardAndSettingsRoutes(app: Hono<AppEnv>, deps: Rout
       () => buildTrends(db, days, today, userId, config.timeZone),
       `trends:${days}`,
     );
+  });
+
+  // --- Detected activities: confirm, change type or dismiss (scoped per user) ---
+
+  app.put('/api/activities/label', async (c) => {
+    const userId = c.get('userId');
+    const parsedBody = await readJsonObject(c);
+    const label = parsedBody.ok ? parseActivityLabelPayload(parsedBody.data, config.timeZone) : null;
+    if (!label) {
+      return c.json({ error: 'Invalid activity label payload.' }, 400);
+    }
+    db.saveActivityLabel(label, userId);
+    return c.json({ ok: true, label });
   });
 
   // --- Optional iOS Shortcuts HRV Export Endpoint (scoped per user) ---

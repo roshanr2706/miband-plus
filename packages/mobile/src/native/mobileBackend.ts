@@ -12,6 +12,7 @@ import {
   loginWithPassword,
   type MiCredentials,
   miHealthHost,
+  parseActivityLabelPayload,
   MiHttpTransport,
   MobilePlatform,
   resolveWearableModelName,
@@ -401,6 +402,15 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
         invalidateAnalyticsCache();
         syncManager.notifySettingsChanged();
         return { ok: true, profile: updated } as T;
+      }
+
+      // --- Detected activities: confirm, change type or dismiss ---
+      if (method === 'PUT' && path === '/api/activities/label') {
+        const label = parseActivityLabelPayload(body, timeZone);
+        if (!label) throw new Error('Invalid activity label payload.');
+        await store.saveActivityLabel(label);
+        invalidateAnalyticsCache();
+        return { ok: true, label } as T;
       }
 
       throw new Error(`Unsupported standalone mobile route: ${method} ${path}`);

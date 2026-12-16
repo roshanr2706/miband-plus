@@ -9,6 +9,7 @@ import { RecoveryPanel } from './today/RecoveryPanel';
 import { StrainPanel } from './today/StrainPanel';
 import { resolveInitialSubTab, TodaySubNav, type TodaySubTab } from './today/TodaySubNav';
 import { TravelAndHealthBanners } from './today/TravelAndHealthBanners';
+import type { ActivityLabelChoice } from './DetectedActivitiesCard';
 
 interface TodayViewProps {
   lang: Lang;
@@ -24,6 +25,7 @@ interface TodayViewProps {
   deviceName: string | null;
   /** Sub-view to open first (defaults to the `?sub=` query, else Overview). */
   initialSub?: TodaySubTab;
+  onSaveActivityLabel?: (choice: ActivityLabelChoice) => Promise<void>;
 }
 
 export function TodayView({
@@ -39,6 +41,7 @@ export function TodayView({
   onGoSettings,
   deviceName,
   initialSub,
+  onSaveActivityLabel,
 }: TodayViewProps) {
   const t = copy[lang];
   const [sub, setSub] = useState<TodaySubTab>(() => initialSub ?? resolveInitialSubTab());
@@ -82,21 +85,21 @@ export function TodayView({
 
   const hideEmptyDisconnected = Boolean(
     data &&
-      data.miConnected === false &&
-      data.steps === 0 &&
-      data.sleep.durationMin === 0 &&
-      data.heartRateSeries.length === 0,
+    data.miConnected === false &&
+    data.steps === 0 &&
+    data.sleep.durationMin === 0 &&
+    data.heartRateSeries.length === 0,
   );
   const banners = (
-      <TravelAndHealthBanners
-        lang={lang}
-        data={data}
-        todayDate={todayDate}
-        isToday={isToday}
-        onSelectDate={onSelectDate}
-        onGoToday={onGoToday}
-      />
-    );
+    <TravelAndHealthBanners
+      lang={lang}
+      data={data}
+      todayDate={todayDate}
+      isToday={isToday}
+      onSelectDate={onSelectDate}
+      onGoToday={onGoToday}
+    />
+  );
 
   return (
     <div className="space-y-4">
@@ -138,9 +141,7 @@ export function TodayView({
           onPrevDay={() => onShiftDate(-1)}
           onNextDay={() => onShiftDate(1)}
         >
-          <div
-            className={`transition-opacity duration-200 ${loading && data ? 'opacity-65' : ''}`}
-          >
+          <div className={`transition-opacity duration-200 ${loading && data ? 'opacity-65' : ''}`}>
             {sub === 'overview' && (
               <OverviewPanel
                 lang={lang}
@@ -150,13 +151,19 @@ export function TodayView({
                   setSub(next);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
+                onSaveActivityLabel={onSaveActivityLabel}
               />
             )}
             {sub === 'health' && data && (
               <HealthPanel lang={lang} data={data} banners={banners} onGoSettings={onGoSettings} />
             )}
             {sub === 'recovery' && data && (
-              <RecoveryPanel lang={lang} data={data} loading={loading} onGoSettings={onGoSettings} />
+              <RecoveryPanel
+                lang={lang}
+                data={data}
+                loading={loading}
+                onGoSettings={onGoSettings}
+              />
             )}
             {sub === 'strain' && data && <StrainPanel lang={lang} data={data} />}
           </div>
