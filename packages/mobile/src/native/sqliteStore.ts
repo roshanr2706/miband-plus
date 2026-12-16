@@ -6,6 +6,7 @@ import {
   SQLiteDBConnection,
 } from '@capacitor-community/sqlite';
 import {
+  ActivityLabel,
   AsyncPulseDataReader,
   buildLegacyDropIndexStatements,
   buildMetricUpsertSpecs,
@@ -26,6 +27,7 @@ import {
   formatDateInTz,
   formatDateWithTzOffset,
   HeartRateSample,
+  isActivityKind,
   mapSleepRow,
   mapWorkoutRow,
   mergeSleepRowInMemory,
@@ -128,6 +130,9 @@ export interface MobileHealthStore extends AsyncPulseDataReader {
   ): Promise<SyncResult>;
   pruneOldData(timeZone: string, retentionDays?: number): Promise<void>;
   clearHealthMetrics(): Promise<void>;
+  /** Saves a choice for a detected activity, replacing labels that overlap it. */
+  saveActivityLabel(label: ActivityLabel): Promise<void>;
+  getActivityLabelsByDateRange(startDate: string, endDate: string): Promise<ActivityLabel[]>;
 }
 
 /**
@@ -503,6 +508,7 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
       { statement: 'DELETE FROM steps_hourly WHERE date < ?', values: [dailyCutoff] },
       { statement: 'DELETE FROM active_minutes WHERE date < ?', values: [dailyCutoff] },
       { statement: 'DELETE FROM stand_hours WHERE date < ?', values: [dailyCutoff] },
+      { statement: 'DELETE FROM activity_labels WHERE date < ?', values: [dailyCutoff] },
       { statement: 'DELETE FROM calories_hourly WHERE date < ?', values: [dailyCutoff] },
       { statement: 'DELETE FROM workouts WHERE date < ?', values: [dailyCutoff] },
     ];
@@ -521,6 +527,7 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
       { statement: 'DELETE FROM steps_minute', values: [] },
       { statement: 'DELETE FROM active_minutes', values: [] },
       { statement: 'DELETE FROM stand_hours', values: [] },
+      { statement: 'DELETE FROM activity_labels', values: [] },
       { statement: 'DELETE FROM calories_hourly', values: [] },
       { statement: 'DELETE FROM workouts', values: [] },
       {
@@ -705,6 +712,47 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
     return map;
   }
 
+  async saveActivityLabel(label: ActivityLabel): Promise<void> {
+    const db = await this.ensureDb();
+    await db.executeSet(
+      [
+        {
+          statement: 'DELETE FROM activity_labels WHERE start_ts < ? AND end_ts > ?',
+          values: [label.endTime, label.startTime],
+        },
+        {
+          statement:
+            'INSERT OR REPLACE INTO activity_labels (start_ts, end_ts, date, kind, dismissed) VALUES (?, ?, ?, ?, ?)',
+          values: [label.startTime, label.endTime, label.date, label.kind, label.dismissed ? 1 : 0],
+        },
+      ],
+      true,
+    );
+  }
+
+  async getActivityLabelsByDateRange(startDate: string, endDate: string): Promise<ActivityLabel[]> {
+    const db = await this.ensureDb();
+    const res = await db.query(
+      'SELECT start_ts, end_ts, date, kind, dismissed FROM activity_labels WHERE date >= ? AND date <= ? ORDER BY start_ts ASC',
+      [startDate, endDate],
+    );
+    return (
+      (res.values ?? []) as Array<{
+        start_ts: number;
+        end_ts: number;
+        date: string;
+        kind: string | null;
+        dismissed: number;
+      }>
+    ).map((r) => ({
+      startTime: Number(r.start_ts),
+      endTime: Number(r.end_ts),
+      date: r.date,
+      kind: isActivityKind(r.kind) ? r.kind : null,
+      dismissed: Number(r.dismissed) === 1,
+    }));
+  }
+
   /** Number of hours with standing and movement per date. */
   async getStandHoursByDateRange(startDate: string, endDate: string): Promise<Map<string, number>> {
     const db = await this.ensureDb();
@@ -775,6 +823,7 @@ export class InMemoryHealthStore implements MobileHealthStore {
   private readonly minuteSteps = new Map<number, { date: string; steps: number }>();
   private readonly activeMinutes = new Map<number, string>();
   private readonly standHours = new Map<number, { date: string; endTime: number }>();
+  private activityLabels: ActivityLabel[] = [];
   private readonly calories = new Map<number, { date: string; calories: number }>();
   private readonly workouts = new Map<string, StoredWorkoutRow>();
 
@@ -925,6 +974,7 @@ export class InMemoryHealthStore implements MobileHealthStore {
     for (const [k, v] of this.steps.entries()) if (v.date < dailyCutoff) this.steps.delete(k);
     for (const [k, d] of this.activeMinutes.entries()) if (d < dailyCutoff) this.activeMinutes.delete(k);
     for (const [k, v] of this.standHours.entries()) if (v.date < dailyCutoff) this.standHours.delete(k);
+    this.activityLabels = this.activityLabels.filter((l) => l.date >= dailyCutoff);
     for (const [k, v] of this.calories.entries()) if (v.date < dailyCutoff) this.calories.delete(k);
     for (const [k, v] of this.workouts.entries()) if (v.date < dailyCutoff) this.workouts.delete(k);
   }
@@ -939,6 +989,7 @@ export class InMemoryHealthStore implements MobileHealthStore {
     this.minuteSteps.clear();
     this.activeMinutes.clear();
     this.standHours.clear();
+    this.activityLabels = [];
     this.calories.clear();
     this.workouts.clear();
     this.syncStatus = { ...EMPTY_SYNC_STATUS };
@@ -1073,6 +1124,19 @@ export class InMemoryHealthStore implements MobileHealthStore {
       map.set(date, arr);
     }
     return map;
+  }
+
+  async saveActivityLabel(label: ActivityLabel): Promise<void> {
+    this.activityLabels = this.activityLabels
+      .filter((l) => !(l.startTime < label.endTime && l.endTime > label.startTime))
+      .concat({ ...label })
+      .sort((a, b) => a.startTime - b.startTime);
+  }
+
+  async getActivityLabelsByDateRange(startDate: string, endDate: string): Promise<ActivityLabel[]> {
+    return this.activityLabels
+      .filter((l) => l.date >= startDate && l.date <= endDate)
+      .map((l) => ({ ...l }));
   }
 
   async getStandHoursByDateRange(startDate: string, endDate: string): Promise<Map<string, number>> {

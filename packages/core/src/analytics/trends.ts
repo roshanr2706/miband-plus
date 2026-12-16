@@ -25,6 +25,8 @@ import {
   medianRecoverySpo2,
   resolveActiveCalories,
   resolveRecoveryHrDipPct,
+  type DatedDetectedActivity,
+  resolveDetectedActivitiesForDate,
   resolveRestingHr,
   summarizeXiaomiActivity,
   xiaomiActivityWindowStart,
@@ -76,6 +78,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     minuteStepsByDate,
     activeMinutesByDate,
     standHoursByDate,
+    activityLabels,
     caloriesMap,
     allWorkouts,
     rangeWorkouts,
@@ -184,6 +187,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
   );
 
   const stressSourceByDate = new Map<string, StressSource>();
+  const detectedByDate = new Map<string, DatedDetectedActivity[]>();
   const allEvalPoints: TrendPoint[] = evalDates.map((d) => {
     const baselineStart = shiftIsoDate(d, -60);
     const baseHrv: number[] = [];
@@ -283,16 +287,32 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       ...(workoutsByDate.get(prevDate) ?? []),
       ...(workoutsByDate.get(d) ?? []),
     ];
+    const dayStressBaselineRhr = recovery.rhrBaseline?.mean ?? restingHrBpm;
+    const dayDetected = resolveDetectedActivitiesForDate({
+      date: d,
+      dayHr: hr,
+      prevDayHr: hrByDate.get(prevDate) ?? [],
+      sleepIntervals: daySleepIntervals,
+      workouts: dayStressWorkouts,
+      thresholdRhr: dayStressBaselineRhr,
+      strainRhr: effectiveRhr,
+      profile: { ...profile, customMaxHr: dayMaxHr },
+      minuteSteps: minuteStepsByDate?.get(d) ?? [],
+      hourlySteps: hourlyStepsByDate?.get(d) ?? [],
+      activeMinutesByDate,
+      labels: activityLabels,
+    });
+    if (dayDetected.listed.length > 0) detectedByDate.set(d, dayDetected.listed);
     const { stress: dayStress } = resolveDailyStress({
       preference: profile.stressSource,
       deviceSamples: stressByDate.get(d) ?? [],
       sleepIntervals: daySleepIntervals,
       sleepEnvelopes: daySleepEnvelopes,
       hrSamples: hr,
-      baselineRhrBpm: recovery.rhrBaseline?.mean ?? restingHrBpm,
+      baselineRhrBpm: dayStressBaselineRhr,
       age: profile.age,
       customMaxHr: dayMaxHr,
-      workouts: dayStressWorkouts,
+      workouts: [...dayStressWorkouts, ...dayDetected.stressExclusions],
       hourlySteps: hourlyStepsByDate?.get(d) ?? [],
       minuteSteps: minuteStepsByDate?.get(d) ?? [],
     });
@@ -479,6 +499,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     stressHrvCorrelation,
     periodComparison,
     workouts: enrichedRangeWorkouts,
+    detectedActivities: points.flatMap((p) => detectedByDate.get(p.date) ?? []),
     points,
   };
 }
@@ -510,6 +531,8 @@ export function buildTrends(
   const activityStart = xiaomiActivityWindowStart(win.evalDates[0]);
   const activeMinutesByDate = db.getActiveMinutesByDateRange?.(activityStart, endDate, userId);
   const standHoursByDate = db.getStandHoursByDateRange?.(activityStart, endDate, userId);
+  const activityLabels =
+    db.getActivityLabelsByDateRange?.(shiftIsoDate(win.evalDates[0], -1), endDate, userId) ?? [];
   const caloriesMap = db.getCaloriesByDateRange(win.evalDates[0], endDate, userId);
   const allWorkouts = dedupeWorkoutRows(db.getWorkoutsByDateRange(win.fetchStart, endDate, userId));
 
@@ -583,6 +606,7 @@ export function buildTrends(
     minuteStepsByDate,
     activeMinutesByDate,
     standHoursByDate,
+    activityLabels,
     caloriesMap,
     allWorkouts,
     rangeWorkouts,
@@ -642,6 +666,9 @@ export async function buildTrendsAsync(
       : Promise.resolve(null),
   ]);
   const allWorkouts = dedupeWorkoutRows(rawAllWorkouts);
+  const activityLabels = db.getActivityLabelsByDateRange
+    ? await db.getActivityLabelsByDateRange(shiftIsoDate(win.evalDates[0], -1), endDate, userId)
+    : [];
 
   const sleepByDate = groupSleepRowsByDate(sleepRows);
   const primaryEpisodeByDate = buildPrimaryOvernightMap(sleepByDate);
@@ -714,6 +741,7 @@ export async function buildTrendsAsync(
     minuteStepsByDate,
     activeMinutesByDate,
     standHoursByDate,
+    activityLabels,
     caloriesMap,
     allWorkouts,
     rangeWorkouts,

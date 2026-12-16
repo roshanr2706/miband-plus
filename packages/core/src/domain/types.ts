@@ -102,6 +102,20 @@ export interface StandHourRecord {
   tzOffsetMin?: number | null;
 }
 
+/** Types a user can pick for an automatically detected activity. */
+export type DetectedActivityKind = 'walking' | 'running' | 'cycling' | 'cardio' | 'other';
+
+/** A user's choice for one automatically detected activity, stored by its time span. */
+export interface ActivityLabel {
+  startTime: number;
+  endTime: number;
+  /** Local date of `startTime`. */
+  date: string;
+  /** Chosen type; `null` = confirmed with the guessed type. */
+  kind: DetectedActivityKind | null;
+  dismissed: boolean;
+}
+
 export interface MinuteStepsRecord {
   /** Start of the minute, epoch seconds (multiple of 60). */
   timestamp: number;

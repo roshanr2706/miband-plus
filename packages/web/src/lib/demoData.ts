@@ -1,9 +1,11 @@
 import {
+  type ActivityLabel,
   buildDailyOverview,
   buildTrends,
   formatDateInTz,
   HeartRateSample,
   normalizeUserProfilePatch,
+  parseActivityLabelPayload,
   PulseDataReader,
   shiftIsoDate,
   SleepStage,
@@ -508,6 +510,19 @@ class DemoPulseDataReader implements PulseDataReader {
   getWorkoutsByDateRange(startDate: string, endDate: string): StoredWorkoutRow[] {
     return this.workouts.filter((w) => w.date >= startDate && w.date <= endDate);
   }
+
+  /** Detected-activity choices made in this demo session (kept in memory only). */
+  private activityLabels: ActivityLabel[] = [];
+
+  getActivityLabelsByDateRange(startDate: string, endDate: string): ActivityLabel[] {
+    return this.activityLabels.filter((l) => l.date >= startDate && l.date <= endDate);
+  }
+
+  saveActivityLabel(label: ActivityLabel): void {
+    this.activityLabels = this.activityLabels
+      .filter((l) => !(l.startTime < label.endTime && l.endTime > label.startTime))
+      .concat(label);
+  }
 }
 
 const demoMembers: DemoMemberState[] = [
@@ -757,6 +772,13 @@ export async function demoApiRequest<T>(path: string, init: RequestInit = {}): P
       },
     };
     return { ok: true, result: { ...counts, hrvSessionsFound: 1 } } as T;
+  }
+
+  if (pathname === '/api/activities/label' && method === 'PUT') {
+    const label = parseActivityLabelPayload(parseJsonBody<unknown>(init), timeZone);
+    if (!label) throw new Error('Invalid activity label payload.');
+    getDemoReader(active, todayIso).saveActivityLabel(label);
+    return { ok: true, label } as T;
   }
 
   if (pathname === '/api/settings' && method === 'GET') {

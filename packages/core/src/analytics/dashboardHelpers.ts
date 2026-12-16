@@ -1,4 +1,5 @@
 import type {
+  ActivityLabel,
   HeartRateSample,
   SleepStage,
   SpO2Sample,
@@ -10,6 +11,11 @@ import type {
   UserProfileSettings,
 } from '../storage/types.js';
 import { isValidTzOffsetMin, shiftIsoDate } from '../time/index.js';
+import {
+  applyActivityLabels,
+  type DetectedActivity,
+  detectActivities,
+} from './activityDetect.js';
 import type { PeriodComparisonResult } from './comparison.js';
 import { calculateHrEnergy, type SleepInterval } from './energy.js';
 import { type CardioFitnessResult, evaluateWorkoutVo2Detailed } from './fitness.js';
@@ -48,6 +54,11 @@ export interface DailyOverview {
   trainingLoad: TrainingLoadSummary;
   cardioFitness: CardioFitnessResult;
   workouts: WorkoutSummary[];
+  /**
+   * Exercise found in heart rate but not logged (see `detectActivities`), with the user's
+   * choices applied; dismissed ones are left out.
+   */
+  detectedActivities?: DatedDetectedActivity[];
   /** True when the user has any synced workout in the recent 60-day baseline window. */
   hasRecentWorkouts: boolean;
   /** Number of synced workouts in the rolling 7-day window ending on `date`. */
@@ -125,6 +136,8 @@ export interface TrendsResponse {
   stressHrvCorrelation: StressHrvCorrelation | null;
   periodComparison: PeriodComparisonResult;
   workouts: WorkoutSummary[];
+  /** Detected activities on the dates in `points`, oldest first. */
+  detectedActivities?: DatedDetectedActivity[];
   points: TrendPoint[];
 }
 
@@ -151,6 +164,8 @@ export interface DailySnapshot {
   /** Active minutes / stand hours for [date - 6, date]; `undefined` when the reader has none. */
   activeMinutesByDate?: Map<string, number[]>;
   standHoursByDate?: Map<string, number>;
+  /** User choices for detected activities dated yesterday or today. */
+  activityLabels?: ActivityLabel[];
   caloriesMap: Map<string, number>;
   allRecentWorkouts: StoredWorkoutRow[];
   todayWorkouts: WorkoutSummary[];
@@ -175,6 +190,7 @@ export interface TrendsSnapshot {
   minuteStepsByDate?: Map<string, Array<{ ts: number; steps: number }>>;
   activeMinutesByDate?: Map<string, number[]>;
   standHoursByDate?: Map<string, number>;
+  activityLabels?: ActivityLabel[];
   caloriesMap: Map<string, number>;
   allWorkouts: StoredWorkoutRow[];
   rangeWorkouts: WorkoutSummary[];
@@ -488,6 +504,73 @@ export function summarizeXiaomiActivity(
     activeMinutes: anyActive ? (activeMinutesByDate?.get(date)?.length ?? 0) : null,
     activeMinutes7d: anyActive ? active7 : null,
     standHours: anyStand ? (standHoursByDate?.get(date) ?? 0) : null,
+  };
+}
+
+export type DatedDetectedActivity = DetectedActivity & { date: string };
+
+/**
+ * Detected activities for `date`, shared by Today and Trends so both list the same sessions and
+ * the stress model skips the same stretches.
+ *
+ * Detection runs over the previous and the current day's heart rate, so an activity crossing
+ * midnight is found whole. `listed` holds those starting on `date` (with the user's choices
+ * applied); `stressExclusions` holds every detected stretch, dismissed or not, which the stress
+ * model treats like logged workouts.
+ */
+export function resolveDetectedActivitiesForDate(params: {
+  date: string;
+  dayHr: HeartRateSample[];
+  prevDayHr: HeartRateSample[];
+  sleepIntervals: Array<{ startTime: number; endTime: number }>;
+  workouts: Array<{ startTime: number; endTime: number }>;
+  /** The stress model's resting HR baseline (threshold for 50% of heart rate reserve). */
+  thresholdRhr: number | null;
+  /** The resting HR daily strain uses for the day. */
+  strainRhr: number | null;
+  profile: Pick<UserProfileSettings, 'age' | 'sex' | 'customMaxHr'>;
+  minuteSteps?: Array<{ ts: number; steps: number }>;
+  hourlySteps?: Array<{ ts: number; steps: number }>;
+  activeMinutesByDate?: Map<string, number[]>;
+  labels?: ActivityLabel[];
+}): { listed: DatedDetectedActivity[]; stressExclusions: Array<{ startTime: number; endTime: number }> } {
+  if (params.dayHr.length === 0) return { listed: [], stressExclusions: [] };
+  // Band-rated active minutes: only meaningful when the band sent any in the 7 days to `date`.
+  let activeMinuteTs: number[] | undefined;
+  if (params.activeMinutesByDate) {
+    for (let i = 0; i <= 6; i++) {
+      if ((params.activeMinutesByDate.get(shiftIsoDate(params.date, -i))?.length ?? 0) > 0) {
+        activeMinuteTs = [
+          ...(params.activeMinutesByDate.get(shiftIsoDate(params.date, -1)) ?? []),
+          ...(params.activeMinutesByDate.get(params.date) ?? []),
+        ];
+        break;
+      }
+    }
+  }
+  const all = detectActivities({
+    hrSamples: [...params.prevDayHr, ...params.dayHr],
+    restingHrBpm: params.thresholdRhr,
+    strainRestingHrBpm: params.strainRhr,
+    age: params.profile.age,
+    sex: params.profile.sex,
+    customMaxHr: params.profile.customMaxHr,
+    sleepIntervals: params.sleepIntervals,
+    workouts: params.workouts,
+    minuteSteps: params.minuteSteps,
+    hourlySteps: params.hourlySteps,
+    activeMinuteTs,
+  });
+  let firstTs = Infinity;
+  for (const s of params.dayHr) if (s.timestamp < firstTs) firstTs = s.timestamp;
+  const dayStart = Math.floor(firstTs / 60) * 60;
+  const listed = applyActivityLabels(
+    all.filter((a) => a.startTime >= dayStart),
+    params.labels ?? [],
+  ).map((a) => ({ ...a, date: params.date }));
+  return {
+    listed,
+    stressExclusions: all.map((a) => ({ startTime: a.startTime, endTime: a.endTime })),
   };
 }
 

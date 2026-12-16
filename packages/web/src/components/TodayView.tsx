@@ -13,6 +13,7 @@ import { RecoveryBreakdownCard } from './today/RecoveryBreakdownCard';
 import { SleepStagesCard } from './today/SleepStagesCard';
 import { TargetStrainCard } from './today/TargetStrainCard';
 import { TravelAndHealthBanners } from './today/TravelAndHealthBanners';
+import { type ActivityLabelChoice, DetectedActivitiesCard } from './DetectedActivitiesCard';
 import { WorkoutsCard } from './WorkoutsCard';
 
 interface TodayViewProps {
@@ -29,6 +30,7 @@ interface TodayViewProps {
   onGoToday: () => void;
   onSyncNow: () => void;
   onGoSettings: () => void;
+  onSaveActivityLabel?: (choice: ActivityLabelChoice) => Promise<void>;
 }
 
 export function TodayView({
@@ -45,6 +47,7 @@ export function TodayView({
   onGoToday,
   onSyncNow,
   onGoSettings,
+  onSaveActivityLabel,
 }: TodayViewProps) {
   const t = copy[lang];
   const activeDate = selectedDate || data?.date || todayDate;
@@ -237,6 +240,14 @@ export function TodayView({
 
             {(data?.workouts?.length ?? 0) > 0 && (
               <WorkoutsCard lang={lang} workouts={data?.workouts ?? []} compact />
+            )}
+
+            {(data?.detectedActivities?.length ?? 0) > 0 && (
+              <DetectedActivitiesCard
+                lang={lang}
+                activities={data?.detectedActivities ?? []}
+                onSaveLabel={onSaveActivityLabel}
+              />
             )}
           </div>
         </DateSwipeContainer>

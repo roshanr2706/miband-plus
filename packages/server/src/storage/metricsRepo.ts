@@ -1,6 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import {
   type ActiveMinuteRecord,
+  type ActivityLabel,
+  isActivityKind,
   buildMetricUpsertSpecs,
   type CaloriesRecord,
   DEFAULT_USER_ID,
@@ -49,6 +51,7 @@ const METRIC_TABLES = [
   'steps_minute',
   'active_minutes',
   'stand_hours',
+  'activity_labels',
   'calories_hourly',
   'workouts',
 ] as const;
@@ -489,6 +492,50 @@ export class MetricsRepository {
       )
       .all(userId, startDate, endDate) as Array<{ date: string; ts: number; steps: number }>;
     return groupStepRowsByDate(rows);
+  }
+
+  /** User choices for detected activities whose date is in range. */
+  getActivityLabelsByDateRange(
+    startDate: string,
+    endDate: string,
+    userId = DEFAULT_USER_ID,
+  ): ActivityLabel[] {
+    const rows = this.db
+      .prepare(
+        'SELECT start_ts, end_ts, date, kind, dismissed FROM activity_labels WHERE user_id = ? AND date >= ? AND date <= ? ORDER BY start_ts ASC',
+      )
+      .all(userId, startDate, endDate) as Array<{
+      start_ts: number;
+      end_ts: number;
+      date: string;
+      kind: string | null;
+      dismissed: number;
+    }>;
+    return rows.map((r) => ({
+      startTime: Number(r.start_ts),
+      endTime: Number(r.end_ts),
+      date: r.date,
+      kind: isActivityKind(r.kind) ? r.kind : null,
+      dismissed: Number(r.dismissed) === 1,
+    }));
+  }
+
+  /**
+   * Saves a choice for a detected activity. Labels overlapping it are replaced, so a span that
+   * shifted after a later sync keeps a single label.
+   */
+  saveActivityLabel(label: ActivityLabel, userId = DEFAULT_USER_ID): void {
+    this.kv.runInTransaction(() => {
+      this.db
+        .prepare('DELETE FROM activity_labels WHERE user_id = ? AND start_ts < ? AND end_ts > ?')
+        .run(userId, label.endTime, label.startTime);
+      this.db
+        .prepare(
+          'INSERT OR REPLACE INTO activity_labels (user_id, start_ts, end_ts, date, kind, dismissed) VALUES (?, ?, ?, ?, ?, ?)',
+        )
+        .run(userId, label.startTime, label.endTime, label.date, label.kind, label.dismissed ? 1 : 0);
+    });
+    this.onMutate(userId);
   }
 
   /** Xiaomi-rated active minutes keyed by date (`ts` = minute start, sorted). */
