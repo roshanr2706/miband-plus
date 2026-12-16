@@ -2,7 +2,6 @@ import { Flame } from 'lucide-react';
 import { memo } from 'react';
 import { type Lang, useCopy } from '../../lib/i18n';
 import type { DailyOverview } from '../../lib/types';
-import { InfoTip } from '../InfoTip';
 import { Card } from '../ui';
 
 interface DailyBurnCardProps {
@@ -24,7 +23,6 @@ export const DailyBurnCard = memo(function DailyBurnCard({
         <h3 className="section-title flex items-center gap-1.5">
           <Flame className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
           <span>{t.dailyBurnTitle}</span>
-          <InfoTip text={t.tipDailyBurn} align="left" />
         </h3>
         <div className="flex flex-wrap items-center gap-2">
           {(data.caloriesSource === 'heart_rate' || data.caloriesSource === 'device') && (

@@ -252,6 +252,7 @@ export const zhTW = {
   yearsUnit: '歲',
   youngerBy: '比實際年輕 {n} 歲',
   olderBy: '比實際多 {n} 歲',
+  onParAge: '與實際年齡相當',
   sameAsActualAge: '與實際年齡相近',
   ratingSuperior: '頂尖水準',
   ratingExcellent: '優異',

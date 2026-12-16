@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { type Lang, useCopy } from '../../lib/i18n';
 import type { DailyOverview } from '../../lib/types';
-import { formatHm, Panel, PanelHeader, PULSE_HEX, Ring, SemiGauge, StatBar } from '../ui/pulse';
+import { formatHm, Panel, PanelHeader, PULSE_HEX, Ring, StressGauge } from '../ui/pulse';
 import { WorkoutsCard } from '../WorkoutsCard';
 import { DaytimeStressCard } from './DaytimeStressCard';
 import { stressLevelCls } from './OverviewPanel';
@@ -46,6 +46,7 @@ export const StrainPanel = memo(function StrainPanel({ lang, data }: StrainPanel
             color={PULSE_HEX.strain}
             stroke={7}
             className="h-32 w-32"
+            marker
           >
             <span className="font-display text-display-lg-mobile tabular-nums text-on-surface">
               {data.strain.strainIndex.toFixed(1)}
@@ -56,18 +57,18 @@ export const StrainPanel = memo(function StrainPanel({ lang, data }: StrainPanel
             </span>
           </Ring>
         </div>
-        <div className="flex flex-col items-center justify-between gap-2 rounded-2xl bg-surface-low p-4">
+        <div className="flex flex-col items-center gap-1 rounded-2xl bg-surface-low p-4">
           <span className="font-label text-label-sm uppercase text-on-surface">
             {t.stressMonitor}
           </span>
-          <SemiGauge pct={stressValue != null ? stressValue / 100 : null}>
-            <span className="font-headline text-headline-md tabular-nums text-on-surface">
+          <StressGauge pct={stressValue != null ? stressValue / 100 : null}>
+            <span className="font-display text-display-lg-mobile tabular-nums text-on-surface">
               {stressValue != null ? Math.round(stressValue) : '—'}
             </span>
-          </SemiGauge>
-          <span className={`font-label text-label-sm uppercase ${stressLevelCls(st?.level)}`}>
-            {levelText}
-          </span>
+            <span className={`font-label text-label-sm uppercase ${stressLevelCls(st?.level)}`}>
+              {levelText}
+            </span>
+          </StressGauge>
         </div>
       </section>
 
@@ -83,17 +84,37 @@ export const StrainPanel = memo(function StrainPanel({ lang, data }: StrainPanel
               </span>
             }
           />
-          <div className="flex flex-col gap-2">
-            {zoneRows.map((row) => (
-              <StatBar
-                key={row.n}
-                label={t.zoneN.replace('{n}', String(row.n))}
-                labelCls={row.cls}
-                pct={(row.m / zoneTotal) * 100}
-                value={formatHm(row.m)}
-                color={row.color}
-              />
-            ))}
+          {/* Vertical zone bars (collage): time on top, faint full-height track, Z1 → Z5. */}
+          <div className="grid h-44 grid-cols-5 items-end gap-3 pt-1">
+            {[...zoneRows].reverse().map((row) => {
+              const pct = zoneTotal > 0 ? row.m / zoneTotal : 0;
+              const maxPct = Math.max(...zoneRows.map((r) => r.m)) / zoneTotal || 1;
+              return (
+                <div key={row.n} className="flex h-full flex-col items-center gap-1.5">
+                  <span
+                    className={`font-mono text-mono-sm tabular-nums ${row.m > 0 ? 'text-on-surface' : 'text-on-variant'}`}
+                  >
+                    {formatHm(row.m)}
+                  </span>
+                  <div className="relative flex w-full max-w-[34px] flex-1 items-end overflow-hidden rounded-md bg-surface-high">
+                    <div
+                      className="pulse-grow w-full rounded-md"
+                      style={{
+                        height: `${row.m > 0 ? Math.max(6, (pct / maxPct) * 100) : 0}%`,
+                        background: `linear-gradient(180deg, ${row.color} 0%, ${row.color}99 100%)`,
+                        boxShadow: row.m > 0 ? `0 0 12px ${row.color}55` : undefined,
+                      }}
+                    />
+                  </div>
+                  <span className={`font-label text-label-sm uppercase ${row.cls}`}>
+                    Z{row.n}
+                  </span>
+                  <span className="font-mono text-mono-sm tabular-nums text-on-variant">
+                    {Math.round(pct * 100)}%
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </Panel>
       )}

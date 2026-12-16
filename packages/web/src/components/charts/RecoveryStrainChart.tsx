@@ -165,6 +165,49 @@ export const RecoveryStrainChart = memo(function RecoveryStrainChart({
         {strainPath && (
           <path d={strainPath} fill="none" stroke="#1096ed" strokeWidth="2.2" strokeLinejoin="round" />
         )}
+        {/* Short ranges (collage): node on every strain point, values above nodes and bars. */}
+        {points.length > 1 &&
+          points.length <= 10 &&
+          points.map((p, idx) => (
+            <g key={`n-${p.date}`} className="pointer-events-none">
+              {Number.isFinite(p.strainPct) && (
+                <>
+                  <circle
+                    cx={toX(idx)}
+                    cy={toY(p.strainPct)}
+                    r="3.4"
+                    fill="var(--s-low)"
+                    stroke="#1096ed"
+                    strokeWidth="2"
+                  />
+                  <text
+                    x={toX(idx)}
+                    y={toY(p.strainPct) - 7}
+                    textAnchor="middle"
+                    fill="#1096ed"
+                    fontSize="10"
+                    className="font-mono"
+                  >
+                    {p.strainIndex != null && Number.isFinite(p.strainIndex)
+                      ? p.strainIndex.toFixed(1)
+                      : ''}
+                  </text>
+                </>
+              )}
+              {p.recoveryScore != null && Number.isFinite(p.recoveryScore) && (
+                <text
+                  x={toX(idx)}
+                  y={H - padY - 4}
+                  textAnchor="middle"
+                  fill="var(--s-on)"
+                  fontSize="9"
+                  className="font-mono"
+                >
+                  {Math.round(p.recoveryScore)}
+                </text>
+              )}
+            </g>
+          ))}
         {points.length === 1 && Number.isFinite(points[0].strainPct) && (
           <circle cx={toX(0)} cy={toY(points[0].strainPct)} r="3.5" fill="#1096ed" />
         )}

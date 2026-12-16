@@ -262,6 +262,7 @@ export const en: CopyDict = {
   yearsUnit: 'yrs',
   youngerBy: '{n} yrs younger',
   olderBy: '{n} yrs older',
+  onParAge: 'Right at your age',
   sameAsActualAge: 'Matches age',
   ratingSuperior: 'Superior',
   ratingExcellent: 'Excellent',

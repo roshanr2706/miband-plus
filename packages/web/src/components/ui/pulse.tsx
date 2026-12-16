@@ -33,12 +33,15 @@ export function Ring({
   color,
   stroke = 6.5,
   className = 'h-24 w-24',
+  marker = false,
   children,
 }: {
   pct: number | null;
   color: string;
   stroke?: number;
   className?: string;
+  /** White end tick at the arc's tip (collage strain ring). */
+  marker?: boolean;
   children?: ReactNode;
 }) {
   const r = 50 - stroke / 2 - 1;
@@ -67,7 +70,22 @@ export function Ring({
             strokeLinecap="round"
             strokeDasharray={c}
             strokeDashoffset={c * (1 - p)}
-            style={{ transition: 'stroke-dashoffset 600ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+            className="pulse-sweep"
+            style={{
+              transition: 'stroke-dashoffset 600ms cubic-bezier(0.22, 1, 0.36, 1)',
+              ['--sweep-from' as string]: c,
+            }}
+          />
+        )}
+        {marker && p > 0 && (
+          <line
+            x1={50 + Math.cos(2 * Math.PI * p) * (r - stroke / 2 - 1)}
+            y1={50 + Math.sin(2 * Math.PI * p) * (r - stroke / 2 - 1)}
+            x2={50 + Math.cos(2 * Math.PI * p) * (r + stroke / 2 + 1)}
+            y2={50 + Math.sin(2 * Math.PI * p) * (r + stroke / 2 + 1)}
+            stroke="#ffffff"
+            strokeWidth="2.2"
+            strokeLinecap="round"
           />
         )}
       </svg>
@@ -78,50 +96,136 @@ export function Ring({
   );
 }
 
-/** Semicircle gauge with a green → amber → orange arc and a needle tick (stress monitor). */
-export function SemiGauge({ pct, children }: { pct: number | null; children?: ReactNode }) {
+/**
+ * Stress gauge in the collage style: a 240° open arc with a glowing gradient (relaxed blue →
+ * normal green → moderate amber → high orange), the filled part brighter than the dim rest,
+ * a white marker that sweeps to the value on load, and scale labels at both ends.
+ */
+export function StressGauge({
+  pct,
+  min = '0',
+  max = '100',
+  children,
+}: {
+  pct: number | null;
+  min?: string;
+  max?: string;
+  children?: ReactNode;
+}) {
   const p = pct == null || !Number.isFinite(pct) ? null : Math.max(0, Math.min(1, pct));
-  const angle = p == null ? null : Math.PI * (1 - p);
   const cx = 60;
-  const cy = 58;
+  const cy = 60;
   const r = 46;
-  const tick =
-    angle == null
-      ? null
-      : {
-          x1: cx + Math.cos(angle) * (r - 9),
-          y1: cy - Math.sin(angle) * (r - 9),
-          x2: cx + Math.cos(angle) * (r + 7),
-          y2: cy - Math.sin(angle) * (r + 7),
-        };
+  const sweep = 240;
+  const startDeg = 150; // bottom-left, measured clockwise from +x in screen space
+  const pt = (deg: number, rad = r) => {
+    const a = (deg * Math.PI) / 180;
+    return { x: cx + Math.cos(a) * rad, y: cy + Math.sin(a) * rad };
+  };
+  const start = pt(startDeg);
+  const end = pt(startDeg + sweep);
+  const arc = `M ${start.x} ${start.y} A ${r} ${r} 0 1 1 ${end.x} ${end.y}`;
+  const len = (2 * Math.PI * r * sweep) / 360;
+  const valueDeg = p == null ? null : startDeg + sweep * p;
+  const inner = valueDeg == null ? null : pt(valueDeg, r - 8);
+  const outer = valueDeg == null ? null : pt(valueDeg, r + 4);
   return (
-    <div className="relative w-full max-w-[150px]">
-      <svg viewBox="0 0 120 66" className="w-full" aria-hidden="true">
+    <div className="relative w-full max-w-[168px]">
+      <svg viewBox="0 0 120 112" className="w-full overflow-visible" aria-hidden="true">
         <defs>
           <linearGradient id="pulse-stress-arc" x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0%" stopColor={PULSE_HEX.recoveryGreen} />
-            <stop offset="55%" stopColor={PULSE_HEX.stressAmber} />
+            <stop offset="0%" stopColor={PULSE_HEX.sleepBlue} />
+            <stop offset="38%" stopColor={PULSE_HEX.recoveryGreen} />
+            <stop offset="72%" stopColor={PULSE_HEX.stressAmber} />
             <stop offset="100%" stopColor={PULSE_HEX.stressHigh} />
           </linearGradient>
+          <filter id="pulse-stress-glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="2.4" />
+          </filter>
         </defs>
         <path
-          d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
+          d={arc}
           fill="none"
           stroke="url(#pulse-stress-arc)"
-          strokeWidth="7"
+          strokeOpacity="0.38"
+          strokeWidth="4"
           strokeLinecap="round"
         />
-        {tick && (
-          <line
-            {...tick}
-            stroke="currentColor"
-            strokeWidth="3"
-            strokeLinecap="round"
-            className="text-on-surface"
-          />
+        {p != null && p > 0 && (
+          <>
+            <path
+              d={arc}
+              fill="none"
+              stroke="url(#pulse-stress-arc)"
+              strokeWidth="6"
+              strokeLinecap="round"
+              strokeDasharray={len}
+              strokeDashoffset={len * (1 - p)}
+              filter="url(#pulse-stress-glow)"
+              opacity="0.7"
+              className="pulse-sweep"
+              style={{ ['--sweep-from' as string]: len }}
+            />
+            <path
+              d={arc}
+              fill="none"
+              stroke="url(#pulse-stress-arc)"
+              strokeWidth="4"
+              strokeLinecap="round"
+              strokeDasharray={len}
+              strokeDashoffset={len * (1 - p)}
+              className="pulse-sweep"
+              style={{ ['--sweep-from' as string]: len }}
+            />
+          </>
         )}
+        {inner && outer && valueDeg != null && (
+          <g
+            className="pulse-needle"
+            style={{ ['--needle-from' as string]: `${-sweep * (p ?? 0)}deg` }}
+          >
+            <line
+              x1={inner.x}
+              y1={inner.y}
+              x2={outer.x}
+              y2={outer.y}
+              stroke="#ffffff"
+              strokeWidth="5"
+              strokeLinecap="round"
+              opacity="0.35"
+              filter="url(#pulse-stress-glow)"
+            />
+            <line
+              x1={inner.x}
+              y1={inner.y}
+              x2={outer.x}
+              y2={outer.y}
+              stroke="#ffffff"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
+          </g>
+        )}
+        <text
+          x={start.x}
+          y={start.y + 14}
+          textAnchor="middle"
+          className="fill-on-variant font-mono"
+          fontSize="8"
+        >
+          {min}
+        </text>
+        <text
+          x={end.x}
+          y={end.y + 14}
+          textAnchor="middle"
+          className="fill-on-variant font-mono"
+          fontSize="8"
+        >
+          {max}
+        </text>
       </svg>
-      <div className="absolute inset-x-0 bottom-0 flex flex-col items-center">{children}</div>
+      <div className="absolute inset-x-0 top-[30%] flex flex-col items-center">{children}</div>
     </div>
   );
 }

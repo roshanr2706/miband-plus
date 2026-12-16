@@ -23,10 +23,50 @@ interface OverviewPanelProps {
 }
 
 export function stressLevelCls(level: string | null | undefined): string {
-  if (level === 'relaxed') return 'text-recovery-green';
+  if (level === 'relaxed') return 'text-sleep-blue';
   if (level === 'moderate') return 'text-stress-amber';
   if (level === 'high') return 'text-stress-high';
-  return 'text-sleep-blue';
+  if (level === 'normal') return 'text-recovery-green';
+  return 'text-on-variant';
+}
+
+/** Mini stress line for the Overview tile (collage stress card), coloured by stress level. */
+function StressSpark({ points }: { points: Array<{ ts: number; value: number }> }) {
+  const pts = points.filter((p) => Number.isFinite(p.value) && Number.isFinite(p.ts));
+  if (pts.length < 2) return null;
+  const t0 = pts[0].ts;
+  const span = pts[pts.length - 1].ts - t0 || 1;
+  const xy = pts.map((p) => ({
+    x: ((p.ts - t0) / span) * 80,
+    y: 30 - (Math.max(0, Math.min(100, p.value)) / 100) * 28,
+    v: p.value,
+  }));
+  const last = xy[xy.length - 1];
+  const color = (v: number) =>
+    v >= 76
+      ? PULSE_HEX.stressHigh
+      : v >= 51
+        ? PULSE_HEX.stressAmber
+        : v >= 26
+          ? PULSE_HEX.recoveryGreen
+          : PULSE_HEX.sleepBlue;
+  return (
+    <svg viewBox="-2 0 86 32" className="h-9 w-20 shrink-0 overflow-visible" aria-hidden="true">
+      {xy.slice(1).map((p, i) => (
+        <line
+          key={i}
+          x1={xy[i].x}
+          y1={xy[i].y}
+          x2={p.x}
+          y2={p.y}
+          stroke={color((xy[i].v + p.v) / 2)}
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+      ))}
+      <circle cx={last.x} cy={last.y} r="2.4" fill="#ffffff" />
+    </svg>
+  );
 }
 
 function RingLink({
@@ -220,20 +260,19 @@ export const OverviewPanel = memo(function OverviewPanel({
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 text-on-variant" aria-hidden="true" />
           </span>
-          <span className="flex items-center gap-2">
-            <span
-              className={`inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-md bg-surface-high px-1 font-mono text-mono-sm tabular-nums ${stressLevelCls(st?.level)}`}
-            >
-              {stressValue != null ? Math.round(stressValue) : '—'}
-            </span>
+          <span className="flex items-end justify-between gap-2">
             <span className="flex min-w-0 flex-col">
+              <span className="font-headline text-headline-md tabular-nums text-on-surface">
+                {stressValue != null ? Math.round(stressValue) : '—'}
+              </span>
               <span className={`font-label text-label-sm uppercase ${stressLevelCls(st?.level)}`}>
                 {stressLevelText}
               </span>
-              <span className="font-mono text-mono-sm tabular-nums text-on-variant">
-                {st ? `${t.stressHighTimeLabel} ${formatHm(st.highStressMin)}` : '—'}
-              </span>
             </span>
+            <StressSpark points={data?.stressSeries ?? []} />
+          </span>
+          <span className="font-mono text-mono-sm tabular-nums text-on-variant">
+            {st ? `${t.stressHighTimeLabel} ${formatHm(st.highStressMin)}` : '—'}
           </span>
         </button>
       </section>

@@ -1,8 +1,8 @@
-import { Flame } from "lucide-react";
-import { memo, useMemo } from "react";
-import { getLanguageMeta, type Lang, useCopy } from "../../lib/i18n";
-import type { TrendPoint } from "../../lib/types";
-import { formatHm, Panel, PanelHeader, PULSE_HEX } from "../ui/pulse";
+import { Flame } from 'lucide-react';
+import { memo, useMemo } from 'react';
+import { getLanguageMeta, type Lang, useCopy } from '../../lib/i18n';
+import type { TrendPoint } from '../../lib/types';
+import { formatHm, Panel, PanelHeader, PULSE_HEX } from '../ui/pulse';
 
 interface TrendsHighlightsProps {
   lang: Lang;
@@ -20,22 +20,11 @@ function avg(values: Array<number | null | undefined>): number | null {
 }
 
 function hasWear(p: TrendPoint): boolean {
-  return (
-    p.steps > 0 ||
-    p.sleepDurationMin > 0 ||
-    p.restingHrBpm != null ||
-    p.hrvMs != null
-  );
+  return p.steps > 0 || p.sleepDurationMin > 0 || p.restingHrBpm != null || p.hrvMs != null;
 }
 
 /** Thin sparkline with no axes or gridlines (template trend cards). */
-function Sparkline({
-  values,
-  color,
-}: {
-  values: Array<number | null>;
-  color: string;
-}) {
+function Sparkline({ values, color }: { values: Array<number | null>; color: string }) {
   const pts = values
     .map((v, i) => (v == null || !Number.isFinite(v) ? null : { i, v }))
     .filter((p): p is { i: number; v: number } => p != null);
@@ -45,18 +34,10 @@ function Sparkline({
   const span = max - min || 1;
   const n = Math.max(1, values.length - 1);
   const d = pts
-    .map(
-      (p, k) =>
-        `${k === 0 ? "M" : "L"} ${(p.i / n) * 100} ${28 - ((p.v - min) / span) * 24}`,
-    )
-    .join(" ");
+    .map((p, k) => `${k === 0 ? 'M' : 'L'} ${(p.i / n) * 100} ${28 - ((p.v - min) / span) * 24}`)
+    .join(' ');
   return (
-    <svg
-      viewBox="0 0 100 32"
-      preserveAspectRatio="none"
-      className="h-8 w-full"
-      aria-hidden="true"
-    >
+    <svg viewBox="0 0 100 32" preserveAspectRatio="none" className="h-8 w-full" aria-hidden="true">
       <path
         d={d}
         fill="none"
@@ -87,7 +68,7 @@ export const TrendsHighlights = memo(function TrendsHighlights({
     for (let end = sorted.length; end > 0 && weeks.length < 6; end -= 7) {
       const slice = sorted.slice(Math.max(0, end - 7), end);
       weeks.unshift({
-        label: "",
+        label: '',
         value: avg(slice.map((p) => p.recoveryScore)),
       });
     }
@@ -158,28 +139,22 @@ export const TrendsHighlights = memo(function TrendsHighlights({
   const insight =
     model.recoveryDelta == null || model.recoveryDelta === 0
       ? t.trendInsightFlat
-      : (model.recoveryDelta > 0
-          ? t.trendInsightUp
-          : t.trendInsightDown
-        ).replace("{pct}", `${Math.abs(model.recoveryDelta)}%`);
-  const pctToken = model.recoveryDelta
-    ? `${Math.abs(model.recoveryDelta)}%`
-    : null;
-  const [insightBefore, insightAfter] = pctToken
-    ? insight.split(pctToken)
-    : [insight, ""];
+      : (model.recoveryDelta > 0 ? t.trendInsightUp : t.trendInsightDown).replace(
+          '{pct}',
+          `${Math.abs(model.recoveryDelta)}%`,
+        );
+  const pctToken = model.recoveryDelta ? `${Math.abs(model.recoveryDelta)}%` : null;
+  const [insightBefore, insightAfter] = pctToken ? insight.split(pctToken) : [insight, ''];
 
   const fmtDate = (iso: string) =>
     new Date(`${iso}T00:00:00`).toLocaleDateString(intl, {
-      month: "short",
-      day: "numeric",
+      month: 'short',
+      day: 'numeric',
     });
   const weekday = (iso: string) =>
-    new Date(`${iso}T00:00:00`).toLocaleDateString(intl, { weekday: "short" });
+    new Date(`${iso}T00:00:00`).toLocaleDateString(intl, { weekday: 'short' });
   const progress =
-    model.next > model.prev
-      ? ((model.streak - model.prev) / (model.next - model.prev)) * 100
-      : 0;
+    model.next > model.prev ? ((model.streak - model.prev) / (model.next - model.prev)) * 100 : 0;
 
   return (
     <div className="flex flex-col gap-4 lg:col-span-2">
@@ -189,9 +164,7 @@ export const TrendsHighlights = memo(function TrendsHighlights({
           {pctToken && (
             <span
               className={
-                (model.recoveryDelta ?? 0) > 0
-                  ? "text-recovery-green"
-                  : "text-stress-high"
+                (model.recoveryDelta ?? 0) > 0 ? 'text-recovery-green' : 'text-stress-high'
               }
             >
               {pctToken}
@@ -203,32 +176,26 @@ export const TrendsHighlights = memo(function TrendsHighlights({
         <div className="flex h-36 items-end justify-around gap-2">
           {model.weeks.map((w, idx) => {
             const last = idx === model.weeks.length - 1;
-            const h =
-              w.value != null ? Math.max(8, (w.value / maxWeek) * 100) : 8;
+            const h = w.value != null ? Math.max(8, (w.value / maxWeek) * 100) : 8;
             return (
-              <div
-                key={w.label}
-                className="flex flex-1 flex-col items-center gap-1.5"
-              >
+              <div key={w.label} className="flex flex-1 flex-col items-center gap-1.5">
                 <span
-                  className={`font-mono text-mono-sm tabular-nums ${last ? "font-semibold text-on-surface" : "text-on-variant"}`}
+                  className={`font-mono text-mono-sm tabular-nums ${last ? 'font-semibold text-on-surface' : 'text-on-variant'}`}
                 >
-                  {w.value != null ? `${Math.round(w.value)}%` : "—"}
+                  {w.value != null ? `${Math.round(w.value)}%` : '—'}
                 </span>
                 <div className="flex h-20 w-full max-w-[36px] items-end">
                   <div
                     className="w-full rounded-lg"
                     style={{
                       height: `${h}%`,
-                      backgroundColor: last
-                        ? PULSE_HEX.recoveryGreen
-                        : PULSE_HEX.sleepBlue,
+                      backgroundColor: last ? PULSE_HEX.recoveryGreen : PULSE_HEX.sleepBlue,
                       opacity: last ? 1 : 0.8,
                     }}
                   />
                 </div>
                 <span
-                  className={`font-mono text-mono-sm ${last ? "font-semibold text-on-surface" : "text-on-variant"}`}
+                  className={`font-mono text-mono-sm ${last ? 'font-semibold text-on-surface' : 'text-on-variant'}`}
                 >
                   {w.label}
                 </span>
@@ -238,23 +205,23 @@ export const TrendsHighlights = memo(function TrendsHighlights({
         </div>
       </Panel>
 
-      <div className={`grid gap-3 ${hasHrv ? "grid-cols-2" : "grid-cols-1"}`}>
+      <div className={`grid gap-3 ${hasHrv ? 'grid-cols-2' : 'grid-cols-1'}`}>
         <Panel className="gap-2">
           <PanelHeader
             title={t.healthSignalRhr}
             right={
               model.rhrDelta != null ? (
                 <span
-                  className={`font-mono text-mono-sm tabular-nums ${model.rhrDelta <= 0 ? "text-recovery-green" : "text-stress-amber"}`}
+                  className={`font-mono text-mono-sm tabular-nums ${model.rhrDelta <= 0 ? 'text-recovery-green' : 'text-stress-amber'}`}
                 >
-                  {model.rhrDelta > 0 ? "+" : ""}
+                  {model.rhrDelta > 0 ? '+' : ''}
                   {model.rhrDelta.toFixed(0)} bpm
                 </span>
               ) : undefined
             }
           />
           <span className="font-headline text-headline-md tabular-nums text-on-surface">
-            {model.rhrNow != null ? `${Math.round(model.rhrNow)} bpm` : "—"}
+            {model.rhrNow != null ? `${Math.round(model.rhrNow)} bpm` : '—'}
           </span>
           <Sparkline values={model.rhrSeries} color={PULSE_HEX.strain} />
         </Panel>
@@ -265,21 +232,18 @@ export const TrendsHighlights = memo(function TrendsHighlights({
               right={
                 model.hrvDeltaPct != null ? (
                   <span
-                    className={`font-mono text-mono-sm tabular-nums ${model.hrvDeltaPct >= 0 ? "text-recovery-green" : "text-stress-high"}`}
+                    className={`font-mono text-mono-sm tabular-nums ${model.hrvDeltaPct >= 0 ? 'text-recovery-green' : 'text-stress-high'}`}
                   >
-                    {model.hrvDeltaPct >= 0 ? "+" : ""}
+                    {model.hrvDeltaPct >= 0 ? '+' : ''}
                     {model.hrvDeltaPct.toFixed(0)}%
                   </span>
                 ) : undefined
               }
             />
             <span className="font-headline text-headline-md tabular-nums text-on-surface">
-              {model.hrvNow != null ? `${Math.round(model.hrvNow)} ms` : "—"}
+              {model.hrvNow != null ? `${Math.round(model.hrvNow)} ms` : '—'}
             </span>
-            <Sparkline
-              values={model.hrvSeries}
-              color={PULSE_HEX.recoveryGreen}
-            />
+            <Sparkline values={model.hrvSeries} color={PULSE_HEX.recoveryGreen} />
           </Panel>
         )}
       </div>
@@ -291,29 +255,24 @@ export const TrendsHighlights = memo(function TrendsHighlights({
             {
               label: t.avgSleepLabel,
               value: formatHm(model.avgSleep),
-              cls: "text-on-surface",
+              cls: 'text-on-surface',
             },
             {
               label: t.avgSleepScoreLabel,
-              value:
-                model.avgSleepScore != null
-                  ? `${Math.round(model.avgSleepScore)}%`
-                  : "—",
-              cls: "text-recovery-green",
+              value: model.avgSleepScore != null ? `${Math.round(model.avgSleepScore)}%` : '—',
+              cls: 'text-recovery-green',
             },
             {
               label: t.nightsLoggedLabel,
               value: String(model.nights),
-              cls: "text-on-surface",
+              cls: 'text-on-surface',
             },
           ].map((tile) => (
             <div
               key={tile.label}
               className="flex flex-col items-center gap-1 rounded-xl bg-surface-mid px-2 py-3 text-center"
             >
-              <span
-                className={`font-title text-title-md tabular-nums ${tile.cls}`}
-              >
+              <span className={`font-title text-title-md tabular-nums ${tile.cls}`}>
                 {tile.value}
               </span>
               <span className="font-label text-label-sm uppercase text-on-variant">
@@ -335,32 +294,23 @@ export const TrendsHighlights = memo(function TrendsHighlights({
           <span className="font-display text-display-lg tabular-nums text-on-surface">
             {model.streak}
           </span>
-          <span className="font-title text-title-md text-on-surface">
-            {t.dayStreakTitle}
-          </span>
+          <span className="font-title text-title-md text-on-surface">{t.dayStreakTitle}</span>
           <span className="font-body text-body-sm text-on-variant">
-            {t.dayStreakSub.replace(
-              "{device}",
-              deviceName || t.bandFallbackName,
-            )}
+            {t.dayStreakSub.replace('{device}', deviceName || t.bandFallbackName)}
           </span>
         </div>
         <div className="grid w-full grid-cols-2 divide-x divide-outline-variant text-center">
           <div className="flex flex-col gap-0.5">
             <span className="font-title text-title-md text-on-surface">
-              {model.streakStart ? fmtDate(model.streakStart) : "—"}
+              {model.streakStart ? fmtDate(model.streakStart) : '—'}
             </span>
-            <span className="font-body text-body-sm text-on-variant">
-              {t.streakStartedLabel}
-            </span>
+            <span className="font-body text-body-sm text-on-variant">{t.streakStartedLabel}</span>
           </div>
           <div className="flex flex-col gap-0.5">
             <span className="font-title text-title-md tabular-nums text-on-surface">
               {model.best}
             </span>
-            <span className="font-body text-body-sm text-on-variant">
-              {t.maxStreakLabel}
-            </span>
+            <span className="font-body text-body-sm text-on-variant">{t.maxStreakLabel}</span>
           </div>
         </div>
         <div className="w-full rounded-xl bg-surface-mid p-3">
@@ -374,8 +324,8 @@ export const TrendsHighlights = memo(function TrendsHighlights({
                   {weekday(p.date)}
                 </span>
                 <Flame
-                  className={`h-5 w-5 ${hasWear(p) ? "text-[#8ab4ff]" : "text-outline"}`}
-                  fill={hasWear(p) ? "#8ab4ff" : "none"}
+                  className={`h-5 w-5 ${hasWear(p) ? 'text-[#8ab4ff]' : 'text-outline'}`}
+                  fill={hasWear(p) ? '#8ab4ff' : 'none'}
                   fillOpacity={0.35}
                   aria-hidden="true"
                 />
@@ -398,10 +348,7 @@ export const TrendsHighlights = memo(function TrendsHighlights({
               />
             </div>
             <span className="text-center font-body text-body-sm text-on-variant">
-              {t.nextMilestone.replace(
-                "{n}",
-                String(model.next - model.streak),
-              )}
+              {t.nextMilestone.replace('{n}', String(model.next - model.streak))}
             </span>
           </div>
           <span className="font-title text-title-md tabular-nums text-on-variant">

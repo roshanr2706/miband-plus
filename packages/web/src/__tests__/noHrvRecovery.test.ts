@@ -1,11 +1,11 @@
-import { createElement } from "react";
-import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { HealthPanel } from "../components/today/HealthPanel";
-import { RecoveryBreakdownCard } from "../components/today/RecoveryBreakdownCard";
-import { demoApiRequest } from "../lib/demoData";
-import { copy, SUPPORTED_LANGUAGES } from "../lib/i18n";
-import type { DailyOverview } from "../lib/types";
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { HealthPanel } from '../components/today/HealthPanel';
+import { RecoveryBreakdownCard } from '../components/today/RecoveryBreakdownCard';
+import { demoApiRequest } from '../lib/demoData';
+import { copy, SUPPORTED_LANGUAGES } from '../lib/i18n';
+import type { DailyOverview } from '../lib/types';
 
 // Synthetic day from a band without HRV.
 const noHrvDay = {
@@ -21,12 +21,12 @@ const noHrvDay = {
     sleepNeedMin: 450,
     restorativePct: 42,
     breathRate: 14.2,
-    hrDip: { nadirBpm: 50, nadirTimestamp: 0, nadirPct: 35, status: "early" },
+    hrDip: { nadirBpm: 50, nadirTimestamp: 0, nadirPct: 35, status: 'early' },
   },
   strain: { strainPct: 30, strainIndex: 8.1 },
   recovery: {
     score: 74,
-    zone: "green",
+    zone: 'green',
     calibrating: false,
     hrvComponent: null,
     rhrComponent: 72,
@@ -36,8 +36,8 @@ const noHrvDay = {
     hrvDeltaPct: null,
     rhrDeltaBpm: -0.5,
     spo2Penalty: 0,
-    notes: ["no_hrv"],
-    mode: "no_hrv",
+    notes: ['no_hrv'],
+    mode: 'no_hrv',
     breathComponent: 70,
     hrDipComponent: 81,
     breathBaseline: 14.1,
@@ -46,7 +46,7 @@ const noHrvDay = {
 
 // The Health view renders every vitals section, so lay the synthetic fields over a full demo day.
 async function withDemo(partial: DailyOverview): Promise<DailyOverview> {
-  const full = await demoApiRequest<DailyOverview>("/api/dashboard/today");
+  const full = await demoApiRequest<DailyOverview>('/api/dashboard/today');
   return {
     ...full,
     ...partial,
@@ -56,43 +56,39 @@ async function withDemo(partial: DailyOverview): Promise<DailyOverview> {
   } as DailyOverview;
 }
 
-const strip = (html: string) => html.replace(/<!--.*?-->/g, "");
+const strip = (html: string) => html.replace(/<!--.*?-->/g, '');
 
-describe("Recovery for bands without HRV (web)", () => {
-  it("breakdown shows Resting HR 45%, Sleep 30%, Breathing Rate 15%, HR Low Point 10%", () => {
+describe('Recovery for bands without HRV (web)', () => {
+  it('breakdown shows Resting HR 45%, Sleep 30%, Breathing Rate 15%, HR Low Point 10%', () => {
     const t = copy.en;
     const html = strip(
-      renderToString(
-        createElement(RecoveryBreakdownCard, { lang: "en", data: noHrvDay }),
-      ),
+      renderToString(createElement(RecoveryBreakdownCard, { lang: 'en', data: noHrvDay })),
     );
     expect(html).not.toContain(t.hrvContrib);
     expect(html).toContain(t.breathContrib);
     expect(html).toContain(t.hrDipContrib);
-    for (const w of ["45%", "30%", "15%", "10%"]) expect(html).toContain(w);
+    for (const w of ['45%', '30%', '15%', '10%']) expect(html).toContain(w);
     expect(html).toContain(t.noHrvBandNote);
-    expect(html).toContain("35% into the night");
+    expect(html).toContain('35% into the night');
   });
 
-  it("renormalizes when breathing rate is missing (Resting HR 53%, Sleep 35%, HR Low Point 12%)", () => {
+  it('renormalizes when breathing rate is missing (Resting HR 53%, Sleep 35%, HR Low Point 12%)', () => {
     const day = {
       ...noHrvDay,
       recovery: { ...noHrvDay.recovery, breathComponent: null },
     } as DailyOverview;
     const html = strip(
-      renderToString(
-        createElement(RecoveryBreakdownCard, { lang: "en", data: day }),
-      ),
+      renderToString(createElement(RecoveryBreakdownCard, { lang: 'en', data: day })),
     );
-    for (const w of ["53%", "35%", "12%"]) expect(html).toContain(w);
+    for (const w of ['53%', '35%', '12%']) expect(html).toContain(w);
   });
 
-  it("replaces the HRV tile with breathing rate on Today", async () => {
+  it('replaces the HRV tile with breathing rate on Today', async () => {
     const t = copy.en;
     const html = strip(
       renderToString(
         createElement(HealthPanel, {
-          lang: "en",
+          lang: 'en',
           data: await withDemo(noHrvDay),
           banners: null,
           onGoSettings: () => {},
@@ -101,20 +97,20 @@ describe("Recovery for bands without HRV (web)", () => {
     );
     expect(html).not.toContain(t.hrv);
     expect(html).toContain(t.breathContrib);
-    expect(html).toContain("14.2");
+    expect(html).toContain('14.2');
   });
 
-  it("has every new string in every language", () => {
+  it('has every new string in every language', () => {
     for (const { code } of SUPPORTED_LANGUAGES) {
       for (const key of [
-        "breathContrib",
-        "hrDipContrib",
-        "noHrvBandNote",
-        "hrDipIntoNight",
+        'breathContrib',
+        'hrDipContrib',
+        'noHrvBandNote',
+        'hrDipIntoNight',
       ] as const) {
         expect(copy[code][key].length).toBeGreaterThan(0);
       }
-      expect(copy[code].hrDipIntoNight).toContain("{pct}");
+      expect(copy[code].hrDipIntoNight).toContain('{pct}');
     }
   });
 });

@@ -2,7 +2,6 @@ import { Flame, Footprints, HeartPulse } from 'lucide-react';
 import { copy, Lang } from '../lib/i18n';
 import { CardioFitnessRating, TrainingLoadStatus, TrendsResponse } from '../lib/types';
 import { CaloriesTrendChart } from './charts/CaloriesTrendChart';
-import { InfoTip } from './InfoTip';
 import { DayRangeToggle } from './ui';
 import { WorkoutsCard } from './WorkoutsCard';
 
@@ -125,7 +124,6 @@ export function ActivityView({
               <div className="flex min-w-0 flex-col justify-between rounded-xl bg-zinc-100/90 p-2.5 dark:bg-zinc-950/75 sm:p-3.5">
                 <div className="flex items-center gap-1 text-[10px] font-medium leading-4 text-zinc-500 dark:text-zinc-400 sm:text-[11px]">
                   <span className="truncate">{t.acute7dLabel}</span>
-                  <InfoTip text={t.tipAcuteLoad} align="left" />
                 </div>
                 <div className="mt-2 flex flex-wrap items-baseline gap-1 tabular-nums">
                   <span className="text-base font-bold leading-none text-cyan-600 dark:text-cyan-400 sm:text-2xl">
@@ -142,7 +140,6 @@ export function ActivityView({
               <div className="flex min-w-0 flex-col justify-between rounded-xl bg-zinc-100/90 p-2.5 dark:bg-zinc-950/75 sm:p-3.5">
                 <div className="flex items-center gap-1 text-[10px] font-medium leading-4 text-zinc-500 dark:text-zinc-400 sm:text-[11px]">
                   <span className="truncate">{t.chronic28dLabel}</span>
-                  <InfoTip text={t.tipChronicLoad} align="center" />
                 </div>
                 <div className="mt-2 flex flex-wrap items-baseline gap-1 tabular-nums">
                   <span className="text-base font-bold leading-none text-zinc-900 dark:text-zinc-100 sm:text-2xl">
@@ -159,7 +156,6 @@ export function ActivityView({
               <div className="flex min-w-0 flex-col justify-between rounded-xl bg-zinc-100/90 p-2.5 dark:bg-zinc-950/75 sm:p-3.5">
                 <div className="flex items-center gap-1 text-[10px] font-medium leading-4 text-zinc-500 dark:text-zinc-400 sm:text-[11px]">
                   <span className="truncate">{t.acwrLabel}</span>
-                  <InfoTip text={t.tipAcwr} align="right" />
                 </div>
                 <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
                   <span
@@ -186,7 +182,6 @@ export function ActivityView({
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="flex items-center gap-1 text-zinc-600 dark:text-zinc-300">
                   <span>{t.weeklyAerobicLabel}</span>
-                  <InfoTip text={t.tipWeeklyAerobic} align="left" />
                 </span>
                 <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
                   {load.weeklyAerobicMin} / {load.weeklyAerobicGoalMin} {t.weeklyAerobicUnit}
@@ -224,7 +219,6 @@ export function ActivityView({
               <h3 className="section-title flex items-center gap-1.5">
                 <HeartPulse className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 <span>{t.cardioFitnessTitle}</span>
-                <InfoTip text={t.tipCardioFitness} align="left" />
               </h3>
               <div className="flex items-center gap-1.5">
                 {(fitness.method === 'running_calibrated' ||
@@ -420,7 +414,6 @@ export function ActivityView({
             <h3 className="section-title flex items-center gap-1.5">
               <Flame className="h-3.5 w-3.5 shrink-0 text-amber-500 dark:text-amber-400" />
               <span>{t.caloriesTrendTitle}</span>
-              <InfoTip text={t.tipCaloriesTrend} align="left" />
             </h3>
             {Number.isFinite(trends?.avgActiveCalories) && (
               <span className="shrink-0 text-[11px] font-medium tabular-nums text-amber-600 dark:text-amber-400">

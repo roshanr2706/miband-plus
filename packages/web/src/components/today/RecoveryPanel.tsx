@@ -1,7 +1,6 @@
 import { memo } from 'react';
 import { type Lang, useCopy } from '../../lib/i18n';
 import type { DailyOverview } from '../../lib/types';
-import { InfoTip } from '../InfoTip';
 import { formatHm, Panel, PULSE_HEX, recoveryHex, Ring, StatBar } from '../ui/pulse';
 import { RecoveryBreakdownCard } from './RecoveryBreakdownCard';
 import { SleepStagesCard } from './SleepStagesCard';
@@ -42,7 +41,6 @@ export const RecoveryPanel = memo(function RecoveryPanel({
     <div className="flex flex-col gap-4">
       <Panel className="relative items-center gap-4">
         <span className="absolute right-4 top-4">
-          <InfoTip text={t.tipRecoveryBreakdown} align="right" />
         </span>
         <Ring
           pct={score != null ? score / 100 : null}

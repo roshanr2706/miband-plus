@@ -3,7 +3,6 @@ import { memo, useState } from 'react';
 import { type Lang, useCopy } from '../../lib/i18n';
 import type { DailyOverview } from '../../lib/types';
 import { HeartRateLineChart } from '../charts/HeartRateLineChart';
-import { InfoTip } from '../InfoTip';
 import { Card } from '../ui';
 
 interface HeartRateCardProps {
@@ -28,7 +27,6 @@ export const HeartRateCard = memo(function HeartRateCard({ lang, data }: HeartRa
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="section-title flex items-center gap-1.5">
             <span>{t.hrCurve}</span>
-            <InfoTip text={t.tipHrCurve} align="left" />
           </h3>
           <div className="flex items-center gap-2.5 text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
             <span className="hidden md:inline">

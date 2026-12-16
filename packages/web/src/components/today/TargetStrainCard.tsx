@@ -2,7 +2,6 @@ import { Flame } from 'lucide-react';
 import { memo } from 'react';
 import { type Lang, useCopy } from '../../lib/i18n';
 import type { TargetAdviceCode, TargetStrainGuidance } from '../../lib/types';
-import { InfoTip } from '../InfoTip';
 
 interface TargetStrainCardProps {
   lang: Lang;
@@ -38,7 +37,6 @@ export const TargetStrainCard = memo(function TargetStrainCard({
           <h3 className="section-title flex items-center gap-1.5">
             <Flame className="h-3.5 w-3.5 shrink-0 text-cyan-600 dark:text-cyan-400" />
             <span>{t.targetStrainTitle}</span>
-            <InfoTip text={t.tipTargetStrain} align="left" />
           </h3>
           {!isAwaitingSleep && (
             <span

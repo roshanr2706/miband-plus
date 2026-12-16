@@ -1,7 +1,6 @@
 import { memo } from 'react';
 import { formatMinutes, type Lang, useCopy } from '../../lib/i18n';
 import type { DailyOverview } from '../../lib/types';
-import { InfoTip } from '../InfoTip';
 import { Card } from '../ui';
 
 interface RecoveryBreakdownCardProps {
@@ -176,7 +175,6 @@ export const RecoveryBreakdownCard = memo(function RecoveryBreakdownCard({
       <div>
         <h3 className="section-title flex items-center gap-1.5">
           <span>{t.recoveryBreakdown}</span>
-          <InfoTip text={t.tipRecoveryBreakdown} align="left" />
         </h3>
         <div className="mt-3.5 space-y-3.5">
           {rawRows.map((row) => {
@@ -185,29 +183,57 @@ export const RecoveryBreakdownCard = memo(function RecoveryBreakdownCard({
                 ? Math.round((row.rawWeight / activeWeightSum) * 100)
                 : null;
             return (
-              <div key={row.key} className="space-y-1">
-                <div className="flex items-baseline justify-between gap-2 text-xs">
-                  <span className="flex min-w-0 items-baseline gap-1.5 text-zinc-700 dark:text-zinc-300">
-                    <span className="truncate">{row.label}</span>
+              <div key={row.key} className="flex flex-col gap-2 rounded-xl bg-surface-mid px-3 py-2.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="flex min-w-0 items-baseline gap-1.5">
+                    <span className="truncate font-label text-label-sm uppercase text-on-surface">
+                      {row.label}
+                    </span>
                     {weightPct != null && (
-                      <span className="shrink-0 text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                      <span className="shrink-0 font-mono text-[10px] tabular-nums text-on-variant">
                         {t.weightShort}
                         {weightPct}%
                       </span>
                     )}
                   </span>
-                  <span className="shrink-0 font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                  <span
+                    className={`shrink-0 font-mono text-mono-sm tabular-nums ${
+                      row.value == null
+                        ? 'text-on-variant'
+                        : row.value >= 50
+                          ? 'text-recovery-green'
+                          : 'text-stress-amber'
+                    }`}
+                  >
                     {row.value != null ? `${row.value}%` : '—'}
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
-                  <div
-                    className={`h-full rounded-full ${row.color}`}
-                    style={{ width: `${row.value ?? 0}%` }}
-                  />
+                {/* Impact bar (collage): grows from the centre, right/green above 50, left/amber below. */}
+                <div className="relative h-1.5 w-full rounded-full bg-surface-high">
+                  <span className="absolute inset-y-[-3px] left-1/2 w-px bg-outline" aria-hidden="true" />
+                  {row.value != null && (
+                    <span
+                      className="absolute inset-y-0 rounded-full"
+                      style={
+                        row.value >= 50
+                          ? {
+                              left: '50%',
+                              width: `${(((row.value - 50) / 50) * 50).toFixed(2)}%`,
+                              backgroundColor: '#16e040',
+                              boxShadow: '0 0 8px #16e04066',
+                            }
+                          : {
+                              right: '50%',
+                              width: `${(((50 - row.value) / 50) * 50).toFixed(2)}%`,
+                              backgroundColor: '#e5b800',
+                              boxShadow: '0 0 8px #e5b80066',
+                            }
+                      }
+                    />
+                  )}
                 </div>
                 {row.detail && (
-                  <div className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                  <div className="font-body text-body-sm tabular-nums text-on-variant">
                     {row.detail}
                   </div>
                 )}

@@ -3,7 +3,6 @@ import { memo } from 'react';
 import { formatMinutes, type Lang, useCopy } from '../../lib/i18n';
 import type { StressAnalysisResult } from '../../lib/types';
 import { StressLineChart } from '../charts/StressLineChart';
-import { InfoTip } from '../InfoTip';
 import { Card } from '../ui';
 
 interface DaytimeStressCardProps {
@@ -67,7 +66,6 @@ export const DaytimeStressCard = memo(function DaytimeStressCard({
     },
   ];
 
-  const isAutonomic = st.source === 'autonomic';
   const sourceBadgeLabel =
     st.source === 'autonomic'
       ? t.stressSourceBadgeAutonomic
@@ -83,7 +81,6 @@ export const DaytimeStressCard = memo(function DaytimeStressCard({
             <h3 className="section-title flex items-center gap-1.5">
               <Brain className="h-3.5 w-3.5 shrink-0 text-sky-500 dark:text-sky-400" />
               <span>{t.daytimeStressTitle}</span>
-              <InfoTip text={isAutonomic ? t.tipDaytimeStressAutonomic : t.tipDaytimeStress} align="left" />
             </h3>
             {st.balanceStatus && (
               <span

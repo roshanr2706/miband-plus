@@ -3,7 +3,6 @@ import { memo } from 'react';
 import { formatClockHmWithOffset } from '../../lib/format';
 import { formatMinutes, type Lang, useCopy } from '../../lib/i18n';
 import type { SleepAnalysisResult } from '../../lib/types';
-import { InfoTip } from '../InfoTip';
 import { Card } from '../ui';
 
 interface SleepStagesCardProps {
@@ -286,10 +285,6 @@ export const SleepStagesCard = memo(function SleepStagesCard({
                   </div>
                   <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-amber-700 dark:text-amber-300">
                     <span>{formatMinutes(napMin)}</span>
-                    <InfoTip
-                      text={t.tipNapCredit.replace('{credit}', formatMinutes(napCreditMin))}
-                      align="right"
-                    />
                   </span>
                 </div>
               )}
@@ -306,7 +301,6 @@ export const SleepStagesCard = memo(function SleepStagesCard({
                     >
                       <div className="flex items-center gap-1 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
                         <span className="truncate">{tile.label}</span>
-                        {tile.tip && <InfoTip text={tile.tip} align="right" />}
                       </div>
                       <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 tabular-nums">
                         <span

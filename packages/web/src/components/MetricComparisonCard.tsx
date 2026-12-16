@@ -8,7 +8,6 @@ import {
   ComparisonWindowStat,
   PeriodComparisonResult,
 } from '../lib/types';
-import { InfoTip } from './InfoTip';
 
 interface MetricComparisonCardProps {
   lang: Lang;
@@ -168,7 +167,6 @@ export const MetricComparisonCard = memo(function MetricComparisonCard({
         <h3 className="section-title flex items-center gap-1.5">
           <BarChart2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
           <span>{t.comparisonTitle}</span>
-          <InfoTip text={t.tipComparison} align="left" />
         </h3>
         <span className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
           {comparison.targetDate}

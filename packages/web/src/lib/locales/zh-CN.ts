@@ -254,6 +254,7 @@ export const zhCN: CopyDict = {
   yearsUnit: '岁',
   youngerBy: '比实际年轻 {n} 岁',
   olderBy: '比实际大 {n} 岁',
+  onParAge: '与实际年龄相当',
   sameAsActualAge: '与实际年龄相近',
   ratingSuperior: '顶尖水平',
   ratingExcellent: '优秀',

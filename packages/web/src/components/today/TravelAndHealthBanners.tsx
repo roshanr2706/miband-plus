@@ -8,7 +8,6 @@ import type {
   HealthMonitorReasonCode,
   HealthMonitorSignal,
 } from '../../lib/types';
-import { InfoTip } from '../InfoTip';
 
 interface TravelAndHealthBannersProps {
   lang: Lang;
@@ -73,7 +72,6 @@ export const TravelAndHealthBanners = memo(function TravelAndHealthBanners({
               <h3 className="section-title flex items-center gap-1.5">
                 <Plane className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
                 <span>{t.travelTitle}</span>
-                <InfoTip text={t.tipTravelProtection} align="left" />
               </h3>
               <div className="flex items-center gap-2">
                 <span className="shrink-0 whitespace-nowrap rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-sky-700 dark:bg-sky-500/20 dark:text-sky-300">
@@ -136,7 +134,6 @@ export const TravelAndHealthBanners = memo(function TravelAndHealthBanners({
                     }`}
                   />
                   <span>{t.healthMonitorTitle}</span>
-                  <InfoTip text={t.tipHealthMonitor} align="left" />
                 </h3>
                 <div className="flex items-center gap-2">
                   <span
@@ -210,7 +207,6 @@ export const TravelAndHealthBanners = memo(function TravelAndHealthBanners({
                 <span className="font-semibold text-zinc-800 dark:text-zinc-200">
                   {t.healthMonitorTitle}
                 </span>
-                <InfoTip text={t.tipHealthMonitor} align="left" />
                 <span className="truncate text-zinc-500 dark:text-zinc-400">
                   · {t.demoHealthNormalHint}
                 </span>
