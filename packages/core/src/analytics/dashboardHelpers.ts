@@ -16,6 +16,7 @@ import { type CardioFitnessResult, evaluateWorkoutVo2Detailed } from './fitness.
 import type { HealthMonitorResult } from './healthMonitor.js';
 import type { HrvStatusResult, RecoveryResult } from './recovery.js';
 import {
+  calculateOvernightHrDip,
   clipOverlappingDurationMin,
   groupSleepEpisodes,
   type SleepAnalysisResult,
@@ -91,6 +92,11 @@ export interface TrendPoint {
 
 export interface TrendsResponse {
   days: number;
+  /**
+   * True when any night in the loaded range (period plus its 60-day baselines) has overnight
+   * HRV. False for bands that do not record HRV; the UI then hides HRV charts.
+   */
+  hasHrv?: boolean;
   hrvBaselineMean: number | null;
   hrvBaselineStd: number | null;
   hrvStatus?: HrvStatusResult | null;
@@ -644,6 +650,21 @@ export function collectDailyTzOffsets(
     }
   }
   return out;
+}
+
+/**
+ * Heart-rate low point timing (% of the night) used by the no-HRV recovery formula. Uses the
+ * primary overnight episode only, with the previous day's and the day's HR so a night that
+ * starts before midnight is covered. Shared by Today and Trends so both score it the same.
+ */
+export function resolveRecoveryHrDipPct(
+  primaryEpisode: StoredSleepRow[] | null | undefined,
+  prevDayHr: HeartRateSample[],
+  dayHr: HeartRateSample[],
+): number | null {
+  if (!primaryEpisode || primaryEpisode.length === 0) return null;
+  const win = getEpisodeWindow(primaryEpisode);
+  return calculateOvernightHrDip([...prevDayHr, ...dayHr], win.startTime, win.endTime)?.nadirPct ?? null;
 }
 
 export function extractOvernightBreathRate(

@@ -14,6 +14,7 @@ import {
   collectDailyTzOffsets,
   dedupeWorkoutRows,
   extractHrvFromPrimaryEpisode,
+  extractOvernightBreathRate,
   extractSleepEnvelopeIntervalsForDate,
   extractSleepIntervalsForDate,
   findMissingRhrDateSpans,
@@ -23,6 +24,7 @@ import {
   meanValidRhr,
   medianRecoverySpo2,
   resolveActiveCalories,
+  resolveRecoveryHrDipPct,
   resolveRestingHr,
   summarizeWorkoutSpO2,
   type TrendPoint,
@@ -94,10 +96,13 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
   );
   const dailyHrv = new Map<string, number>();
   const dailyRhr = new Map<string, number>();
+  const dailyBreath = new Map<string, number>();
   for (const d of allDatesInFetch) {
     const sess = sleepByDate.get(d) ?? [];
     const hrv = extractHrvFromPrimaryEpisode(primaryEpisodeByDate.get(d)).avg;
     if (hrv != null) dailyHrv.set(d, hrv);
+    const breath = extractOvernightBreathRate(primaryEpisodeByDate.get(d));
+    if (breath != null) dailyBreath.set(d, breath);
     const rhr = resolveRestingHr(d, rhrMap, sess, hrByDate.get(d) ?? []);
     if (rhr != null) dailyRhr.set(d, rhr);
   }
@@ -167,6 +172,10 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     for (const [bd, val] of dailyRhr.entries()) {
       if (bd >= baselineStart && bd < d) baseRhr.push(val);
     }
+    const baseBreath: number[] = [];
+    for (const [bd, val] of dailyBreath.entries()) {
+      if (bd >= baselineStart && bd < d) baseBreath.push(val);
+    }
     const dayRhrBaseline = meanValidRhr(baseRhr);
 
     const sess = sleepByDate.get(d) ?? [];
@@ -197,6 +206,13 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       baselineHrvValues: baseHrv,
       baselineRhrValues: baseRhr,
       jetLagProtection: dayTravelStatus.active,
+      breathRate: dailyBreath.get(d) ?? null,
+      baselineBreathRates: baseBreath,
+      hrDipPct: resolveRecoveryHrDipPct(
+        primaryEpisodeByDate.get(d),
+        hrByDate.get(shiftIsoDate(d, -1)) ?? [],
+        hr,
+      ),
     });
 
     // Compute per-date rolling calibrated VO2 max (w.date in [d-60, d]) so historical
@@ -402,6 +418,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
 
   return {
     days: clampedDays,
+    hasHrv: dailyHrv.size > 0,
     hrvBaselineMean,
     hrvBaselineStd,
     hrvStatus,
