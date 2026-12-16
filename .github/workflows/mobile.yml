@@ -230,6 +230,8 @@ jobs:
 
       - name: Boot Android Emulator & smoke-test APK startup + SQLite init
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          APP_ID: dev.cmwang.mibandpulse.roshan
         with:
           api-level: 34
           target: default

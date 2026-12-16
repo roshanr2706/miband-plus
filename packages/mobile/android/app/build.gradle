@@ -27,7 +27,7 @@ android {
     namespace = "dev.cmwang.mibandpulse"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "dev.cmwang.mibandpulse"
+        applicationId "dev.cmwang.mibandpulse.roshan"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode appVersionCode

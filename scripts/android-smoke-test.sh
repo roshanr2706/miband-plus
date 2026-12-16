@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+APP_ID="${APP_ID:-dev.cmwang.mibandpulse}"
+
 APK_FILE="${1:-$(ls release-apk/*.apk 2>/dev/null | head -n 1 || true)}"
 if [ -z "${APK_FILE}" ] || [ ! -f "${APK_FILE}" ]; then
   echo "::error::Android APK not found (checked argument and release-apk/*.apk)."
@@ -27,7 +29,7 @@ adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || true
 adb shell svc wifi disable >/dev/null 2>&1 || true
 adb shell svc data disable >/dev/null 2>&1 || true
 
-adb shell am start -W -n dev.cmwang.mibandpulse/.MainActivity
+adb shell am start -W -n "${APP_ID}/dev.cmwang.mibandpulse.MainActivity"
 
 # Wait up to 30s for WebView, CapacitorSQLite, and React app bootstrap to settle
 for _i in $(seq 1 15); do
@@ -38,7 +40,7 @@ for _i in $(seq 1 15); do
   fi
 done
 
-PID="$(adb shell pidof dev.cmwang.mibandpulse | tr -d '\r\n' || true)"
+PID="$(adb shell pidof "${APP_ID}" | tr -d '\r\n' || true)"
 if [ -z "${PID}" ]; then
   echo "::error::MiBand Pulse Android process crashed or exited after launch."
   adb logcat -d > logcat.txt || true
@@ -64,8 +66,8 @@ if grep -Eqi "Unable to Open Local Storage|Queries can be performed using SQLite
 fi
 
 # 2. Fail on any fatal uncaught crash for our package
-if grep -A 5 "FATAL EXCEPTION" logcat.txt | grep -q "dev.cmwang.mibandpulse"; then
-  echo "::error::Android FATAL EXCEPTION in dev.cmwang.mibandpulse!"
+if grep -A 5 "FATAL EXCEPTION" logcat.txt | grep -q "${APP_ID}"; then
+  echo "::error::Android FATAL EXCEPTION in ${APP_ID}!"
   grep -A 25 "FATAL EXCEPTION" logcat.txt | tail -n 80 || true
   exit 1
 fi
@@ -93,7 +95,7 @@ fi
 
 SQLITE_VERIFIED=0
 if [ "${HAS_ADB_ROOT}" -eq 1 ]; then
-  DB_PATH="/data/user/0/dev.cmwang.mibandpulse/databases/miband_pulseSQLite.db"
+  DB_PATH="/data/user/0/${APP_ID}/databases/miband_pulseSQLite.db"
   if adb shell "[ -f '${DB_PATH}' ]" >/dev/null 2>&1; then
     if adb shell "command -v sqlite3" >/dev/null 2>&1; then
       JOURNAL="$(adb shell "sqlite3 '${DB_PATH}' 'PRAGMA journal_mode;'" | tr -d '\r\n')"
