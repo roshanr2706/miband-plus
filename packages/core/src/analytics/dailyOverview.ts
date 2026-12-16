@@ -42,6 +42,7 @@ import {
 import { calculateRecovery } from './recovery.js';
 import {
   calculateOvernightHrDip,
+  calculateRecoverySleepScore,
   calculateSleepAnalysis,
   calculateSleepRegularity,
   evaluateBreathStatus,
@@ -214,7 +215,14 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
   const todayRecovery = calculateRecovery({
     hrvMs: todayHrv.avg,
     restingHrBpm: todayRhr,
-    sleepScore: todaySleep.score,
+    // Sleep scored without yesterday's strain bonus (see calculateRecoverySleepScore); the Sleep
+    // card above still shows the strain-adjusted need and score.
+    sleepScore: calculateRecoverySleepScore(
+      todaySessions,
+      profile.baseSleepNeedMin,
+      ySleep.hasOvernight ? ySleep.debtMin : 0,
+      baseTodaySleep,
+    ),
     spo2Avg: recoverySpo2Avg,
     baselineHrvValues,
     baselineRhrValues,
