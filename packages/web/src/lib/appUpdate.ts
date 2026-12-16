@@ -1,8 +1,8 @@
 import { getLocalApiAdapter, MobilePlatform } from './localAdapter';
 
 export const GITHUB_LATEST_RELEASE_API =
-  'https://api.github.com/repos/chiehmin/miband-pulse/releases/latest';
-export const GITHUB_RELEASES_URL = 'https://github.com/chiehmin/miband-pulse/releases';
+  'https://api.github.com/repos/roshanr2706/miband-pulse/releases/latest';
+export const GITHUB_RELEASES_URL = 'https://github.com/roshanr2706/miband-pulse/releases';
 export const AUTO_CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
 
 const CACHE_KEY = 'miband_pulse_update_cache_v2';
@@ -113,7 +113,7 @@ export function compareSemver(a: string, b: string): number {
 }
 
 function isTrustedGitHubUrl(url: unknown): url is string {
-  return typeof url === 'string' && /^https:\/\/github\.com\/chiehmin\/miband-pulse\//i.test(url);
+  return typeof url === 'string' && /^https:\/\/github\.com\/roshanr2706\/miband-pulse\//i.test(url);
 }
 
 function findTrustedAsset(
