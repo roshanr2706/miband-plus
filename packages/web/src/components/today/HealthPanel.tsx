@@ -5,6 +5,7 @@ import { Panel, PanelHeader, PULSE_HEX } from '../ui/pulse';
 import { DailyBurnCard } from './DailyBurnCard';
 import { FitnessOrb, orbMood, orbMoodTextCls } from './FitnessOrb';
 import { HeartRateCard } from './HeartRateCard';
+import { CardStack } from '../ui/CardStack';
 
 interface HealthPanelProps {
   lang: Lang;
@@ -69,193 +70,240 @@ export const HealthPanel = memo(function HealthPanel({
           : t.onParAge;
 
   return (
-    <div className="flex flex-col gap-4">
-      {banners}
-
-      <Panel className="items-center">
-        <FitnessOrb mood={mood}>
-          <span className="font-display text-display-lg tabular-nums text-on-surface">
-            {cf.fitnessAge != null ? cf.fitnessAge : '—'}
-          </span>
-          <span className="font-label text-label-sm uppercase text-on-variant">
-            {t.fitnessAgeLabel}
-          </span>
-          {ageNote ? (
-            <span className={`mt-1 font-body text-body-sm ${orbMoodTextCls(mood)}`}>{ageNote}</span>
-          ) : (
-            <span className="mt-1 max-w-[150px] font-body text-body-sm text-on-variant">
-              {t.cardioFitnessUncalibratedTitle}
-            </span>
-          )}
-        </FitnessOrb>
-        <div className="grid w-full grid-cols-3 gap-2 border-t border-outline-variant pt-3 text-center">
-          <div className="flex flex-col gap-1">
-            <span className="font-mono text-mono-sm tabular-nums text-on-surface">
-              {cf.actualAge}
-            </span>
-            <span className="font-label text-label-sm uppercase text-on-variant">
-              {t.actualAgeLabel}
-            </span>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="font-mono text-mono-sm tabular-nums text-recovery-green">
-              {cf.vo2Max != null ? cf.vo2Max.toFixed(1) : '—'}
-            </span>
-            <span className="font-label text-label-sm uppercase text-on-variant">VO₂ max</span>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="font-mono text-mono-sm tabular-nums text-recovery-green">
-              {data.restingHrBpm != null ? `${data.restingHrBpm} bpm` : '—'}
-            </span>
-            <span className="font-label text-label-sm uppercase text-on-variant">
-              {t.healthSignalRhr}
-            </span>
-          </div>
-        </div>
-      </Panel>
-
-      <Panel>
-        <PanelHeader
-          title={t.vitalsTitle}
-          right={
-            evaluated.length > 0 ? (
-              <span
-                className={`font-label text-label-sm uppercase ${
-                  allIn ? 'text-recovery-green' : 'text-stress-amber'
-                }`}
-              >
-                {t.inRangeBadge
-                  .replace('{n}', String(inRange))
-                  .replace('{total}', String(evaluated.length))}
-              </span>
-            ) : undefined
-          }
-        />
-        <div className="grid grid-cols-2 gap-2">
-          {noHrvBand ? (
-            // Bands without HRV: overnight breathing rate (a no-HRV Recovery input) instead of
-            // an HRV tile that would never fill in.
-            <VitalTile
-              label={t.breathContrib}
-              value={data.sleep.breathRate != null ? String(data.sleep.breathRate) : '—'}
-              unit={data.sleep.breathRate != null ? t.breathUnit : undefined}
-              sub={
-                data.recovery.breathBaseline != null
-                  ? `${t.baseline} ${data.recovery.breathBaseline} ${t.breathUnit}`
-                  : '—'
-              }
-            />
-          ) : (
-            <VitalTile
-              label={t.hrv}
-              value={data.hrvMs != null ? String(data.hrvMs) : '—'}
-              unit={data.hrvMs != null ? 'ms' : undefined}
-              sub={
-                data.recovery.hrvDeltaPct != null ? (
-                  <>
-                    <span
-                      className={
-                        data.recovery.hrvDeltaPct >= 0 ? 'text-recovery-green' : 'text-stress-high'
+    <CardStack
+      pageKey="today.health"
+      lang={lang}
+      items={[
+        { id: 'alerts', label: t.cardAlerts, node: banners ?? null },
+        {
+          id: 'fitnessAge',
+          label: t.cardFitnessAge,
+          node: (
+            <>
+              <Panel className="items-center">
+                <FitnessOrb mood={mood}>
+                  <span className="font-display text-display-lg tabular-nums text-on-surface">
+                    {cf.fitnessAge != null ? cf.fitnessAge : '—'}
+                  </span>
+                  <span className="font-label text-label-sm uppercase text-on-variant">
+                    {t.fitnessAgeLabel}
+                  </span>
+                  {ageNote ? (
+                    <span className={`mt-1 font-body text-body-sm ${orbMoodTextCls(mood)}`}>
+                      {ageNote}
+                    </span>
+                  ) : (
+                    <span className="mt-1 max-w-[150px] font-body text-body-sm text-on-variant">
+                      {t.cardioFitnessUncalibratedTitle}
+                    </span>
+                  )}
+                </FitnessOrb>
+                <div className="grid w-full grid-cols-3 gap-2 border-t border-outline-variant pt-3 text-center">
+                  <div className="flex flex-col gap-1">
+                    <span className="font-mono text-mono-sm tabular-nums text-on-surface">
+                      {cf.actualAge}
+                    </span>
+                    <span className="font-label text-label-sm uppercase text-on-variant">
+                      {t.actualAgeLabel}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="font-mono text-mono-sm tabular-nums text-recovery-green">
+                      {cf.vo2Max != null ? cf.vo2Max.toFixed(1) : '—'}
+                    </span>
+                    <span className="font-label text-label-sm uppercase text-on-variant">
+                      VO₂ max
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="font-mono text-mono-sm tabular-nums text-recovery-green">
+                      {data.restingHrBpm != null ? `${data.restingHrBpm} bpm` : '—'}
+                    </span>
+                    <span className="font-label text-label-sm uppercase text-on-variant">
+                      {t.healthSignalRhr}
+                    </span>
+                  </div>
+                </div>
+              </Panel>
+            </>
+          ),
+        },
+        {
+          id: 'vitals',
+          label: t.vitalsTitle,
+          node: (
+            <>
+              <Panel>
+                <PanelHeader
+                  title={t.vitalsTitle}
+                  right={
+                    evaluated.length > 0 ? (
+                      <span
+                        className={`font-label text-label-sm uppercase ${
+                          allIn ? 'text-recovery-green' : 'text-stress-amber'
+                        }`}
+                      >
+                        {t.inRangeBadge
+                          .replace('{n}', String(inRange))
+                          .replace('{total}', String(evaluated.length))}
+                      </span>
+                    ) : undefined
+                  }
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  {noHrvBand ? (
+                    // Bands without HRV: overnight breathing rate (a no-HRV Recovery input) instead of
+                    // an HRV tile that would never fill in.
+                    <VitalTile
+                      label={t.breathContrib}
+                      value={data.sleep.breathRate != null ? String(data.sleep.breathRate) : '—'}
+                      unit={data.sleep.breathRate != null ? t.breathUnit : undefined}
+                      sub={
+                        data.recovery.breathBaseline != null
+                          ? `${t.baseline} ${data.recovery.breathBaseline} ${t.breathUnit}`
+                          : '—'
                       }
-                    >
-                      {data.recovery.hrvDeltaPct >= 0 ? '+' : ''}
-                      {data.recovery.hrvDeltaPct}%
-                    </span>{' '}
-                    · {t.baseline} {data.recovery.hrvBaseline?.mean}
-                  </>
-                ) : (
-                  '—'
-                )
-              }
-            />
-          )}
-          <VitalTile
-            label={t.rhr}
-            value={data.restingHrBpm != null ? String(data.restingHrBpm) : '—'}
-            unit={data.restingHrBpm != null ? 'bpm' : undefined}
-            sub={
-              data.recovery.rhrDeltaBpm != null ? (
-                <>
-                  <span
-                    className={
-                      data.recovery.rhrDeltaBpm <= 0 ? 'text-recovery-green' : 'text-stress-amber'
+                    />
+                  ) : (
+                    <VitalTile
+                      label={t.hrv}
+                      value={data.hrvMs != null ? String(data.hrvMs) : '—'}
+                      unit={data.hrvMs != null ? 'ms' : undefined}
+                      sub={
+                        data.recovery.hrvDeltaPct != null ? (
+                          <>
+                            <span
+                              className={
+                                data.recovery.hrvDeltaPct >= 0
+                                  ? 'text-recovery-green'
+                                  : 'text-stress-high'
+                              }
+                            >
+                              {data.recovery.hrvDeltaPct >= 0 ? '+' : ''}
+                              {data.recovery.hrvDeltaPct}%
+                            </span>{' '}
+                            · {t.baseline} {data.recovery.hrvBaseline?.mean}
+                          </>
+                        ) : (
+                          '—'
+                        )
+                      }
+                    />
+                  )}
+                  <VitalTile
+                    label={t.rhr}
+                    value={data.restingHrBpm != null ? String(data.restingHrBpm) : '—'}
+                    unit={data.restingHrBpm != null ? 'bpm' : undefined}
+                    sub={
+                      data.recovery.rhrDeltaBpm != null ? (
+                        <>
+                          <span
+                            className={
+                              data.recovery.rhrDeltaBpm <= 0
+                                ? 'text-recovery-green'
+                                : 'text-stress-amber'
+                            }
+                          >
+                            {data.recovery.rhrDeltaBpm > 0 ? '+' : ''}
+                            {data.recovery.rhrDeltaBpm}
+                          </span>{' '}
+                          · {t.baseline} {data.recovery.rhrBaseline?.mean}
+                        </>
+                      ) : (
+                        '—'
+                      )
                     }
-                  >
-                    {data.recovery.rhrDeltaBpm > 0 ? '+' : ''}
-                    {data.recovery.rhrDeltaBpm}
-                  </span>{' '}
-                  · {t.baseline} {data.recovery.rhrBaseline?.mean}
-                </>
-              ) : (
-                '—'
-              )
-            }
-          />
-          <VitalTile
-            label={t.spo2}
-            value={data.spo2Avg != null ? String(data.spo2Avg) : '—'}
-            unit={data.spo2Avg != null ? '%' : undefined}
-            sub={
-              data.spo2Avg == null ? (
-                '—'
-              ) : data.spo2Avg >= 95 ? (
-                t.spo2NormalNote
-              ) : (
-                <span className="text-stress-amber">{t.spo2LowNote}</span>
-              )
-            }
-          />
-          <VitalTile
-            label={t.steps}
-            value={data.steps.toLocaleString()}
-            unit={`/ ${stepGoal.toLocaleString()}`}
-            sub={
-              <span className="flex flex-col gap-1.5">
-                <span className="block h-1.5 w-full overflow-hidden rounded-full bg-surface-high">
-                  <span
-                    className="block h-full rounded-full"
-                    style={{
-                      width: `${Math.min(100, stepPct)}%`,
-                      backgroundColor:
-                        data.steps >= stepGoal ? PULSE_HEX.recoveryGreen : PULSE_HEX.strain,
-                    }}
                   />
-                </span>
-                {data.steps >= stepGoal ? (
-                  <span className="text-recovery-green">
-                    {t.stepGoalReached} · {stepPct}%
-                  </span>
-                ) : (
-                  <span>
-                    {stepPct}% ·{' '}
-                    {t.stepGoalRemaining.replace('{n}', (stepGoal - data.steps).toLocaleString())}
-                  </span>
-                )}
-                {/* Xiaomi-rated active minutes and stand hours; hidden when the band sends neither. */}
-                {(data.activeMinutes != null || data.standHours != null) && (
-                  <span data-xiaomi-activity="true">
-                    {[
-                      data.activeMinutes != null
-                        ? t.activeMinutesShort
-                            .replace('{n}', String(data.activeMinutes))
-                            .replace('{w}', String(data.activeMinutes7d ?? data.activeMinutes))
-                        : null,
-                      data.standHours != null
-                        ? t.standHoursShort.replace('{n}', String(data.standHours))
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                )}
-              </span>
-            }
-          />
-        </div>
-      </Panel>
-
-      <HeartRateCard lang={lang} data={data} />
-      <DailyBurnCard lang={lang} data={data} onGoSettings={onGoSettings} />
-    </div>
+                  <VitalTile
+                    label={t.spo2}
+                    value={data.spo2Avg != null ? String(data.spo2Avg) : '—'}
+                    unit={data.spo2Avg != null ? '%' : undefined}
+                    sub={
+                      data.spo2Avg == null ? (
+                        '—'
+                      ) : data.spo2Avg >= 95 ? (
+                        t.spo2NormalNote
+                      ) : (
+                        <span className="text-stress-amber">{t.spo2LowNote}</span>
+                      )
+                    }
+                  />
+                  <VitalTile
+                    label={t.steps}
+                    value={data.steps.toLocaleString()}
+                    unit={`/ ${stepGoal.toLocaleString()}`}
+                    sub={
+                      <span className="flex flex-col gap-1.5">
+                        <span className="block h-1.5 w-full overflow-hidden rounded-full bg-surface-high">
+                          <span
+                            className="block h-full rounded-full"
+                            style={{
+                              width: `${Math.min(100, stepPct)}%`,
+                              backgroundColor:
+                                data.steps >= stepGoal ? PULSE_HEX.recoveryGreen : PULSE_HEX.strain,
+                            }}
+                          />
+                        </span>
+                        {data.steps >= stepGoal ? (
+                          <span className="text-recovery-green">
+                            {t.stepGoalReached} · {stepPct}%
+                          </span>
+                        ) : (
+                          <span>
+                            {stepPct}% ·{' '}
+                            {t.stepGoalRemaining.replace(
+                              '{n}',
+                              (stepGoal - data.steps).toLocaleString(),
+                            )}
+                          </span>
+                        )}
+                        {/* Xiaomi-rated active minutes and stand hours; hidden when the band sends neither. */}
+                        {(data.activeMinutes != null || data.standHours != null) && (
+                          <span data-xiaomi-activity="true">
+                            {[
+                              data.activeMinutes != null
+                                ? t.activeMinutesShort
+                                    .replace('{n}', String(data.activeMinutes))
+                                    .replace(
+                                      '{w}',
+                                      String(data.activeMinutes7d ?? data.activeMinutes),
+                                    )
+                                : null,
+                              data.standHours != null
+                                ? t.standHoursShort.replace('{n}', String(data.standHours))
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        )}
+                      </span>
+                    }
+                  />
+                </div>
+              </Panel>
+            </>
+          ),
+        },
+        {
+          id: 'heartRate',
+          label: t.hrCurve,
+          node: (
+            <>
+              <HeartRateCard lang={lang} data={data} />
+            </>
+          ),
+        },
+        {
+          id: 'burn',
+          label: t.dailyBurnTitle,
+          node: (
+            <>
+              <DailyBurnCard lang={lang} data={data} onGoSettings={onGoSettings} />
+            </>
+          ),
+        },
+      ]}
+    />
   );
 });

@@ -3,11 +3,7 @@ import { memo } from 'react';
 import { getDemoHealthAlertDate, getDemoTravelDate, IS_DEMO_MODE } from '../../lib/demoMode';
 import { formatUtcOffsetShort } from '../../lib/format';
 import { type Lang, useCopy } from '../../lib/i18n';
-import type {
-  DailyOverview,
-  HealthMonitorReasonCode,
-  HealthMonitorSignal,
-} from '../../lib/types';
+import type { DailyOverview, HealthMonitorReasonCode, HealthMonitorSignal } from '../../lib/types';
 
 interface TravelAndHealthBannersProps {
   lang: Lang;
@@ -67,28 +63,28 @@ export const TravelAndHealthBanners = memo(function TravelAndHealthBanners({
         data.travelStatus.direction != null &&
         data.travelStatus.daysSinceArrival != null &&
         data.travelStatus.estimatedAdaptationDays != null && (
-          <div className="rounded-2xl border border-sky-500/30 bg-sky-500/8 p-4 dark:border-sky-400/25 dark:bg-sky-500/10 dark:shadow-none md:p-5">
+          <div className="flex flex-col gap-2 rounded-2xl bg-surface-low p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="section-title flex items-center gap-1.5">
-                <Plane className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
+              <h3 className="flex items-center gap-2 font-label text-label-sm uppercase text-on-surface">
+                <Plane className="h-4 w-4 shrink-0 text-strain" />
                 <span>{t.travelTitle}</span>
               </h3>
               <div className="flex items-center gap-2">
-                <span className="shrink-0 whitespace-nowrap rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-sky-700 dark:bg-sky-500/20 dark:text-sky-300">
+                <span className="shrink-0 whitespace-nowrap font-mono text-mono-sm tabular-nums text-strain">
                   {`${formatUtcOffsetShort(data.travelStatus.originOffsetMin)} → ${formatUtcOffsetShort(data.travelStatus.currentOffsetMin)}`}
                 </span>
                 {IS_DEMO_MODE && !isToday && (
                   <button
                     type="button"
                     onClick={onGoToday}
-                    className="shrink-0 whitespace-nowrap rounded-full border border-zinc-300/80 bg-white/80 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-700 transition hover:bg-white dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                    className="shrink-0 whitespace-nowrap rounded-full bg-surface-high px-3 py-1 font-label text-label-sm uppercase text-on-surface"
                   >
                     {t.backToToday}
                   </button>
                 )}
               </div>
             </div>
-            <p className="mt-2 text-xs leading-relaxed text-zinc-700 dark:text-zinc-200">
+            <p className="font-body text-body-sm text-on-variant">
               {t.travelSummary
                 .replace(
                   '{dir}',
@@ -117,30 +113,20 @@ export const TravelAndHealthBanners = memo(function TravelAndHealthBanners({
             .slice(0, 2);
 
           return (
-            <div
-              className={`rounded-2xl border p-4 dark:shadow-none md:p-5 ${
-                isAlert
-                  ? 'border-rose-500/35 bg-rose-500/8 dark:border-rose-400/25 dark:bg-rose-500/10'
-                  : 'border-amber-500/35 bg-amber-500/8 dark:border-amber-400/25 dark:bg-amber-500/10'
-              }`}
-            >
+            <div className="flex flex-col gap-1 rounded-2xl bg-surface-low p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="section-title flex items-center gap-1.5">
+                <h3 className="flex items-center gap-2 font-label text-label-sm uppercase text-on-surface">
                   <ShieldAlert
                     className={`h-4 w-4 shrink-0 ${
-                      isAlert
-                        ? 'text-rose-600 dark:text-rose-400'
-                        : 'text-amber-600 dark:text-amber-400'
+                      isAlert ? 'text-recovery-red' : 'text-stress-amber'
                     }`}
                   />
                   <span>{t.healthMonitorTitle}</span>
                 </h3>
                 <div className="flex items-center gap-2">
                   <span
-                    className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
-                      isAlert
-                        ? 'bg-rose-500/20 text-rose-700 dark:text-rose-300'
-                        : 'bg-amber-500/20 text-amber-800 dark:text-amber-300'
+                    className={`shrink-0 whitespace-nowrap font-label text-label-sm uppercase ${
+                      isAlert ? 'text-recovery-red' : 'text-stress-amber'
                     }`}
                   >
                     {isAlert ? t.healthStatusAlert : t.healthStatusWatch}
@@ -149,7 +135,7 @@ export const TravelAndHealthBanners = memo(function TravelAndHealthBanners({
                     <button
                       type="button"
                       onClick={onGoToday}
-                      className="shrink-0 whitespace-nowrap rounded-full border border-zinc-300/80 bg-white/80 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-700 transition hover:bg-white dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                      className="shrink-0 whitespace-nowrap rounded-full bg-surface-high px-3 py-1 font-label text-label-sm uppercase text-on-surface"
                     >
                       {t.backToToday}
                     </button>
@@ -165,13 +151,11 @@ export const TravelAndHealthBanners = memo(function TravelAndHealthBanners({
                     return (
                       <span
                         key={sig.key}
-                        className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-medium tabular-nums ${
-                          sigAlert
-                            ? 'bg-rose-500/15 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200'
-                            : 'bg-amber-500/15 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200'
+                        className={`inline-flex items-center gap-1.5 rounded-lg bg-surface-mid px-2.5 py-1 font-mono text-mono-sm tabular-nums ${
+                          sigAlert ? 'text-recovery-red' : 'text-stress-amber'
                         }`}
                       >
-                        <span className="opacity-75">{chip.label}</span>
+                        <span className="text-on-variant">{chip.label}</span>
                         <strong className="font-semibold">{chip.detail}</strong>
                       </span>
                     );
@@ -180,13 +164,9 @@ export const TravelAndHealthBanners = memo(function TravelAndHealthBanners({
               )}
 
               {reasons.length > 0 && (
-                <p className="mt-2.5 text-xs leading-relaxed text-zinc-700 dark:text-zinc-200">
-                  {reasons.join(' ')}
-                </p>
+                <p className="mt-2 font-body text-body-sm text-on-surface">{reasons.join(' ')}</p>
               )}
-              <p className="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-                {t.healthDisclaimer}
-              </p>
+              <p className="mt-1 font-body text-body-sm text-on-variant">{t.healthDisclaimer}</p>
             </div>
           );
         })()}
@@ -201,40 +181,52 @@ export const TravelAndHealthBanners = memo(function TravelAndHealthBanners({
           const demoTravelDate = getDemoTravelDate(baseDate);
           if (!demoAlertDate && !demoTravelDate) return null;
           return (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-transparent bg-white/90 px-4 py-2.5 dark:border-transparent dark:bg-zinc-900/60 dark:shadow-none md:px-5">
-              <div className="flex min-w-0 items-center gap-1.5 text-xs">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+            <div className="flex flex-col gap-2 rounded-2xl bg-surface-low p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 font-label text-label-sm uppercase text-on-surface">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-recovery-green" />
                   {t.healthMonitorTitle}
                 </span>
-                <span className="truncate text-zinc-500 dark:text-zinc-400">
-                  · {t.demoHealthNormalHint}
+                <span className="truncate font-body text-body-sm text-on-variant">
+                  {t.demoHealthNormalHint}
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {demoAlertDate && (
+              {[
+                demoAlertDate && {
+                  key: 'alert',
+                  date: demoAlertDate,
+                  label: t.demoHealthPreviewBtn,
+                  Icon: ShieldAlert,
+                  chip: 'bg-recovery-red/15 text-recovery-red',
+                },
+                demoTravelDate && {
+                  key: 'travel',
+                  date: demoTravelDate,
+                  label: t.demoTravelPreviewBtn,
+                  Icon: Plane,
+                  chip: 'bg-strain/15 text-strain',
+                },
+              ]
+                .filter((row): row is Exclude<typeof row, '' | null | undefined> => Boolean(row))
+                .map(({ key, date, label, Icon, chip }) => (
                   <button
+                    key={key}
                     type="button"
-                    onClick={() => onSelectDate(demoAlertDate)}
-                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition active:scale-95 hover:bg-rose-500/20 dark:border-rose-400/25 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25"
+                    onClick={() => onSelectDate(date)}
+                    className="flex w-full items-center gap-3 rounded-xl bg-surface-mid px-3 py-2 text-left transition-colors hover:bg-surface-high"
                   >
-                    <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
-                    <span>{t.demoHealthPreviewBtn}</span>
-                    <ChevronRight className="h-3 w-3 shrink-0" />
+                    <span
+                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${chip}`}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <span className="flex-1 font-label text-label-sm uppercase text-on-surface">
+                      {label}
+                    </span>
+                    <span className="font-mono text-mono-sm text-on-variant">{date.slice(5)}</span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-on-variant" />
                   </button>
-                )}
-                {demoTravelDate && (
-                  <button
-                    type="button"
-                    onClick={() => onSelectDate(demoTravelDate)}
-                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold text-sky-700 transition active:scale-95 hover:bg-sky-500/20 dark:border-sky-400/25 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/25"
-                  >
-                    <Plane className="h-3.5 w-3.5 shrink-0" />
-                    <span>{t.demoTravelPreviewBtn}</span>
-                    <ChevronRight className="h-3 w-3 shrink-0" />
-                  </button>
-                )}
-              </div>
+                ))}
             </div>
           );
         })()}

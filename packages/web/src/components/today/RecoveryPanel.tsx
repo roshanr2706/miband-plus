@@ -4,6 +4,7 @@ import type { DailyOverview } from '../../lib/types';
 import { formatHm, Panel, PULSE_HEX, recoveryHex, Ring, StatBar } from '../ui/pulse';
 import { RecoveryBreakdownCard } from './RecoveryBreakdownCard';
 import { SleepStagesCard } from './SleepStagesCard';
+import { CardStack } from '../ui/CardStack';
 
 interface RecoveryPanelProps {
   lang: Lang;
@@ -38,129 +39,169 @@ export const RecoveryPanel = memo(function RecoveryPanel({
   const pctOf = (m: number) => (stageTotal > 0 ? (m / stageTotal) * 100 : 0);
 
   return (
-    <div className="flex flex-col gap-4">
-      <Panel className="relative items-center gap-4">
-        <span className="absolute right-4 top-4">
-        </span>
-        <Ring
-          pct={score != null ? score / 100 : null}
-          color={recoveryHex(rec.zone)}
-          stroke={6.5}
-          className="h-44 w-44"
-        >
-          <span className="font-label text-label-sm uppercase text-on-variant">{t.recovery}</span>
-          <span className="font-display text-display-lg tabular-nums text-on-surface">
-            {score != null ? `${Math.round(score)}%` : '—'}
-          </span>
-          {score != null && rec.calibrating && (
-            <span className="font-label text-label-sm uppercase text-on-variant">
-              {t.calibratingShort}
-            </span>
-          )}
-        </Ring>
-        <div className="flex w-full flex-col gap-1 rounded-xl bg-surface-mid p-3">
-          <h2 className="font-title text-title-md text-on-surface">
-            {loading ? '…' : zoneText}
-          </h2>
-          <p className="font-body text-body-sm text-on-variant">
-            {data.hrvMs != null && (
-              <>
-                {t.hrv} {data.hrvMs} ms
-                {rec.hrvDeltaPct != null && (
-                  <span className={rec.hrvDeltaPct >= 0 ? 'text-recovery-green' : 'text-stress-high'}>
-                    {' '}
-                    ({rec.hrvDeltaPct >= 0 ? '+' : ''}
-                    {rec.hrvDeltaPct}%)
+    <CardStack
+      pageKey="today.recovery"
+      lang={lang}
+      items={[
+        {
+          id: 'recovery',
+          label: t.recovery,
+          node: (
+            <>
+              <Panel className="relative items-center gap-4">
+                <span className="absolute right-4 top-4"></span>
+                <Ring
+                  pct={score != null ? score / 100 : null}
+                  color={recoveryHex(rec.zone)}
+                  stroke={6.5}
+                  className="h-44 w-44"
+                >
+                  <span className="font-label text-label-sm uppercase text-on-variant">
+                    {t.recovery}
                   </span>
-                )}
-                {rec.hrvBaseline ? ` · ${t.baselineShort} ${rec.hrvBaseline.mean} ms` : ''}
-                <br />
-              </>
-            )}
-            {data.restingHrBpm != null && (
-              <>
-                {t.rhr} {data.restingHrBpm} bpm
-                {rec.rhrDeltaBpm != null && (
-                  <span className={rec.rhrDeltaBpm <= 0 ? 'text-recovery-green' : 'text-stress-amber'}>
-                    {' '}
-                    ({rec.rhrDeltaBpm > 0 ? '+' : ''}
-                    {rec.rhrDeltaBpm})
+                  <span className="font-display text-display-lg tabular-nums text-on-surface">
+                    {score != null ? `${Math.round(score)}%` : '—'}
                   </span>
+                  {score != null && rec.calibrating && (
+                    <span className="font-label text-label-sm uppercase text-on-variant">
+                      {t.calibratingShort}
+                    </span>
+                  )}
+                </Ring>
+                <div className="flex w-full flex-col gap-1 rounded-xl bg-surface-mid p-3">
+                  <h2 className="font-title text-title-md text-on-surface">
+                    {loading ? '…' : zoneText}
+                  </h2>
+                  <p className="font-body text-body-sm text-on-variant">
+                    {data.hrvMs != null && (
+                      <>
+                        {t.hrv} {data.hrvMs} ms
+                        {rec.hrvDeltaPct != null && (
+                          <span
+                            className={
+                              rec.hrvDeltaPct >= 0 ? 'text-recovery-green' : 'text-stress-high'
+                            }
+                          >
+                            {' '}
+                            ({rec.hrvDeltaPct >= 0 ? '+' : ''}
+                            {rec.hrvDeltaPct}%)
+                          </span>
+                        )}
+                        {rec.hrvBaseline ? ` · ${t.baselineShort} ${rec.hrvBaseline.mean} ms` : ''}
+                        <br />
+                      </>
+                    )}
+                    {data.restingHrBpm != null && (
+                      <>
+                        {t.rhr} {data.restingHrBpm} bpm
+                        {rec.rhrDeltaBpm != null && (
+                          <span
+                            className={
+                              rec.rhrDeltaBpm <= 0 ? 'text-recovery-green' : 'text-stress-amber'
+                            }
+                          >
+                            {' '}
+                            ({rec.rhrDeltaBpm > 0 ? '+' : ''}
+                            {rec.rhrDeltaBpm})
+                          </span>
+                        )}
+                        {rec.rhrBaseline ? ` · ${t.baselineShort} ${rec.rhrBaseline.mean} bpm` : ''}
+                      </>
+                    )}
+                    {rec.mode === 'no_hrv' && s.breathRate != null && (
+                      <>
+                        <br />
+                        {t.breathContrib} {s.breathRate} {t.breathUnit}
+                        {rec.breathBaseline != null
+                          ? ` · ${t.baselineShort} ${rec.breathBaseline} ${t.breathUnit}`
+                          : ''}
+                      </>
+                    )}
+                  </p>
+                </div>
+              </Panel>
+            </>
+          ),
+        },
+        {
+          id: 'sleep',
+          label: t.hoursOfSleep,
+          node:
+            s.durationMin > 0 ? (
+              <Panel>
+                <header className="grid grid-cols-2 gap-3 border-b border-outline-variant pb-3">
+                  <div className="flex flex-col gap-1">
+                    <span className="font-headline text-headline-md tabular-nums text-on-surface">
+                      {formatHm(s.durationMin)}
+                    </span>
+                    <span className="font-label text-label-sm uppercase text-on-variant">
+                      {t.hoursOfSleep}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="font-headline text-headline-md tabular-nums text-on-surface">
+                      {formatHm(s.deepMin + s.remMin)}
+                    </span>
+                    <span className="font-label text-label-sm uppercase text-on-variant">
+                      {t.restorativeSleep}
+                    </span>
+                  </div>
+                </header>
+                {stageTotal > 0 && (
+                  <div className="flex flex-col gap-2">
+                    <StatBar
+                      label={t.awake}
+                      pct={pctOf(s.awakeMin)}
+                      value={formatHm(s.awakeMin)}
+                      color={PULSE_HEX.neutral}
+                    />
+                    <StatBar
+                      label={t.light}
+                      pct={pctOf(s.lightMin)}
+                      value={formatHm(s.lightMin)}
+                      color={PULSE_HEX.sleepBlue}
+                    />
+                    <StatBar
+                      label={t.deep}
+                      pct={pctOf(s.deepMin)}
+                      value={formatHm(s.deepMin)}
+                      color="#7c5cff"
+                    />
+                    <StatBar
+                      label={t.rem}
+                      pct={pctOf(s.remMin)}
+                      value={formatHm(s.remMin)}
+                      color={PULSE_HEX.sleepRem}
+                    />
+                  </div>
                 )}
-                {rec.rhrBaseline ? ` · ${t.baselineShort} ${rec.rhrBaseline.mean} bpm` : ''}
-              </>
-            )}
-            {rec.mode === 'no_hrv' && s.breathRate != null && (
-              <>
-                <br />
-                {t.breathContrib} {s.breathRate} {t.breathUnit}
-                {rec.breathBaseline != null
-                  ? ` · ${t.baselineShort} ${rec.breathBaseline} ${t.breathUnit}`
-                  : ''}
-              </>
-            )}
-          </p>
-        </div>
-      </Panel>
-
-      {s.durationMin > 0 && (
-        <Panel>
-          <header className="grid grid-cols-2 gap-3 border-b border-outline-variant pb-3">
-            <div className="flex flex-col gap-1">
-              <span className="font-headline text-headline-md tabular-nums text-on-surface">
-                {formatHm(s.durationMin)}
-              </span>
-              <span className="font-label text-label-sm uppercase text-on-variant">
-                {t.hoursOfSleep}
-              </span>
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="font-headline text-headline-md tabular-nums text-on-surface">
-                {formatHm(s.deepMin + s.remMin)}
-              </span>
-              <span className="font-label text-label-sm uppercase text-on-variant">
-                {t.restorativeSleep}
-              </span>
-            </div>
-          </header>
-          {stageTotal > 0 && (
-            <div className="flex flex-col gap-2">
-              <StatBar
-                label={t.awake}
-                pct={pctOf(s.awakeMin)}
-                value={formatHm(s.awakeMin)}
-                color={PULSE_HEX.neutral}
+              </Panel>
+            ) : null,
+        },
+        {
+          id: 'breakdown',
+          label: t.recoveryBreakdown,
+          node: (
+            <>
+              <RecoveryBreakdownCard lang={lang} data={data} />
+            </>
+          ),
+        },
+        {
+          id: 'stages',
+          label: t.sleepStages,
+          node: (
+            <>
+              <SleepStagesCard
+                lang={lang}
+                sleep={data.sleep}
+                sleepWindow={data.sleepWindow}
+                onGoSettings={onGoSettings}
               />
-              <StatBar
-                label={t.light}
-                pct={pctOf(s.lightMin)}
-                value={formatHm(s.lightMin)}
-                color={PULSE_HEX.sleepBlue}
-              />
-              <StatBar
-                label={t.deep}
-                pct={pctOf(s.deepMin)}
-                value={formatHm(s.deepMin)}
-                color="#7c5cff"
-              />
-              <StatBar
-                label={t.rem}
-                pct={pctOf(s.remMin)}
-                value={formatHm(s.remMin)}
-                color={PULSE_HEX.sleepRem}
-              />
-            </div>
-          )}
-        </Panel>
-      )}
-
-      <RecoveryBreakdownCard lang={lang} data={data} />
-      <SleepStagesCard
-        lang={lang}
-        sleep={data.sleep}
-        sleepWindow={data.sleepWindow}
-        onGoSettings={onGoSettings}
-      />
-    </div>
+            </>
+          ),
+        },
+      ]}
+    />
   );
 });

@@ -10,6 +10,8 @@ interface TrendsHighlightsProps {
   deviceName: string | null;
   /** False for bands that never record HRV: the HRV card is hidden. */
   hasHrv?: boolean;
+  /** Which card to render (each is its own card in the page layout). */
+  section: 'insight' | 'vitals' | 'sleep' | 'streak';
 }
 
 const MILESTONES = [3, 7, 14, 21, 30, 45, 60, 90, 120, 180, 365];
@@ -56,6 +58,7 @@ export const TrendsHighlights = memo(function TrendsHighlights({
   points,
   deviceName,
   hasHrv = true,
+  section,
 }: TrendsHighlightsProps) {
   const t = useCopy(lang);
   const intl = getLanguageMeta(lang).intlLocale;
@@ -157,205 +160,220 @@ export const TrendsHighlights = memo(function TrendsHighlights({
     model.next > model.prev ? ((model.streak - model.prev) / (model.next - model.prev)) * 100 : 0;
 
   return (
-    <div className="flex flex-col gap-4 lg:col-span-2">
-      <Panel>
-        <p className="font-title text-title-md text-on-surface">
-          {insightBefore}
-          {pctToken && (
-            <span
-              className={
-                (model.recoveryDelta ?? 0) > 0 ? 'text-recovery-green' : 'text-stress-high'
-              }
-            >
-              {pctToken}
-            </span>
-          )}
-          {insightAfter}
-        </p>
-        <PanelHeader title={t.weeklyProgress} />
-        <div className="flex h-36 items-end justify-around gap-2">
-          {model.weeks.map((w, idx) => {
-            const last = idx === model.weeks.length - 1;
-            const h = w.value != null ? Math.max(8, (w.value / maxWeek) * 100) : 8;
-            return (
-              <div key={w.label} className="flex flex-1 flex-col items-center gap-1.5">
+    <>
+      {section === 'insight' && (
+        <>
+          <Panel>
+            <p className="font-title text-title-md text-on-surface">
+              {insightBefore}
+              {pctToken && (
                 <span
-                  className={`font-mono text-mono-sm tabular-nums ${last ? 'font-semibold text-on-surface' : 'text-on-variant'}`}
+                  className={
+                    (model.recoveryDelta ?? 0) > 0 ? 'text-recovery-green' : 'text-stress-high'
+                  }
                 >
-                  {w.value != null ? `${Math.round(w.value)}%` : '—'}
+                  {pctToken}
                 </span>
-                <div className="flex h-20 w-full max-w-[36px] items-end">
+              )}
+              {insightAfter}
+            </p>
+            <PanelHeader title={t.weeklyProgress} />
+            <div className="flex h-36 items-end justify-around gap-2">
+              {model.weeks.map((w, idx) => {
+                const last = idx === model.weeks.length - 1;
+                const h = w.value != null ? Math.max(8, (w.value / maxWeek) * 100) : 8;
+                return (
+                  <div key={w.label} className="flex flex-1 flex-col items-center gap-1.5">
+                    <span
+                      className={`font-mono text-mono-sm tabular-nums ${last ? 'font-semibold text-on-surface' : 'text-on-variant'}`}
+                    >
+                      {w.value != null ? `${Math.round(w.value)}%` : '—'}
+                    </span>
+                    <div className="flex h-20 w-full max-w-[36px] items-end">
+                      <div
+                        className="w-full rounded-lg"
+                        style={{
+                          height: `${h}%`,
+                          backgroundColor: last ? PULSE_HEX.recoveryGreen : PULSE_HEX.sleepBlue,
+                          opacity: last ? 1 : 0.8,
+                        }}
+                      />
+                    </div>
+                    <span
+                      className={`font-mono text-mono-sm ${last ? 'font-semibold text-on-surface' : 'text-on-variant'}`}
+                    >
+                      {w.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </Panel>
+        </>
+      )}
+      {section === 'vitals' && (
+        <>
+          <div className={`grid gap-3 ${hasHrv ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            <Panel className="gap-2">
+              <PanelHeader
+                title={t.healthSignalRhr}
+                right={
+                  model.rhrDelta != null ? (
+                    <span
+                      className={`font-mono text-mono-sm tabular-nums ${model.rhrDelta <= 0 ? 'text-recovery-green' : 'text-stress-amber'}`}
+                    >
+                      {model.rhrDelta > 0 ? '+' : ''}
+                      {model.rhrDelta.toFixed(0)} bpm
+                    </span>
+                  ) : undefined
+                }
+              />
+              <span className="font-headline text-headline-md tabular-nums text-on-surface">
+                {model.rhrNow != null ? `${Math.round(model.rhrNow)} bpm` : '—'}
+              </span>
+              <Sparkline values={model.rhrSeries} color={PULSE_HEX.strain} />
+            </Panel>
+            {hasHrv && (
+              <Panel className="gap-2">
+                <PanelHeader
+                  title={t.healthSignalHrv}
+                  right={
+                    model.hrvDeltaPct != null ? (
+                      <span
+                        className={`font-mono text-mono-sm tabular-nums ${model.hrvDeltaPct >= 0 ? 'text-recovery-green' : 'text-stress-high'}`}
+                      >
+                        {model.hrvDeltaPct >= 0 ? '+' : ''}
+                        {model.hrvDeltaPct.toFixed(0)}%
+                      </span>
+                    ) : undefined
+                  }
+                />
+                <span className="font-headline text-headline-md tabular-nums text-on-surface">
+                  {model.hrvNow != null ? `${Math.round(model.hrvNow)} ms` : '—'}
+                </span>
+                <Sparkline values={model.hrvSeries} color={PULSE_HEX.recoveryGreen} />
+              </Panel>
+            )}
+          </div>
+        </>
+      )}
+      {section === 'sleep' && (
+        <>
+          <Panel>
+            <PanelHeader title={t.sleepConsistencyTitle} />
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                {
+                  label: t.avgSleepLabel,
+                  value: formatHm(model.avgSleep),
+                  cls: 'text-on-surface',
+                },
+                {
+                  label: t.avgSleepScoreLabel,
+                  value: model.avgSleepScore != null ? `${Math.round(model.avgSleepScore)}%` : '—',
+                  cls: 'text-recovery-green',
+                },
+                {
+                  label: t.nightsLoggedLabel,
+                  value: String(model.nights),
+                  cls: 'text-on-surface',
+                },
+              ].map((tile) => (
+                <div
+                  key={tile.label}
+                  className="flex flex-col items-center gap-1 rounded-xl bg-surface-mid px-2 py-3 text-center"
+                >
+                  <span className={`font-title text-title-md tabular-nums ${tile.cls}`}>
+                    {tile.value}
+                  </span>
+                  <span className="font-label text-label-sm uppercase text-on-variant">
+                    {tile.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </Panel>
+        </>
+      )}
+      {section === 'streak' && (
+        <>
+          <Panel className="items-center gap-4">
+            <div className="flex flex-col items-center text-center">
+              <Flame
+                className="h-14 w-14 text-[#8ab4ff]"
+                fill="#8ab4ff"
+                fillOpacity={0.35}
+                aria-hidden="true"
+              />
+              <span className="font-display text-display-lg tabular-nums text-on-surface">
+                {model.streak}
+              </span>
+              <span className="font-title text-title-md text-on-surface">{t.dayStreakTitle}</span>
+              <span className="font-body text-body-sm text-on-variant">
+                {t.dayStreakSub.replace('{device}', deviceName || t.bandFallbackName)}
+              </span>
+            </div>
+            <div className="grid w-full grid-cols-2 divide-x divide-outline-variant text-center">
+              <div className="flex flex-col gap-0.5">
+                <span className="font-title text-title-md text-on-surface">
+                  {model.streakStart ? fmtDate(model.streakStart) : '—'}
+                </span>
+                <span className="font-body text-body-sm text-on-variant">
+                  {t.streakStartedLabel}
+                </span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="font-title text-title-md tabular-nums text-on-surface">
+                  {model.best}
+                </span>
+                <span className="font-body text-body-sm text-on-variant">{t.maxStreakLabel}</span>
+              </div>
+            </div>
+            <div className="w-full rounded-xl bg-surface-mid p-3">
+              <span className="font-label text-label-sm uppercase text-on-surface">
+                {t.thisWeekLabel}
+              </span>
+              <div className="mt-2 grid grid-cols-7 gap-1 text-center">
+                {model.week.map((p) => (
+                  <div key={p.date} className="flex flex-col items-center gap-1">
+                    <span className="font-label text-label-sm uppercase text-on-variant">
+                      {weekday(p.date)}
+                    </span>
+                    <Flame
+                      className={`h-5 w-5 ${hasWear(p) ? 'text-[#8ab4ff]' : 'text-outline'}`}
+                      fill={hasWear(p) ? '#8ab4ff' : 'none'}
+                      fillOpacity={0.35}
+                      aria-hidden="true"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="flex w-full items-center gap-3">
+              <span className="font-title text-title-md tabular-nums text-on-surface">
+                {model.prev}
+              </span>
+              <div className="flex flex-1 flex-col items-center gap-1">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-high">
                   <div
-                    className="w-full rounded-lg"
+                    className="h-full rounded-full"
                     style={{
-                      height: `${h}%`,
-                      backgroundColor: last ? PULSE_HEX.recoveryGreen : PULSE_HEX.sleepBlue,
-                      opacity: last ? 1 : 0.8,
+                      width: `${Math.max(0, Math.min(100, progress))}%`,
+                      backgroundColor: PULSE_HEX.stressHigh,
                     }}
                   />
                 </div>
-                <span
-                  className={`font-mono text-mono-sm ${last ? 'font-semibold text-on-surface' : 'text-on-variant'}`}
-                >
-                  {w.label}
+                <span className="text-center font-body text-body-sm text-on-variant">
+                  {t.nextMilestone.replace('{n}', String(model.next - model.streak))}
                 </span>
               </div>
-            );
-          })}
-        </div>
-      </Panel>
-
-      <div className={`grid gap-3 ${hasHrv ? 'grid-cols-2' : 'grid-cols-1'}`}>
-        <Panel className="gap-2">
-          <PanelHeader
-            title={t.healthSignalRhr}
-            right={
-              model.rhrDelta != null ? (
-                <span
-                  className={`font-mono text-mono-sm tabular-nums ${model.rhrDelta <= 0 ? 'text-recovery-green' : 'text-stress-amber'}`}
-                >
-                  {model.rhrDelta > 0 ? '+' : ''}
-                  {model.rhrDelta.toFixed(0)} bpm
-                </span>
-              ) : undefined
-            }
-          />
-          <span className="font-headline text-headline-md tabular-nums text-on-surface">
-            {model.rhrNow != null ? `${Math.round(model.rhrNow)} bpm` : '—'}
-          </span>
-          <Sparkline values={model.rhrSeries} color={PULSE_HEX.strain} />
-        </Panel>
-        {hasHrv && (
-          <Panel className="gap-2">
-            <PanelHeader
-              title={t.healthSignalHrv}
-              right={
-                model.hrvDeltaPct != null ? (
-                  <span
-                    className={`font-mono text-mono-sm tabular-nums ${model.hrvDeltaPct >= 0 ? 'text-recovery-green' : 'text-stress-high'}`}
-                  >
-                    {model.hrvDeltaPct >= 0 ? '+' : ''}
-                    {model.hrvDeltaPct.toFixed(0)}%
-                  </span>
-                ) : undefined
-              }
-            />
-            <span className="font-headline text-headline-md tabular-nums text-on-surface">
-              {model.hrvNow != null ? `${Math.round(model.hrvNow)} ms` : '—'}
-            </span>
-            <Sparkline values={model.hrvSeries} color={PULSE_HEX.recoveryGreen} />
+              <span className="font-title text-title-md tabular-nums text-on-variant">
+                {model.next}
+              </span>
+            </div>
           </Panel>
-        )}
-      </div>
-
-      <Panel>
-        <PanelHeader title={t.sleepConsistencyTitle} />
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            {
-              label: t.avgSleepLabel,
-              value: formatHm(model.avgSleep),
-              cls: 'text-on-surface',
-            },
-            {
-              label: t.avgSleepScoreLabel,
-              value: model.avgSleepScore != null ? `${Math.round(model.avgSleepScore)}%` : '—',
-              cls: 'text-recovery-green',
-            },
-            {
-              label: t.nightsLoggedLabel,
-              value: String(model.nights),
-              cls: 'text-on-surface',
-            },
-          ].map((tile) => (
-            <div
-              key={tile.label}
-              className="flex flex-col items-center gap-1 rounded-xl bg-surface-mid px-2 py-3 text-center"
-            >
-              <span className={`font-title text-title-md tabular-nums ${tile.cls}`}>
-                {tile.value}
-              </span>
-              <span className="font-label text-label-sm uppercase text-on-variant">
-                {tile.label}
-              </span>
-            </div>
-          ))}
-        </div>
-      </Panel>
-
-      <Panel className="items-center gap-4">
-        <div className="flex flex-col items-center text-center">
-          <Flame
-            className="h-14 w-14 text-[#8ab4ff]"
-            fill="#8ab4ff"
-            fillOpacity={0.35}
-            aria-hidden="true"
-          />
-          <span className="font-display text-display-lg tabular-nums text-on-surface">
-            {model.streak}
-          </span>
-          <span className="font-title text-title-md text-on-surface">{t.dayStreakTitle}</span>
-          <span className="font-body text-body-sm text-on-variant">
-            {t.dayStreakSub.replace('{device}', deviceName || t.bandFallbackName)}
-          </span>
-        </div>
-        <div className="grid w-full grid-cols-2 divide-x divide-outline-variant text-center">
-          <div className="flex flex-col gap-0.5">
-            <span className="font-title text-title-md text-on-surface">
-              {model.streakStart ? fmtDate(model.streakStart) : '—'}
-            </span>
-            <span className="font-body text-body-sm text-on-variant">{t.streakStartedLabel}</span>
-          </div>
-          <div className="flex flex-col gap-0.5">
-            <span className="font-title text-title-md tabular-nums text-on-surface">
-              {model.best}
-            </span>
-            <span className="font-body text-body-sm text-on-variant">{t.maxStreakLabel}</span>
-          </div>
-        </div>
-        <div className="w-full rounded-xl bg-surface-mid p-3">
-          <span className="font-label text-label-sm uppercase text-on-surface">
-            {t.thisWeekLabel}
-          </span>
-          <div className="mt-2 grid grid-cols-7 gap-1 text-center">
-            {model.week.map((p) => (
-              <div key={p.date} className="flex flex-col items-center gap-1">
-                <span className="font-label text-label-sm uppercase text-on-variant">
-                  {weekday(p.date)}
-                </span>
-                <Flame
-                  className={`h-5 w-5 ${hasWear(p) ? 'text-[#8ab4ff]' : 'text-outline'}`}
-                  fill={hasWear(p) ? '#8ab4ff' : 'none'}
-                  fillOpacity={0.35}
-                  aria-hidden="true"
-                />
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="flex w-full items-center gap-3">
-          <span className="font-title text-title-md tabular-nums text-on-surface">
-            {model.prev}
-          </span>
-          <div className="flex flex-1 flex-col items-center gap-1">
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-high">
-              <div
-                className="h-full rounded-full"
-                style={{
-                  width: `${Math.max(0, Math.min(100, progress))}%`,
-                  backgroundColor: PULSE_HEX.stressHigh,
-                }}
-              />
-            </div>
-            <span className="text-center font-body text-body-sm text-on-variant">
-              {t.nextMilestone.replace('{n}', String(model.next - model.streak))}
-            </span>
-          </div>
-          <span className="font-title text-title-md tabular-nums text-on-variant">
-            {model.next}
-          </span>
-        </div>
-      </Panel>
-    </div>
+        </>
+      )}
+    </>
   );
 });

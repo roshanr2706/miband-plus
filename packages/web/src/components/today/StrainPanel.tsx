@@ -6,6 +6,7 @@ import { WorkoutsCard } from '../WorkoutsCard';
 import { DaytimeStressCard } from './DaytimeStressCard';
 import { stressLevelCls } from './OverviewPanel';
 import { TargetStrainCard } from './TargetStrainCard';
+import { CardStack } from '../ui/CardStack';
 
 interface StrainPanelProps {
   lang: Lang;
@@ -38,90 +39,126 @@ export const StrainPanel = memo(function StrainPanel({ lang, data }: StrainPanel
   ];
 
   return (
-    <div className="flex flex-col gap-4">
-      <section className="grid grid-cols-2 items-stretch gap-3">
-        <div className="flex items-center justify-center rounded-2xl bg-surface-low p-4">
-          <Ring
-            pct={data.strain.strainIndex / 21}
-            color={PULSE_HEX.strain}
-            stroke={7}
-            className="h-32 w-32"
-            marker
-          >
-            <span className="font-display text-display-lg-mobile tabular-nums text-on-surface">
-              {data.strain.strainIndex.toFixed(1)}
-            </span>
-            <span className="font-label text-label-sm uppercase text-on-variant">{t.strain}</span>
-            <span className="font-mono text-mono-sm tabular-nums text-on-variant">
-              {Math.round(data.strain.strainPct)}%
-            </span>
-          </Ring>
-        </div>
-        <div className="flex flex-col items-center gap-1 rounded-2xl bg-surface-low p-4">
-          <span className="font-label text-label-sm uppercase text-on-surface">
-            {t.stressMonitor}
-          </span>
-          <StressGauge pct={stressValue != null ? stressValue / 100 : null}>
-            <span className="font-display text-display-lg-mobile tabular-nums text-on-surface">
-              {stressValue != null ? Math.round(stressValue) : '—'}
-            </span>
-            <span className={`font-label text-label-sm uppercase ${stressLevelCls(st?.level)}`}>
-              {levelText}
-            </span>
-          </StressGauge>
-        </div>
-      </section>
-
-      {data.targetStrain && <TargetStrainCard lang={lang} target={data.targetStrain} />}
-
-      {zoneTotal > 0 && (
-        <Panel>
-          <PanelHeader
-            title={t.heartRateZonesTitle}
-            right={
-              <span className="font-mono text-mono-sm tabular-nums text-on-variant">
-                {t.totalSuffix.replace('{t}', formatHm(zoneTotal))}
-              </span>
-            }
-          />
-          {/* Vertical zone bars (collage): time on top, faint full-height track, Z1 → Z5. */}
-          <div className="grid h-44 grid-cols-5 items-end gap-3 pt-1">
-            {[...zoneRows].reverse().map((row) => {
-              const pct = zoneTotal > 0 ? row.m / zoneTotal : 0;
-              const maxPct = Math.max(...zoneRows.map((r) => r.m)) / zoneTotal || 1;
-              return (
-                <div key={row.n} className="flex h-full flex-col items-center gap-1.5">
-                  <span
-                    className={`font-mono text-mono-sm tabular-nums ${row.m > 0 ? 'text-on-surface' : 'text-on-variant'}`}
+    <CardStack
+      pageKey="today.strain"
+      lang={lang}
+      items={[
+        {
+          id: 'gauges',
+          label: t.cardRings,
+          node: (
+            <>
+              <section className="grid grid-cols-2 items-stretch gap-3">
+                <div className="flex items-center justify-center rounded-2xl bg-surface-low p-4">
+                  <Ring
+                    pct={data.strain.strainIndex / 21}
+                    color={PULSE_HEX.strain}
+                    stroke={7}
+                    className="h-32 w-32"
+                    marker
                   >
-                    {formatHm(row.m)}
-                  </span>
-                  <div className="relative flex w-full max-w-[34px] flex-1 items-end overflow-hidden rounded-md bg-surface-high">
-                    <div
-                      className="pulse-grow w-full rounded-md"
-                      style={{
-                        height: `${row.m > 0 ? Math.max(6, (pct / maxPct) * 100) : 0}%`,
-                        background: `linear-gradient(180deg, ${row.color} 0%, ${row.color}99 100%)`,
-                        boxShadow: row.m > 0 ? `0 0 12px ${row.color}55` : undefined,
-                      }}
-                    />
-                  </div>
-                  <span className={`font-label text-label-sm uppercase ${row.cls}`}>
-                    Z{row.n}
-                  </span>
-                  <span className="font-mono text-mono-sm tabular-nums text-on-variant">
-                    {Math.round(pct * 100)}%
-                  </span>
+                    <span className="font-display text-display-lg-mobile tabular-nums text-on-surface">
+                      {data.strain.strainIndex.toFixed(1)}
+                    </span>
+                    <span className="font-label text-label-sm uppercase text-on-variant">
+                      {t.strain}
+                    </span>
+                    <span className="font-mono text-mono-sm tabular-nums text-on-variant">
+                      {Math.round(data.strain.strainPct)}%
+                    </span>
+                  </Ring>
                 </div>
-              );
-            })}
-          </div>
-        </Panel>
-      )}
-
-      {st && <DaytimeStressCard lang={lang} stress={st} stressSeries={data.stressSeries} />}
-
-      {data.workouts.length > 0 && <WorkoutsCard lang={lang} workouts={data.workouts} compact />}
-    </div>
+                <div className="flex flex-col items-center gap-1 rounded-2xl bg-surface-low p-4">
+                  <span className="font-label text-label-sm uppercase text-on-surface">
+                    {t.stressMonitor}
+                  </span>
+                  <StressGauge pct={stressValue != null ? stressValue / 100 : null}>
+                    <span className="font-display text-display-lg-mobile tabular-nums text-on-surface">
+                      {stressValue != null ? Math.round(stressValue) : '—'}
+                    </span>
+                    <span
+                      className={`font-label text-label-sm uppercase ${stressLevelCls(st?.level)}`}
+                    >
+                      {levelText}
+                    </span>
+                  </StressGauge>
+                </div>
+              </section>
+            </>
+          ),
+        },
+        {
+          id: 'goal',
+          label: t.targetStrainTitle,
+          node: data.targetStrain ? (
+            <TargetStrainCard lang={lang} target={data.targetStrain} />
+          ) : null,
+        },
+        {
+          id: 'zones',
+          label: t.heartRateZonesTitle,
+          node:
+            zoneTotal > 0 ? (
+              <Panel>
+                <PanelHeader
+                  title={t.heartRateZonesTitle}
+                  right={
+                    <span className="font-mono text-mono-sm tabular-nums text-on-variant">
+                      {t.totalSuffix.replace('{t}', formatHm(zoneTotal))}
+                    </span>
+                  }
+                />
+                {/* Vertical zone bars (collage): time on top, faint full-height track, Z1 → Z5. */}
+                <div className="grid h-44 grid-cols-5 items-end gap-3 pt-1">
+                  {[...zoneRows].reverse().map((row) => {
+                    const pct = zoneTotal > 0 ? row.m / zoneTotal : 0;
+                    const maxPct = Math.max(...zoneRows.map((r) => r.m)) / zoneTotal || 1;
+                    return (
+                      <div key={row.n} className="flex h-full flex-col items-center gap-1.5">
+                        <span
+                          className={`font-mono text-mono-sm tabular-nums ${row.m > 0 ? 'text-on-surface' : 'text-on-variant'}`}
+                        >
+                          {formatHm(row.m)}
+                        </span>
+                        <div className="relative flex w-full max-w-[34px] flex-1 items-end overflow-hidden rounded-md bg-surface-high">
+                          <div
+                            className="pulse-grow w-full rounded-md"
+                            style={{
+                              height: `${row.m > 0 ? Math.max(6, (pct / maxPct) * 100) : 0}%`,
+                              background: `linear-gradient(180deg, ${row.color} 0%, ${row.color}99 100%)`,
+                              boxShadow: row.m > 0 ? `0 0 12px ${row.color}55` : undefined,
+                            }}
+                          />
+                        </div>
+                        <span className={`font-label text-label-sm uppercase ${row.cls}`}>
+                          Z{row.n}
+                        </span>
+                        <span className="font-mono text-mono-sm tabular-nums text-on-variant">
+                          {Math.round(pct * 100)}%
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Panel>
+            ) : null,
+        },
+        {
+          id: 'stress',
+          label: t.daytimeStressTitle,
+          node: st ? (
+            <DaytimeStressCard lang={lang} stress={st} stressSeries={data.stressSeries} />
+          ) : null,
+        },
+        {
+          id: 'workouts',
+          label: t.workoutsTitle,
+          node:
+            data.workouts.length > 0 ? (
+              <WorkoutsCard lang={lang} workouts={data.workouts} compact />
+            ) : null,
+        },
+      ]}
+    />
   );
 });
