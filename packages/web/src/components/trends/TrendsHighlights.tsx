@@ -24,7 +24,7 @@ function hasWear(p: TrendPoint): boolean {
 /** Thin sparkline with no axes or gridlines (template trend cards). */
 function Sparkline({ values, color }: { values: Array<number | null>; color: string }) {
   const pts = values
-    .map((v, i) => (v == null ? null : { i, v }))
+    .map((v, i) => (v == null || !Number.isFinite(v) ? null : { i, v }))
     .filter((p): p is { i: number; v: number } => p != null);
   if (pts.length < 2) return <div className="h-8" />;
   const min = Math.min(...pts.map((p) => p.v));
