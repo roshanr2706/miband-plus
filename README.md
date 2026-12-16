@@ -54,7 +54,7 @@ Every metric is implemented transparently in [`packages/core/src/analytics/`](pa
 
 | Metric | What It Measures |
 |---|---|
-| **Recovery (`0–100%`) & 7-Day HRV Status** | Overnight `ln(HRV)` (45%), resting HR (30%), Sleep Score (25%) & low-SpO₂ penalty vs. your 60-day baseline, plus a 7-day HRV adaptation band |
+| **Recovery (`0–100%`) & 7-Day HRV Status** | Overnight `ln(HRV)` (45%), resting HR (30%; the band's own value, else the lowest steady 15-min stretch of sleeping HR), Sleep Score (25%) & low-SpO₂ penalty vs. your 60-day baseline, plus a 7-day HRV adaptation band |
 | **Health Monitor (Body Anomaly Radar)** | Watches 4 overnight vitals (RHR, `ln(HRV)`, median SpO₂ ≥3 readings & breath rate) vs. your MAD-Winsorized 60-day baseline; escalates `Watch` / `Alert`, auto-caps target strain at `0–25%` on Alert, and shields marginal noise during jet lag |
 | **Cardiovascular Strain (`0–100%` / `0–21`)** | Sex-specific Banister exponential TRIMP with quadratic light-movement ramp, 15-min off-wrist protection, 5 HR zones & ambient hourly steps overlay |
 | **Sleep Score, Depth & Jet-Lag Guard** | Bedtime/wake-up times & daytime naps (35% sleep-debt credit), Borbély Process S dynamic need, Deep/REM/efficiency, latency, awakenings, regularity (social jetlag), breathing rate & jet-lag protection |

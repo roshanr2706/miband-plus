@@ -8,7 +8,8 @@
  *  - Row-returning PRAGMAs (`PRAGMA table_info`, `journal_mode`, `busy_timeout`) are NEVER
  *    included here because Android requires `conn.query()` instead of `conn.execute()`.
  */
-export const SCHEMA_VERSION = 6;
+// v7: adds `sleep_sessions.rest_hr` (resting HR from sleeping heart rate).
+export const SCHEMA_VERSION = 7;
 
 export const SLEEP_COLUMN_ADDITIONS: ReadonlyArray<readonly [column: string, sqlType: string]> = [
   ['in_bed_start_ts', 'INTEGER'],
@@ -16,6 +17,7 @@ export const SLEEP_COLUMN_ADDITIONS: ReadonlyArray<readonly [column: string, sql
   ['breath_rate', 'REAL'],
   ['breath_quality', 'INTEGER'],
   ['tz_offset_min', 'INTEGER'],
+  ['rest_hr', 'INTEGER'],
 ];
 
 export const WORKOUT_COLUMN_ADDITIONS: ReadonlyArray<readonly [column: string, sqlType: string]> = [
@@ -90,6 +92,7 @@ ${uidCol}    start_ts INTEGER NOT NULL,
     breath_rate REAL,
     breath_quality INTEGER,
     tz_offset_min INTEGER,
+    rest_hr INTEGER,
     ${pk('start_ts')}${fk}
   );`,
     idx('idx_sleep_date_ts', 'idx_sleep_user_date_ts', 'sleep_sessions', 'date, start_ts'),

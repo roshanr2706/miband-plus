@@ -44,6 +44,7 @@ import {
   UpsertSpec,
   UserProfileSettings,
   WORKOUT_COLUMN_ADDITIONS,
+  resolveSleepRestHrForStorage,
 } from '@miband-pulse/core';
 
 const DB_NAME = 'miband_pulse';
@@ -58,6 +59,41 @@ const STATEMENTS_PER_TX = 8;
 
 const STANDALONE_UPSERTS = buildMetricUpsertSpecs(false);
 const LEGACY_DROP_INDEXES = buildLegacyDropIndexStatements({ multiUser: false });
+
+/**
+ * Fills `sleep_sessions.rest_hr` for sessions without one, from the stored heart rate inside each
+ * session (see `resolveSleepRestHrForStorage`). Rows whose heart rate may still be syncing stay
+ * NULL and are retried after the next sync. Row-returning statements go through `query()` only.
+ */
+export async function fillSleepRestHrSqlite(db: SQLiteDBConnection, nowSec: number): Promise<number> {
+  const pendingRes = await db.query(
+    'SELECT start_ts, end_ts FROM sleep_sessions WHERE rest_hr IS NULL ORDER BY start_ts ASC',
+    [],
+  );
+  const pending = (pendingRes.values ?? []) as Array<{ start_ts: number; end_ts: number }>;
+  if (pending.length === 0) return 0;
+  const updates: capSQLiteSet[] = [];
+  for (const row of pending) {
+    const startTs = Number(row.start_ts);
+    const endTs = Number(row.end_ts);
+    const hrRes = await db.query(
+      'SELECT ts, bpm FROM heart_rate_samples WHERE ts >= ? AND ts < ? ORDER BY ts ASC',
+      [startTs, endTs],
+    );
+    const hr = ((hrRes.values ?? []) as Array<{ ts: number; bpm: number }>).map((r) => ({
+      timestamp: Number(r.ts),
+      bpm: Number(r.bpm),
+    }));
+    const value = resolveSleepRestHrForStorage(hr, startTs, endTs, nowSec);
+    if (value == null) continue;
+    updates.push({
+      statement: 'UPDATE sleep_sessions SET rest_hr = ? WHERE start_ts = ?',
+      values: [value, startTs],
+    });
+  }
+  if (updates.length > 0) await db.executeSet(updates, true);
+  return updates.length;
+}
 
 export interface MobileHealthStore extends AsyncPulseDataReader {
   init(): Promise<void>;
@@ -398,6 +434,7 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
     if (!ok) {
       return createEmptySyncResult();
     }
+    await fillSleepRestHrSqlite(db, Math.floor(Date.now() / 1000));
 
     return {
       heartRate: batch.heartRate.length,
@@ -497,7 +534,7 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
     const res = await db.query(
       `SELECT start_ts, end_ts, date, duration_min, deep_min, light_min, rem_min, awake_min,
               efficiency, stages_json, avg_hrv, min_hrv, max_hrv, hrv_ts, avg_hr,
-              in_bed_start_ts, in_bed_end_ts, breath_rate, breath_quality, tz_offset_min
+              in_bed_start_ts, in_bed_end_ts, breath_rate, breath_quality, tz_offset_min, rest_hr
        FROM sleep_sessions WHERE date >= ? AND date <= ? ORDER BY date ASC, start_ts ASC`,
       [startDate, endDate],
     );
@@ -743,6 +780,7 @@ export class InMemoryHealthStore implements MobileHealthStore {
       const key = `${w.startTime}:${w.sportKey}`;
       this.workouts.set(key, mergeWorkoutRowInMemory(this.workouts.get(key), w, timeZone));
     }
+    this.fillSleepRestHr(Math.floor(Date.now() / 1000));
 
     return {
       heartRate: batch.heartRate.length,
@@ -755,6 +793,19 @@ export class InMemoryHealthStore implements MobileHealthStore {
       stress: batch.stress?.length ?? 0,
       hrvSessionsFound: batch.sleep.filter((s) => s.avgHrvMs != null).length,
     };
+  }
+
+  /** In-memory counterpart of `fillSleepRestHrSqlite`. */
+  private fillSleepRestHr(nowSec: number): void {
+    for (const row of this.sleep.values()) {
+      if (row.restHr != null) continue;
+      const hr = [...this.hr.entries()]
+        .filter(([ts]) => ts >= row.startTime && ts < row.endTime)
+        .sort(([a], [b]) => a - b)
+        .map(([, v]) => v.sample);
+      const value = resolveSleepRestHrForStorage(hr, row.startTime, row.endTime, nowSec);
+      if (value != null) row.restHr = value;
+    }
   }
 
   async pruneOldData(timeZone: string, retentionDays = SAMPLE_RETENTION_DAYS): Promise<void> {

@@ -112,6 +112,12 @@ export function normalizeUserProfilePatch(
 export interface StoredSleepRow
   extends Omit<SleepSession, 'inBedStart' | 'inBedEnd' | 'tzIn15Min'> {
   date: string;
+  /**
+   * Resting HR for this session (bpm) from the lowest steady 15-minute stretch of sleeping heart
+   * rate, filled in by the store after sync (see `calculateSleepRestingHr`). `null` = not yet
+   * calculated, `0` = not available for this session.
+   */
+  restHr?: number | null;
 }
 
 export interface StoredWorkoutRow extends WorkoutRecord {

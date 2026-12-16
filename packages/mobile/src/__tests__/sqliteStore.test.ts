@@ -117,8 +117,8 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     expect(runCalls.some((r) => r.sql.includes("VALUES ('schema_version'"))).toBe(true);
   });
 
-  it('skips DDL statements on cold boot when schema_version is already current (v6)', async () => {
-    const { mockSqlite, executed, runCalls } = createAndroidStrictMockSqlite({ schemaVersion: '6' });
+  it('skips DDL statements on cold boot when schema_version is already current (v7)', async () => {
+    const { mockSqlite, executed, runCalls } = createAndroidStrictMockSqlite({ schemaVersion: '7' });
     const store = new CapacitorSqliteHealthStore(mockSqlite);
 
     await expect(store.init()).resolves.toBeUndefined();
@@ -149,6 +149,7 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     expect(queried.some((q) => /PRAGMA table_info\(sleep_sessions\)/i.test(q))).toBe(true);
     expect(queried.some((q) => /PRAGMA table_info\(workouts\)/i.test(q))).toBe(true);
     expect(executed.some((s) => /ALTER TABLE sleep_sessions ADD COLUMN tz_offset_min INTEGER/i.test(s))).toBe(true);
+    expect(executed.some((s) => /ALTER TABLE sleep_sessions ADD COLUMN rest_hr INTEGER/i.test(s))).toBe(true);
     expect(executed.some((s) => /ALTER TABLE workouts ADD COLUMN elevation_gain_m REAL/i.test(s))).toBe(true);
     expect(executed.some((s) => /ALTER TABLE workouts ADD COLUMN elevation_loss_m REAL/i.test(s))).toBe(true);
     expect(executed.some((s) => /ALTER TABLE workouts ADD COLUMN aerobic_effect REAL/i.test(s))).toBe(true);
@@ -161,7 +162,7 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     expect(executed.some((s) => /DROP INDEX IF EXISTS idx_steps_date_val/i.test(s))).toBe(true);
     expect(
       runCalls.some(
-        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('6'),
+        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('7'),
       ),
     ).toBe(true);
   });
