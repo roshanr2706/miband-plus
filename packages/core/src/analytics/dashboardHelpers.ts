@@ -58,6 +58,15 @@ export interface DailyOverview {
   restingHrBpm: number | null;
   spo2Avg: number | null;
   steps: number;
+  /**
+   * Minutes Xiaomi rated as active today, its 7-day total (today and the 6 days before) and
+   * hours with standing and movement today. `null` when the band or reader does not provide
+   * them (no entries at all in the 7-day window), so bands without these streams show nothing
+   * rather than 0.
+   */
+  activeMinutes?: number | null;
+  activeMinutes7d?: number | null;
+  standHours?: number | null;
   activeCalories: number;
   caloriesSource: CaloriesSource;
   bmrCalories: number | null;
@@ -86,6 +95,10 @@ export interface TrendPoint {
   stressAvg: number | null;
   highStressMin: number;
   steps: number;
+  /** Same values as `DailyOverview.activeMinutes` / `activeMinutes7d` / `standHours` for this date. */
+  activeMinutes?: number | null;
+  activeMinutes7d?: number | null;
+  standHours?: number | null;
   activeCalories: number;
 }
 
@@ -129,6 +142,9 @@ export interface DailySnapshot {
   todayHourlySteps: Array<{ ts: number; steps: number }>;
   /** Per-minute steps for the day, when the reader stores them (see `getMinuteStepsByDateRange`). */
   todayMinuteSteps?: Array<{ ts: number; steps: number }>;
+  /** Active minutes / stand hours for [date - 6, date]; `undefined` when the reader has none. */
+  activeMinutesByDate?: Map<string, number[]>;
+  standHoursByDate?: Map<string, number>;
   caloriesMap: Map<string, number>;
   allRecentWorkouts: StoredWorkoutRow[];
   todayWorkouts: WorkoutSummary[];
@@ -151,6 +167,8 @@ export interface TrendsSnapshot {
   stepsMap: Map<string, number>;
   hourlyStepsByDate?: Map<string, Array<{ ts: number; steps: number }>>;
   minuteStepsByDate?: Map<string, Array<{ ts: number; steps: number }>>;
+  activeMinutesByDate?: Map<string, number[]>;
+  standHoursByDate?: Map<string, number>;
   caloriesMap: Map<string, number>;
   allWorkouts: StoredWorkoutRow[];
   rangeWorkouts: WorkoutSummary[];
@@ -409,6 +427,40 @@ export function medianRecoverySpo2(overnightVals: number[]): number | null {
 
 function isValidPhysiologicalRhr(bpm: number | null | undefined): bpm is number {
   return bpm != null && Number.isFinite(bpm) && bpm >= 30 && bpm <= 130;
+}
+
+/** First date of the 7-day window used by `summarizeXiaomiActivity`. */
+export function xiaomiActivityWindowStart(date: string): string {
+  return shiftIsoDate(date, -6);
+}
+
+/**
+ * Daily Xiaomi activity summary shared by Today and Trends (identical per date):
+ * active minutes on `date`, their total over [date - 6, date], and stand hours on `date`.
+ * Each is `null` when its stream has no entries anywhere in that window.
+ */
+export function summarizeXiaomiActivity(
+  date: string,
+  activeMinutesByDate: Map<string, number[]> | undefined,
+  standHoursByDate: Map<string, number> | undefined,
+): { activeMinutes: number | null; activeMinutes7d: number | null; standHours: number | null } {
+  let active7 = 0;
+  let anyActive = false;
+  let anyStand = false;
+  for (let i = 0; i <= 6; i++) {
+    const d = shiftIsoDate(date, -i);
+    const mins = activeMinutesByDate?.get(d);
+    if (mins && mins.length > 0) {
+      anyActive = true;
+      active7 += mins.length;
+    }
+    if ((standHoursByDate?.get(d) ?? 0) > 0) anyStand = true;
+  }
+  return {
+    activeMinutes: anyActive ? (activeMinutesByDate?.get(date)?.length ?? 0) : null,
+    activeMinutes7d: anyActive ? active7 : null,
+    standHours: anyStand ? (standHoursByDate?.get(date) ?? 0) : null,
+  };
 }
 
 export function resolveRestingHr(

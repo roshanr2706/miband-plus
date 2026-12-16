@@ -6,7 +6,9 @@ import type {
   SleepSession,
   SleepStage,
   SpO2Sample,
+  ActiveMinuteRecord,
   MinuteStepsRecord,
+  StandHourRecord,
   StepsRecord,
   StressSample,
   WorkoutHrZonesSec,
@@ -276,6 +278,14 @@ export function buildMetricUpsertSpecs(multiUser: boolean) {
       'date = excluded.date, steps = CASE WHEN excluded.steps > 0 THEN excluded.steps ELSE steps_minute.steps END',
       multiUser,
     ),
+    activeMinutes: makeUpsertSpec('active_minutes', ['ts', 'date'], ['ts'], 'date = excluded.date', multiUser),
+    standHours: makeUpsertSpec(
+      'stand_hours',
+      ['start_ts', 'end_ts', 'date'],
+      ['start_ts'],
+      'end_ts = excluded.end_ts, date = excluded.date',
+      multiUser,
+    ),
     calories: makeUpsertSpec(
       'calories_hourly',
       ['ts', 'date', 'calories'],
@@ -398,6 +408,15 @@ export function encodeStepsParams(r: StepsRecord, timeZone: string): unknown[] {
 
 export function encodeMinuteStepsParams(r: MinuteStepsRecord, timeZone: string): unknown[] {
   return [r.timestamp, formatDateWithTzOffset(r.timestamp, r.tzOffsetMin, timeZone), r.steps];
+}
+
+export function encodeActiveMinuteParams(r: ActiveMinuteRecord, timeZone: string): unknown[] {
+  return [r.timestamp, formatDateWithTzOffset(r.timestamp, r.tzOffsetMin, timeZone)];
+}
+
+/** A stand hour belongs to the local date it started on. */
+export function encodeStandHourParams(r: StandHourRecord, timeZone: string): unknown[] {
+  return [r.startTime, r.endTime, formatDateWithTzOffset(r.startTime, r.tzOffsetMin, timeZone)];
 }
 
 export function encodeCaloriesParams(r: CaloriesRecord, timeZone: string): unknown[] {

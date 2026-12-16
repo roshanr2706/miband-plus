@@ -24,6 +24,8 @@ import {
   medianRecoverySpo2,
   resolveActiveCalories,
   resolveRestingHr,
+  summarizeXiaomiActivity,
+  xiaomiActivityWindowStart,
   summarizeWorkoutSpO2,
   type TrendPoint,
   type TrendsResponse,
@@ -70,6 +72,8 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     stepsMap,
     hourlyStepsByDate,
     minuteStepsByDate,
+    activeMinutesByDate,
+    standHoursByDate,
     caloriesMap,
     allWorkouts,
     rangeWorkouts,
@@ -270,6 +274,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       stressAvg: dayStress.avg,
       highStressMin: dayStress.highStressMin,
       steps: stepsMap.get(d) ?? 0,
+      ...summarizeXiaomiActivity(d, activeMinutesByDate, standHoursByDate),
       activeCalories: resolveActiveCalories(
         hr,
         profile,
@@ -446,6 +451,9 @@ export function buildTrends(
   const minuteStepsByDate =
     db.getMinuteStepsByDateRange?.(win.evalDates[0], endDate, userId) ??
     new Map<string, Array<{ ts: number; steps: number }>>();
+  const activityStart = xiaomiActivityWindowStart(win.evalDates[0]);
+  const activeMinutesByDate = db.getActiveMinutesByDateRange?.(activityStart, endDate, userId);
+  const standHoursByDate = db.getStandHoursByDateRange?.(activityStart, endDate, userId);
   const caloriesMap = db.getCaloriesByDateRange(win.evalDates[0], endDate, userId);
   const allWorkouts = dedupeWorkoutRows(db.getWorkoutsByDateRange(win.fetchStart, endDate, userId));
 
@@ -517,6 +525,8 @@ export function buildTrends(
     stepsMap,
     hourlyStepsByDate,
     minuteStepsByDate,
+    activeMinutesByDate,
+    standHoursByDate,
     caloriesMap,
     allWorkouts,
     rangeWorkouts,
@@ -542,6 +552,8 @@ export async function buildTrendsAsync(
     stepsMap,
     hourlyStepsByDate,
     minuteStepsByDate,
+    activeMinutesByDate,
+    standHoursByDate,
     caloriesMap,
     rawAllWorkouts,
     batchedSpo2,
@@ -561,6 +573,12 @@ export async function buildTrendsAsync(
     db.getMinuteStepsByDateRange
       ? db.getMinuteStepsByDateRange(win.evalDates[0], endDate, userId)
       : Promise.resolve(new Map<string, Array<{ ts: number; steps: number }>>()),
+    db.getActiveMinutesByDateRange
+      ? db.getActiveMinutesByDateRange(xiaomiActivityWindowStart(win.evalDates[0]), endDate, userId)
+      : Promise.resolve(undefined),
+    db.getStandHoursByDateRange
+      ? db.getStandHoursByDateRange(xiaomiActivityWindowStart(win.evalDates[0]), endDate, userId)
+      : Promise.resolve(undefined),
     db.getCaloriesByDateRange(win.evalDates[0], endDate, userId),
     db.getWorkoutsByDateRange(win.fetchStart, endDate, userId),
     db.getSpO2SamplesWithTimestampsByDateRange
@@ -638,6 +656,8 @@ export async function buildTrendsAsync(
     stepsMap,
     hourlyStepsByDate,
     minuteStepsByDate,
+    activeMinutesByDate,
+    standHoursByDate,
     caloriesMap,
     allWorkouts,
     rangeWorkouts,

@@ -267,6 +267,8 @@ export const zhTW = {
   stepGoalLabel: '每日目標步數',
   stepsUnit: '步',
   stepGoalReached: '已達成目標',
+  activeMinutesShort: '活動 {n} 分鐘（7 日 {w} 分鐘）',
+  standHoursShort: '站立 {n} 小時',
   stepGoalRemaining: '還差 {n} 步',
   sleepGoalTag: '目標',
   activeKcalUnit: '活動 kcal',

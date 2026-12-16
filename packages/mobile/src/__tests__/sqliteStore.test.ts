@@ -117,8 +117,8 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     expect(runCalls.some((r) => r.sql.includes("VALUES ('schema_version'"))).toBe(true);
   });
 
-  it('skips DDL statements on cold boot when schema_version is already current (v7)', async () => {
-    const { mockSqlite, executed, runCalls } = createAndroidStrictMockSqlite({ schemaVersion: '7' });
+  it('skips DDL statements on cold boot when schema_version is already current (v8)', async () => {
+    const { mockSqlite, executed, runCalls } = createAndroidStrictMockSqlite({ schemaVersion: '8' });
     const store = new CapacitorSqliteHealthStore(mockSqlite);
 
     await expect(store.init()).resolves.toBeUndefined();
@@ -162,17 +162,19 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     expect(executed.some((s) => /CREATE TABLE IF NOT EXISTS steps_minute/i.test(s))).toBe(true);
     expect(
       runCalls.some(
-        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('7'),
+        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('8'),
       ),
     ).toBe(true);
   });
 
-  it('upgrades a v6 database to v7 by creating steps_minute', async () => {
+  it('upgrades a v6 database to v8 by creating steps_minute, active_minutes and stand_hours', async () => {
     const { mockSqlite, executed, runCalls } = createAndroidStrictMockSqlite({ schemaVersion: '6' });
     const store = new CapacitorSqliteHealthStore(mockSqlite);
 
     await expect(store.init()).resolves.toBeUndefined();
     expect(executed.some((s) => /CREATE TABLE IF NOT EXISTS steps_minute/i.test(s))).toBe(true);
+    expect(executed.some((s) => /CREATE TABLE IF NOT EXISTS active_minutes/i.test(s))).toBe(true);
+    expect(executed.some((s) => /CREATE TABLE IF NOT EXISTS stand_hours/i.test(s))).toBe(true);
     expect(
       executed.some((s) =>
         /CREATE INDEX IF NOT EXISTS idx_steps_minute_date_ts ON steps_minute\(date, ts\)/i.test(s),
@@ -180,7 +182,7 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     ).toBe(true);
     expect(
       runCalls.some(
-        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('7'),
+        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('8'),
       ),
     ).toBe(true);
   });

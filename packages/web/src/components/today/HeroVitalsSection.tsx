@@ -224,6 +224,23 @@ export const HeroVitalsSection = memo(function HeroVitalsSection({
                     </span>
                   )}
                 </div>
+                {/* Xiaomi-rated active minutes and stand hours; hidden when the band sends neither. */}
+                {(data.activeMinutes != null || data.standHours != null) && (
+                  <div className="mt-0.5" data-xiaomi-activity="true">
+                    {[
+                      data.activeMinutes != null
+                        ? t.activeMinutesShort
+                            .replace('{n}', String(data.activeMinutes))
+                            .replace('{w}', String(data.activeMinutes7d ?? data.activeMinutes))
+                        : null,
+                      data.standHours != null
+                        ? t.standHoursShort.replace('{n}', String(data.standHours))
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </div>
+                )}
               </>
             ) : (
               <span>—</span>

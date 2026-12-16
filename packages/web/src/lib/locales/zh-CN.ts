@@ -269,6 +269,8 @@ export const zhCN: CopyDict = {
   stepGoalLabel: '每日目标步数',
   stepsUnit: '步',
   stepGoalReached: '已达成目标',
+  activeMinutesShort: '活动 {n} 分钟（7 日 {w} 分钟）',
+  standHoursShort: '站立 {n} 小时',
   stepGoalRemaining: '还差 {n} 步',
   sleepGoalTag: '目标',
   activeKcalUnit: '活动 kcal',

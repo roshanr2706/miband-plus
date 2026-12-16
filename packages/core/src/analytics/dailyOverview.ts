@@ -28,6 +28,8 @@ import {
   mergeEpisodeStages,
   resolveActiveCalories,
   resolveRestingHr,
+  summarizeXiaomiActivity,
+  xiaomiActivityWindowStart,
   summarizeWorkoutSpO2,
   type WorkoutSummary,
 } from './dashboardHelpers.js';
@@ -76,6 +78,8 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     stepsMap,
     todayHourlySteps,
     todayMinuteSteps,
+    activeMinutesByDate,
+    standHoursByDate,
     caloriesMap,
     allRecentWorkouts,
     todayWorkouts,
@@ -365,6 +369,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     restingHrBpm: todayRhr,
     spo2Avg,
     steps: todaySteps,
+    ...summarizeXiaomiActivity(effectiveDate, activeMinutesByDate, standHoursByDate),
     activeCalories,
     caloriesSource,
     bmrCalories,
@@ -406,6 +411,9 @@ export function buildDailyOverview(
   const minuteStepsMap =
     db.getMinuteStepsByDateRange?.(win.effectiveDate, win.effectiveDate, userId) ??
     new Map<string, Array<{ ts: number; steps: number }>>();
+  const activityStart = xiaomiActivityWindowStart(win.effectiveDate);
+  const activeMinutesByDate = db.getActiveMinutesByDateRange?.(activityStart, win.effectiveDate, userId);
+  const standHoursByDate = db.getStandHoursByDateRange?.(activityStart, win.effectiveDate, userId);
   const caloriesMap = db.getCaloriesByDateRange(win.effectiveDate, win.effectiveDate, userId);
   const allRecentWorkouts = dedupeWorkoutRows(
     db.getWorkoutsByDateRange(win.baselineStart, win.effectiveDate, userId),
@@ -481,6 +489,8 @@ export function buildDailyOverview(
     stepsMap,
     todayHourlySteps: hourlyStepsMap.get(win.effectiveDate) ?? [],
     todayMinuteSteps: minuteStepsMap.get(win.effectiveDate) ?? [],
+    activeMinutesByDate,
+    standHoursByDate,
     caloriesMap,
     allRecentWorkouts,
     todayWorkouts,
@@ -506,6 +516,8 @@ export async function buildDailyOverviewAsync(
     stepsMap,
     hourlyStepsMap,
     minuteStepsMap,
+    activeMinutesByDate,
+    standHoursByDate,
     caloriesMap,
     rawAllRecentWorkouts,
   ] = await Promise.all([
@@ -528,6 +540,20 @@ export async function buildDailyOverviewAsync(
     db.getMinuteStepsByDateRange
       ? db.getMinuteStepsByDateRange(win.effectiveDate, win.effectiveDate, userId)
       : Promise.resolve(new Map<string, Array<{ ts: number; steps: number }>>()),
+    db.getActiveMinutesByDateRange
+      ? db.getActiveMinutesByDateRange(
+          xiaomiActivityWindowStart(win.effectiveDate),
+          win.effectiveDate,
+          userId,
+        )
+      : Promise.resolve(undefined),
+    db.getStandHoursByDateRange
+      ? db.getStandHoursByDateRange(
+          xiaomiActivityWindowStart(win.effectiveDate),
+          win.effectiveDate,
+          userId,
+        )
+      : Promise.resolve(undefined),
     db.getCaloriesByDateRange(win.effectiveDate, win.effectiveDate, userId),
     db.getWorkoutsByDateRange(win.baselineStart, win.effectiveDate, userId),
   ]);
@@ -608,6 +634,8 @@ export async function buildDailyOverviewAsync(
     stepsMap,
     todayHourlySteps: hourlyStepsMap.get(win.effectiveDate) ?? [],
     todayMinuteSteps: minuteStepsMap.get(win.effectiveDate) ?? [],
+    activeMinutesByDate,
+    standHoursByDate,
     caloriesMap,
     allRecentWorkouts,
     todayWorkouts,

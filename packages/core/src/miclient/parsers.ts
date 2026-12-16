@@ -26,7 +26,9 @@ import {
   SleepSession,
   SleepStage,
   SpO2Sample,
+  ActiveMinuteRecord,
   MinuteStepsRecord,
+  StandHourRecord,
   StepsRecord,
   StressSample,
   WorkoutRecord,
@@ -701,6 +703,57 @@ export function parseMinuteStepsRecords(
     }
   }
   return out.sort((a, b) => a.timestamp - b.timestamp);
+}
+
+/**
+ * Parses Mi Fitness `intensity` entries (`{ time }`, one per minute Xiaomi rated as active) into
+ * one record per minute, deduplicated across sources and floored to the minute.
+ */
+export function parseActiveMinuteRecords(entries: RawFitnessEntry[]): ActiveMinuteRecord[] {
+  const byMinute = new Map<number, ActiveMinuteRecord>();
+  for (const entry of entries) {
+    try {
+      const obj = JSON.parse(entry.value) as Record<string, unknown>;
+      const ts = numField(obj, 'time') ?? entry.time;
+      if (!isValidEpochSec(ts)) continue;
+      const minute = Math.floor(ts) - (Math.floor(ts) % 60);
+      if (byMinute.has(minute)) continue;
+      const tzOffsetMin = extractEntryTzOffsetMin(obj, entry.zoneOffset);
+      byMinute.set(minute, { timestamp: minute, ...(tzOffsetMin != null ? { tzOffsetMin } : {}) });
+    } catch {
+      // skip malformed row
+    }
+  }
+  return [...byMinute.values()].sort((a, b) => a.timestamp - b.timestamp);
+}
+
+/**
+ * Parses Mi Fitness `valid_stand` entries (`{ start_time, end_time }`, about one per hour in
+ * which the wearer stood and moved), deduplicated by start time.
+ */
+export function parseStandHourRecords(entries: RawFitnessEntry[]): StandHourRecord[] {
+  const byStart = new Map<number, StandHourRecord>();
+  for (const entry of entries) {
+    try {
+      const obj = JSON.parse(entry.value) as Record<string, unknown>;
+      const start = numField(obj, 'start_time');
+      const end = numField(obj, 'end_time');
+      if (!isValidEpochSec(start) || !isValidEpochSec(end) || end < start) continue;
+      if (end - start > 2 * 3600) continue;
+      const startTime = Math.floor(start);
+      const prev = byStart.get(startTime);
+      if (prev && prev.endTime >= Math.floor(end)) continue;
+      const tzOffsetMin = extractEntryTzOffsetMin(obj, entry.zoneOffset);
+      byStart.set(startTime, {
+        startTime,
+        endTime: Math.floor(end),
+        ...(tzOffsetMin != null ? { tzOffsetMin } : {}),
+      });
+    } catch {
+      // skip malformed row
+    }
+  }
+  return [...byStart.values()].sort((a, b) => a.startTime - b.startTime);
 }
 
 export function parseCaloriesRecords(
