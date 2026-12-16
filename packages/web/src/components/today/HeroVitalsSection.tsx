@@ -18,6 +18,7 @@ export const HeroVitalsSection = memo(function HeroVitalsSection({
   loading,
 }: HeroVitalsSectionProps) {
   const t = useCopy(lang);
+  const noHrvBand = data?.recovery.mode === 'no_hrv';
   const stepGoal = data?.stepGoal && data.stepGoal > 0 ? data.stepGoal : 8000;
 
   const recoveryColor = data ? recoveryZoneHex(data.recovery.zone) : '#71717a';
@@ -84,42 +85,78 @@ export const HeroVitalsSection = memo(function HeroVitalsSection({
         data-vitals-grid="true"
         className="grid grid-cols-2 auto-rows-fr gap-3 md:grid-cols-4 lg:col-span-5 lg:grid-cols-2"
       >
-        <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none">
-          <div>
-            <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-              <span className="flex items-center gap-1">
-                {t.hrv}
-                <InfoTip text={t.tipHrv} align="left" />
-              </span>
-              <Activity className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+        {noHrvBand ? (
+          // Bands without HRV: show overnight breathing rate (a no-HRV Recovery input) in
+          // place of an HRV tile that would never fill in.
+          <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none">
+            <div>
+              <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+                <span className="flex items-center gap-1">
+                  {t.breathContrib}
+                  <InfoTip text={t.tipBreathDetail} align="left" />
+                </span>
+                <Wind className="h-4 w-4 text-sky-500 dark:text-sky-400" />
+              </div>
+              <div className="mt-2.5 flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-2xl font-bold leading-none text-zinc-900 dark:text-zinc-50">
+                  {data?.sleep.breathRate != null ? data.sleep.breathRate : '—'}
+                </span>
+                {data?.sleep.breathRate != null && (
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400">{t.breathUnit}</span>
+                )}
+              </div>
             </div>
-            <div className="mt-2.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-2xl font-bold leading-none text-zinc-900 dark:text-zinc-50">
-                {data?.hrvMs != null ? data.hrvMs : '—'}
-              </span>
-              {data?.hrvMs != null && (
-                <span className="text-xs text-zinc-500 dark:text-zinc-400">ms</span>
+            <div className="mt-2 text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+              {data?.recovery.breathBaseline != null ? (
+                <span>
+                  {t.baseline}{' '}
+                  <span className="whitespace-nowrap">
+                    {data.recovery.breathBaseline} {t.breathUnit}
+                  </span>
+                </span>
+              ) : (
+                <span>—</span>
               )}
             </div>
           </div>
-          <div className="mt-2 text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
-            {data?.recovery.hrvDeltaPct != null ? (
-              <span
-                className={
-                  data.recovery.hrvDeltaPct >= 0
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-rose-600 dark:text-rose-400'
-                }
-              >
-                {data.recovery.hrvDeltaPct >= 0 ? '+' : ''}
-                {data.recovery.hrvDeltaPct}% · {t.baseline}{' '}
-                <span className="whitespace-nowrap">{data.recovery.hrvBaseline?.mean} ms</span>
-              </span>
-            ) : (
-              <span>—</span>
-            )}
+        ) : (
+          <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none">
+            <div>
+              <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+                <span className="flex items-center gap-1">
+                  {t.hrv}
+                  <InfoTip text={t.tipHrv} align="left" />
+                </span>
+                <Activity className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              </div>
+              <div className="mt-2.5 flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-2xl font-bold leading-none text-zinc-900 dark:text-zinc-50">
+                  {data?.hrvMs != null ? data.hrvMs : '—'}
+                </span>
+                {data?.hrvMs != null && (
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400">ms</span>
+                )}
+              </div>
+            </div>
+            <div className="mt-2 text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+              {data?.recovery.hrvDeltaPct != null ? (
+                <span
+                  className={
+                    data.recovery.hrvDeltaPct >= 0
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-rose-600 dark:text-rose-400'
+                  }
+                >
+                  {data.recovery.hrvDeltaPct >= 0 ? '+' : ''}
+                  {data.recovery.hrvDeltaPct}% · {t.baseline}{' '}
+                  <span className="whitespace-nowrap">{data.recovery.hrvBaseline?.mean} ms</span>
+                </span>
+              ) : (
+                <span>—</span>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none">
           <div>

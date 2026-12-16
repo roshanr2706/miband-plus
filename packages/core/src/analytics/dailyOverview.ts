@@ -17,6 +17,7 @@ import {
   extractEpisodeTzOffsetMin,
   extractHrvFromPrimaryEpisode,
   extractOvernightBreathRate,
+  resolveRecoveryHrDipPct,
   extractSleepEnvelopeIntervalsForDate,
   extractSleepIntervalsForDate,
   findMissingRhrDateSpans,
@@ -232,6 +233,9 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     baselineHrvValues,
     baselineRhrValues,
     jetLagProtection: travelStatus.active,
+    breathRate: extractOvernightBreathRate(primaryEpisode),
+    baselineBreathRates,
+    hrDipPct: resolveRecoveryHrDipPct(primaryEpisode, yHr, todayHr),
   });
 
   const healthMonitor = calculateHealthMonitor({

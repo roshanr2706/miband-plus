@@ -78,7 +78,7 @@ describe('Server active minutes and stand hours (schema v8)', () => {
       .get() as { value: string } | undefined;
     inspect.close();
     expect(tables.sort()).toEqual(['active_minutes', 'stand_hours']);
-    expect(ver?.value).toBe('8');
+    expect(ver?.value).toBe('9');
   });
 
   it('stores, reads back, prunes and clears active minutes and stand hours', () => {

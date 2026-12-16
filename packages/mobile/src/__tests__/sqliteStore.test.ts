@@ -117,8 +117,8 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     expect(runCalls.some((r) => r.sql.includes("VALUES ('schema_version'"))).toBe(true);
   });
 
-  it('skips DDL statements on cold boot when schema_version is already current (v8)', async () => {
-    const { mockSqlite, executed, runCalls } = createAndroidStrictMockSqlite({ schemaVersion: '8' });
+  it('skips DDL statements on cold boot when schema_version is already current (v9)', async () => {
+    const { mockSqlite, executed, runCalls } = createAndroidStrictMockSqlite({ schemaVersion: '9' });
     const store = new CapacitorSqliteHealthStore(mockSqlite);
 
     await expect(store.init()).resolves.toBeUndefined();
@@ -149,6 +149,7 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     expect(queried.some((q) => /PRAGMA table_info\(sleep_sessions\)/i.test(q))).toBe(true);
     expect(queried.some((q) => /PRAGMA table_info\(workouts\)/i.test(q))).toBe(true);
     expect(executed.some((s) => /ALTER TABLE sleep_sessions ADD COLUMN tz_offset_min INTEGER/i.test(s))).toBe(true);
+    expect(executed.some((s) => /ALTER TABLE sleep_sessions ADD COLUMN rest_hr INTEGER/i.test(s))).toBe(true);
     expect(executed.some((s) => /ALTER TABLE workouts ADD COLUMN elevation_gain_m REAL/i.test(s))).toBe(true);
     expect(executed.some((s) => /ALTER TABLE workouts ADD COLUMN elevation_loss_m REAL/i.test(s))).toBe(true);
     expect(executed.some((s) => /ALTER TABLE workouts ADD COLUMN aerobic_effect REAL/i.test(s))).toBe(true);
@@ -162,12 +163,12 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     expect(executed.some((s) => /CREATE TABLE IF NOT EXISTS steps_minute/i.test(s))).toBe(true);
     expect(
       runCalls.some(
-        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('8'),
+        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('9'),
       ),
     ).toBe(true);
   });
 
-  it('upgrades a v6 database to v8 by creating steps_minute, active_minutes and stand_hours', async () => {
+  it('upgrades a v6 database to v9 by creating steps_minute, active_minutes and stand_hours', async () => {
     const { mockSqlite, executed, runCalls } = createAndroidStrictMockSqlite({ schemaVersion: '6' });
     const store = new CapacitorSqliteHealthStore(mockSqlite);
 
@@ -182,7 +183,7 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     ).toBe(true);
     expect(
       runCalls.some(
-        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('8'),
+        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('9'),
       ),
     ).toBe(true);
   });

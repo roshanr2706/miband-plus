@@ -16,6 +16,7 @@ import { type CardioFitnessResult, evaluateWorkoutVo2Detailed } from './fitness.
 import type { HealthMonitorResult } from './healthMonitor.js';
 import type { HrvStatusResult, RecoveryResult } from './recovery.js';
 import {
+  calculateOvernightHrDip,
   clipOverlappingDurationMin,
   groupSleepEpisodes,
   type SleepAnalysisResult,
@@ -104,6 +105,11 @@ export interface TrendPoint {
 
 export interface TrendsResponse {
   days: number;
+  /**
+   * True when any night in the loaded range (period plus its 60-day baselines) has overnight
+   * HRV. False for bands that do not record HRV; the UI then hides HRV charts.
+   */
+  hasHrv?: boolean;
   hrvBaselineMean: number | null;
   hrvBaselineStd: number | null;
   hrvStatus?: HrvStatusResult | null;
@@ -295,6 +301,27 @@ export function getOvernightEpisodeAvgHr(sessions: StoredSleepRow[]): number | n
   return null;
 }
 
+/**
+ * Resting HR of the night from the sessions' stored `restHr` (lowest steady 15-minute stretch of
+ * sleeping HR, see `calculateSleepRestingHr`). Uses the same episode choice as
+ * `getOvernightEpisodeAvgHr` (longest overnight episode of at least 3 hours, split nights
+ * included) and takes the lowest valid value among that episode's sessions.
+ */
+export function getOvernightEpisodeRestHr(sessions: StoredSleepRow[]): number | null {
+  const episodes = groupSleepEpisodes(sessions)
+    .map((ep) => ({ ep, totalMin: clipOverlappingDurationMin(ep) }))
+    .filter((x) => x.totalMin >= 180)
+    .sort((a, b) => b.totalMin - a.totalMin);
+  for (const { ep } of episodes) {
+    let best: number | null = null;
+    for (const s of ep) {
+      if (isValidPhysiologicalRhr(s.restHr) && (best == null || s.restHr < best)) best = s.restHr;
+    }
+    if (best != null) return best;
+  }
+  return null;
+}
+
 export function groupSleepRowsByDate(sleepRows: StoredSleepRow[]): Map<string, StoredSleepRow[]> {
   // Deduplicate and merge split-night episodes across ALL rows first so split nights
   // crossing midnight (or cross-midnight duplicate streams) stay unified under their wake date.
@@ -387,6 +414,7 @@ export function findMissingRhrDateSpans(
   for (const d of baselineDates) {
     if (d >= hrFetchStart) continue;
     if (isValidPhysiologicalRhr(rhrMap.get(d))) continue;
+    if (isValidPhysiologicalRhr(getOvernightEpisodeRestHr(sleepByDate.get(d) ?? []))) continue;
     if (isValidPhysiologicalRhr(getOvernightEpisodeAvgHr(sleepByDate.get(d) ?? []))) continue;
     missing.push(d);
   }
@@ -463,6 +491,13 @@ export function summarizeXiaomiActivity(
   };
 }
 
+/**
+ * Resting HR (bpm) for `date`, first available of:
+ * 1. the band's own resting HR for that date;
+ * 2. the night's stored sleep resting HR (lowest steady 15-minute stretch, `getOvernightEpisodeRestHr`);
+ * 3. the night's average sleeping HR (bands whose HR is too sparse for 2);
+ * 4. the 10th percentile of the day's per-minute HR when it spans at least 6 hours.
+ */
 export function resolveRestingHr(
   date: string,
   explicitRhrMap: Map<string, number>,
@@ -471,6 +506,9 @@ export function resolveRestingHr(
 ): number | null {
   const explicit = explicitRhrMap.get(date);
   if (isValidPhysiologicalRhr(explicit)) return explicit;
+  // Band sends no resting HR: lowest steady 15-minute stretch of the night's sleeping HR.
+  const sleepRestHr = getOvernightEpisodeRestHr(sessions);
+  if (isValidPhysiologicalRhr(sleepRestHr)) return sleepRestHr;
   // Pick the longest overnight sleep episode (>= 3h total, including split nights) with valid average HR.
   const overnightHr = getOvernightEpisodeAvgHr(sessions);
   if (isValidPhysiologicalRhr(overnightHr)) {
@@ -676,6 +714,21 @@ export function collectDailyTzOffsets(
     }
   }
   return out;
+}
+
+/**
+ * Heart-rate low point timing (% of the night) used by the no-HRV recovery formula. Uses the
+ * primary overnight episode only, with the previous day's and the day's HR so a night that
+ * starts before midnight is covered. Shared by Today and Trends so both score it the same.
+ */
+export function resolveRecoveryHrDipPct(
+  primaryEpisode: StoredSleepRow[] | null | undefined,
+  prevDayHr: HeartRateSample[],
+  dayHr: HeartRateSample[],
+): number | null {
+  if (!primaryEpisode || primaryEpisode.length === 0) return null;
+  const win = getEpisodeWindow(primaryEpisode);
+  return calculateOvernightHrDip([...prevDayHr, ...dayHr], win.startTime, win.endTime)?.nadirPct ?? null;
 }
 
 export function extractOvernightBreathRate(

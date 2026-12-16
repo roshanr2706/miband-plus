@@ -346,6 +346,11 @@ export class PulseDatabase implements PulseDataReader {
     this.metrics.clearHealthMetrics(userId);
   }
 
+  /** Fills missing per-night sleep resting HR from stored heart rate (also runs after each sync). */
+  fillSleepRestHr(userId = DEFAULT_USER_ID, nowSec?: number): number {
+    return this.metrics.fillSleepRestHr(userId, nowSec);
+  }
+
   pruneOldMetrics(cutoffDate: string, userId = DEFAULT_USER_ID): number {
     return this.metrics.pruneOldMetrics(cutoffDate, userId);
   }

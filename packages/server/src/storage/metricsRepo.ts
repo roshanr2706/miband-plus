@@ -18,6 +18,7 @@ import {
   type HeartRateSample,
   mapSleepRow,
   mapWorkoutRow,
+  resolveSleepRestHrForStorage,
   type MiCredentials,
   type MinuteStepsRecord,
   type RawSleepSqlRow,
@@ -268,9 +269,48 @@ export class MetricsRepository {
       this.upsertTableInTx(SERVER_UPSERTS.workouts.singleRowSql, batch.workouts, userId, (w) =>
         encodeWorkoutParams(w, timeZone),
       );
+      this.fillSleepRestHrInTx(userId, Math.floor(Date.now() / 1000));
       this.kv.setUserKv(userId, 'sync_status', JSON.stringify(doneStatus));
     });
     this.onMutate(userId);
+  }
+
+  /**
+   * Fills `sleep_sessions.rest_hr` for sessions that have none yet, from the stored heart rate
+   * inside each session (see `resolveSleepRestHrForStorage`). Sessions whose heart rate may still
+   * be syncing stay `NULL` and are retried on the next sync. Returns the number of rows updated.
+   */
+  fillSleepRestHr(userId = DEFAULT_USER_ID, nowSec = Math.floor(Date.now() / 1000)): number {
+    let updated = 0;
+    this.kv.runInTransaction(() => {
+      updated = this.fillSleepRestHrInTx(userId, nowSec);
+    });
+    if (updated > 0) this.onMutate(userId);
+    return updated;
+  }
+
+  private fillSleepRestHrInTx(userId: string, nowSec: number): number {
+    const pending = this.db
+      .prepare('SELECT start_ts, end_ts FROM sleep_sessions WHERE user_id = ? AND rest_hr IS NULL')
+      .all(userId) as Array<{ start_ts: number; end_ts: number }>;
+    if (pending.length === 0) return 0;
+    const hrStmt = this.db.prepare(
+      'SELECT ts, bpm FROM heart_rate_samples WHERE user_id = ? AND ts >= ? AND ts < ? ORDER BY ts ASC',
+    );
+    const updateStmt = this.db.prepare(
+      'UPDATE sleep_sessions SET rest_hr = ? WHERE user_id = ? AND start_ts = ?',
+    );
+    let updated = 0;
+    for (const row of pending) {
+      const hr = (
+        hrStmt.all(userId, row.start_ts, row.end_ts) as Array<{ ts: number; bpm: number }>
+      ).map((r) => ({ timestamp: Number(r.ts), bpm: Number(r.bpm) }));
+      const value = resolveSleepRestHrForStorage(hr, row.start_ts, row.end_ts, nowSec);
+      if (value == null) continue;
+      updateStmt.run(value, userId, row.start_ts);
+      updated++;
+    }
+    return updated;
   }
 
   /**
@@ -367,7 +407,7 @@ export class MetricsRepository {
       .prepare(
         `SELECT start_ts, end_ts, date, duration_min, deep_min, light_min, rem_min, awake_min,
                 efficiency, stages_json, avg_hrv, min_hrv, max_hrv, hrv_ts, avg_hr,
-                in_bed_start_ts, in_bed_end_ts, breath_rate, breath_quality, tz_offset_min
+                in_bed_start_ts, in_bed_end_ts, breath_rate, breath_quality, tz_offset_min, rest_hr
          FROM sleep_sessions WHERE user_id = ? AND date >= ? AND date <= ? ORDER BY date ASC, start_ts ASC`,
       )
       .all(userId, startDate, endDate) as unknown as RawSleepSqlRow[];
