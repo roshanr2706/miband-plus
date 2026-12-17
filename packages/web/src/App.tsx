@@ -860,6 +860,7 @@ export function App() {
                       loading={trendsLoading}
                       onChangeDays={setTrendDays}
                       onSaveActivityLabel={handleSaveActivityLabel}
+                      api={api}
                     />
                   </Suspense>
                 </ErrorBoundary>

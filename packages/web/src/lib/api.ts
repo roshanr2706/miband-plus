@@ -4,6 +4,7 @@ import { getLocalApiAdapter } from './localAdapter';
 import {
   AccountInfoResponse,
   AuthUser,
+  BodyAgeResponse,
   DailyOverview,
   FamilyMemberSummary,
   HabitsResponse,
@@ -183,6 +184,10 @@ export class PulseApiClient {
 
   getWeeklyPlan(signal?: AbortSignal): Promise<WeeklyPlanResponse> {
     return this.request('/api/weekly-plan', signal ? { signal } : {});
+  }
+
+  getBodyAge(signal?: AbortSignal): Promise<BodyAgeResponse> {
+    return this.request('/api/body-age', signal ? { signal } : {});
   }
 
   getMiStatus(signal?: AbortSignal): Promise<MiStatusResponse> {

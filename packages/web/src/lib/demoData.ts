@@ -1,5 +1,6 @@
 import {
   type ActivityLabel,
+  buildBodyAge,
   buildDailyOverview,
   buildHabitsResponse,
   buildTrends,
@@ -780,6 +781,10 @@ export async function demoApiRequest<T>(path: string, init: RequestInit = {}): P
 
   if (pathname === '/api/weekly-plan' && method === 'GET') {
     return buildWeeklyPlan(getDemoReader(active, todayIso), todayIso, 'default', timeZone) as T;
+  }
+
+  if (pathname === '/api/body-age' && method === 'GET') {
+    return buildBodyAge(getDemoReader(active, todayIso), todayIso, 'default', timeZone) as T;
   }
 
   if (pathname === '/api/mi/status' && method === 'GET') {

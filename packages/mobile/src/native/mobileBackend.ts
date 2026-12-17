@@ -1,6 +1,8 @@
 import { Capacitor } from '@capacitor/core';
 import {
   ALL_MI_REGIONS,
+  type BodyAgeResponse,
+  buildBodyAgeAsync,
   buildDailyOverviewAsync,
   buildHabitsResponseAsync,
   buildTrendsAsync,
@@ -126,7 +128,7 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
   // (Today / Activity / Trends) or revisiting dates is instant without re-querying SQLite.
   const MAX_ANALYTICS_CACHE = 16;
   let dataVersion = 0;
-  const analyticsCache = new Map<string, DailyOverview | TrendsResponse | HabitsResponse | WeeklyPlanResponse>();
+  const analyticsCache = new Map<string, DailyOverview | TrendsResponse | HabitsResponse | WeeklyPlanResponse | BodyAgeResponse>();
   const invalidateAnalyticsCache = () => {
     dataVersion += 1;
     analyticsCache.clear();
@@ -135,7 +137,7 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
     invalidateAnalyticsCache();
   });
 
-  async function getOrComputeAnalytics<R extends DailyOverview | TrendsResponse | HabitsResponse | WeeklyPlanResponse>(
+  async function getOrComputeAnalytics<R extends DailyOverview | TrendsResponse | HabitsResponse | WeeklyPlanResponse | BodyAgeResponse>(
     cacheKey: string,
     compute: () => Promise<R>,
   ): Promise<R> {
@@ -311,6 +313,13 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
       if (method === 'GET' && path === '/api/weekly-plan') {
         return (await getOrComputeAnalytics(`weekly:${today}:${hourBucket}:${timeZone}`, () =>
           buildWeeklyPlanAsync(store, today, 'default', timeZone),
+        )) as T;
+      }
+
+      // --- Body age ---
+      if (method === 'GET' && path === '/api/body-age') {
+        return (await getOrComputeAnalytics(`bodyage:${today}:${timeZone}`, () =>
+          buildBodyAgeAsync(store, today, 'default', timeZone),
         )) as T;
       }
 
