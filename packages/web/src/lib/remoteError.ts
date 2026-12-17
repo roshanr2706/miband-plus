@@ -3,7 +3,7 @@ import { copy, type Lang } from './i18n';
 
 /** Chinese, Japanese and Korean characters (incl. full-width punctuation). */
 export const CJK_RE =
-  /[⺀-⿟　-ヿ㄀-ㇿ㐀-䶿一-鿿가-힯豈-﫿＀-￯]/;
+  /[\u2E80-\u2FDF\u3000-\u30FF\u3100-\u31FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/;
 
 export function hasCjk(text: string | null | undefined): boolean {
   return !!text && CJK_RE.test(text);
