@@ -33,6 +33,16 @@ export function getLanguageMeta(lang: Lang): LanguageOption {
   return SUPPORTED_LANGUAGES.find((item) => item.code === lang) ?? SUPPORTED_LANGUAGES[0];
 }
 
+/**
+ * Name of a language as shown in the language menus. Chinese UIs show each language in its own
+ * script; the English UI names every language in English so no Chinese appears in it.
+ */
+export function languageLabel(option: LanguageOption, uiLang: Lang): string {
+  if (uiLang !== 'en') return option.nativeLabel;
+  const t = copy.en;
+  return option.code === 'zh-TW' ? t.languageNameZhTw : option.code === 'zh-CN' ? t.languageNameZhCn : option.nativeLabel;
+}
+
 export function isChineseLang(lang: Lang): boolean {
   return lang === 'zh-TW' || lang === 'zh-CN';
 }

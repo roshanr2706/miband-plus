@@ -18,6 +18,7 @@ import {
 import { IS_DEMO_MODE } from '../../lib/demoMode';
 import { copy, type Lang } from '../../lib/i18n';
 import type { LocalApiAdapter } from '../../lib/localAdapter';
+import { displayRemoteError } from '../../lib/remoteError';
 
 interface AppUpdateAndPrivacyCardProps {
   lang: Lang;
@@ -124,7 +125,7 @@ export function AppUpdateAndPrivacyCard({
 
       {updateError && (
         <div className="mt-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
-          {updateError}
+          {displayRemoteError(updateError, lang)}
         </div>
       )}
 

@@ -9,6 +9,7 @@ import {
   type MobileSyncState,
 } from '../../lib/localAdapter';
 import { type BeforeInstallPromptEvent, InstallBanner } from '../InstallBanner';
+import { displayRemoteError } from '../../lib/remoteError';
 
 interface StatusBannersProps {
   lang: Lang;
@@ -69,7 +70,7 @@ export function StatusBanners({
           role="alert"
           className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-700 dark:border-rose-400/25 dark:text-rose-300"
         >
-          <span className="min-w-0 break-words leading-snug">{actionError}</span>
+          <span className="min-w-0 break-words leading-snug">{displayRemoteError(actionError, lang)}</span>
           <button
             type="button"
             aria-label={t.dismiss}

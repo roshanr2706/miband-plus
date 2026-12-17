@@ -1,4 +1,25 @@
 import { Component, ErrorInfo, ReactNode } from 'react';
+import { resolveInitialLang } from '../lib/connection';
+import type { Lang } from '../lib/i18n';
+import { displayRemoteError } from '../lib/remoteError';
+
+const FALLBACK_TEXT: Record<Lang, { title: string; desc: string; reload: string }> = {
+  en: {
+    title: 'Something went wrong',
+    desc: 'The app encountered an unexpected error while rendering this view.',
+    reload: 'Reload App',
+  },
+  'zh-TW': {
+    title: '畫面發生未預期的錯誤',
+    desc: '應用程式暫時無法顯示此畫面，請重新載入再試一次。',
+    reload: '重新載入',
+  },
+  'zh-CN': {
+    title: '页面发生未预期的错误',
+    desc: '应用暂时无法显示此页面，请重新加载再试一次。',
+    reload: '重新加载',
+  },
+};
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -35,47 +56,23 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return this.props.children;
     }
 
-    let savedLang: string | null = null;
-    try {
-      savedLang = typeof localStorage !== 'undefined' ? localStorage.getItem('miband_pulse_lang_v1') : null;
-    } catch {
-      savedLang = null;
-    }
-    const rawLang = (
-      savedLang ||
-      (typeof navigator !== 'undefined' ? navigator.language : 'en')
-    )
-      .toLowerCase()
-      .replace(/_/g, '-');
-    const isZhCn =
-      rawLang === 'zh-cn' ||
-      rawLang.startsWith('zh-cn-') ||
-      rawLang === 'zh-sg' ||
-      rawLang.startsWith('zh-sg-') ||
-      rawLang === 'zh-hans' ||
-      rawLang.startsWith('zh-hans-');
-    const isZhTw = !isZhCn && rawLang.startsWith('zh');
-
-    const title = isZhCn
-      ? '页面发生未预期的错误'
-      : isZhTw
-        ? '畫面發生未預期的錯誤'
-        : 'Something went wrong';
-    const desc = isZhCn
-      ? '应用暂时无法显示此页面，请重新加载再试一次。'
-      : isZhTw
-        ? '應用程式暫時無法顯示此畫面，請重新載入再試一次。'
-        : 'The app encountered an unexpected error while rendering this view.';
-    const reloadLabel = isZhCn ? '重新加载' : isZhTw ? '重新載入' : 'Reload App';
+    // Same choice as the app (URL ?lang=, saved choice, then browser), so an English app never
+    // shows a Chinese error page. Strings stay inline: locale chunks may not have loaded.
+    const lang = resolveInitialLang();
+    const text = FALLBACK_TEXT[lang];
+    const title = text.title;
+    const desc = text.desc;
+    const reloadLabel = text.reload;
+    const message = displayRemoteError(this.state.message, lang);
 
     return (
       <div className="flex min-h-screen items-center justify-center bg-zinc-100 p-6 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
         <div className="w-full max-w-md space-y-4 rounded-2xl border border-zinc-200 bg-white p-6 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
           <h1 className="text-lg font-semibold">{title}</h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">{desc}</p>
-          {this.state.message && (
+          {message && (
             <p className="text-xs font-mono text-rose-600 dark:text-rose-400 bg-rose-500/10 rounded-lg px-3 py-2 break-words">
-              {this.state.message}
+              {message}
             </p>
           )}
           <button

@@ -5,6 +5,7 @@ import { CaloriesTrendChart } from './charts/CaloriesTrendChart';
 import { InfoTip } from './InfoTip';
 import { DayRangeToggle } from './ui';
 import { WorkoutsCard } from './WorkoutsCard';
+import { formatNumber } from '../lib/format';
 
 interface ActivityViewProps {
   lang: Lang;
@@ -424,13 +425,13 @@ export function ActivityView({
             </h3>
             {Number.isFinite(trends?.avgActiveCalories) && (
               <span className="shrink-0 text-[11px] font-medium tabular-nums text-amber-600 dark:text-amber-400">
-                {t.avgDailyActiveLabel} {(trends!.avgActiveCalories as number).toLocaleString()} kcal
+                {t.avgDailyActiveLabel} {formatNumber(trends!.avgActiveCalories as number)} kcal
                 {Number.isFinite(trends?.bmrCalories) && (
                   <span className="ml-1.5 text-zinc-500 dark:text-zinc-400">
                     · {t.estTotalShort} ≈{' '}
-                    {(
-                      (trends!.avgActiveCalories as number) + (trends!.bmrCalories as number)
-                    ).toLocaleString()}{' '}
+                    {formatNumber(
+                      (trends!.avgActiveCalories as number) + (trends!.bmrCalories as number),
+                    )}{' '}
                     kcal
                   </span>
                 )}

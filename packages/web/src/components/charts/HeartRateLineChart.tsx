@@ -16,6 +16,7 @@ import {
   useChartWidth,
   useDismissOutside,
 } from './chartUtils';
+import { formatNumber } from '../../lib/format';
 
 interface HrChartProps {
   series: Array<{ ts: number; bpm: number }>;
@@ -166,7 +167,7 @@ export const HeartRateLineChart = memo(function HeartRateLineChart({
             <>
               <span className="mx-1.5 text-zinc-300 dark:text-zinc-600">·</span>
               <strong className="text-amber-600 dark:text-amber-400">
-                {activeStepBucket.steps.toLocaleString()} {stepsUnitLabel}
+                {formatNumber(activeStepBucket.steps)} {stepsUnitLabel}
               </strong>
             </>
           )}

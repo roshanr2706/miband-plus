@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, RefreshCw, Sliders } from 'lucide-react';
 import { ApiAuthError, type PulseApiClient } from '../../lib/api';
 import { IS_DEMO_MODE } from '../../lib/demoMode';
-import { copy, isSupportedLang, type Lang, SUPPORTED_LANGUAGES } from '../../lib/i18n';
+import { copy, isSupportedLang, type Lang, languageLabel, SUPPORTED_LANGUAGES } from '../../lib/i18n';
 import type { UserProfileSettings } from '../../lib/types';
+import { formatNumber } from '../../lib/format';
+import { displayRemoteError } from '../../lib/remoteError';
 
 interface ProfileSettingsCardProps {
   lang: Lang;
@@ -138,7 +140,7 @@ export function ProfileSettingsCard({
 
       {profileError && (
         <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
-          {profileError}
+          {displayRemoteError(profileError, lang)}
         </div>
       )}
 
@@ -373,7 +375,7 @@ export function ProfileSettingsCard({
             >
               {Array.from({ length: 35 }, (_, idx) => 3000 + idx * 500).map((n) => (
                 <option key={n} value={n}>
-                  {n.toLocaleString()} {t.stepsUnit}
+                  {formatNumber(n)} {t.stepsUnit}
                 </option>
               ))}
             </select>
@@ -402,7 +404,7 @@ export function ProfileSettingsCard({
             >
               {SUPPORTED_LANGUAGES.map((opt) => (
                 <option key={opt.code} value={opt.code}>
-                  {opt.nativeLabel}
+                  {languageLabel(opt, lang)}
                 </option>
               ))}
             </select>

@@ -5,6 +5,7 @@ import type { DailyOverview } from '../../lib/types';
 import { recoveryZoneHex } from '../../lib/zones';
 import { GaugeRing } from '../GaugeRing';
 import { InfoTip } from '../InfoTip';
+import { formatNumber } from '../../lib/format';
 
 interface HeroVitalsSectionProps {
   lang: Lang;
@@ -192,11 +193,11 @@ export const HeroVitalsSection = memo(function HeroVitalsSection({
             </div>
             <div className="mt-2.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 tabular-nums">
               <span className="text-2xl font-bold leading-none text-zinc-900 dark:text-zinc-50">
-                {data ? data.steps.toLocaleString() : '—'}
+                {data ? formatNumber(data.steps) : '—'}
               </span>
               {data && (
                 <span className="whitespace-nowrap text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                  / {stepGoal.toLocaleString()}
+                  / {formatNumber(stepGoal)}
                 </span>
               )}
             </div>
@@ -220,7 +221,7 @@ export const HeroVitalsSection = memo(function HeroVitalsSection({
                   ) : (
                     <span className="text-amber-600 dark:text-amber-400">
                       {Math.round((data.steps / stepGoal) * 100)}% ·{' '}
-                      {t.stepGoalRemaining.replace('{n}', (stepGoal - data.steps).toLocaleString())}
+                      {t.stepGoalRemaining.replace('{n}', formatNumber(stepGoal - data.steps))}
                     </span>
                   )}
                 </div>

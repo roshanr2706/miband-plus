@@ -10,6 +10,7 @@ import {
   localizeSportName,
   sportVisual,
 } from './workoutMeta';
+import { formatNumber } from '../../lib/format';
 
 interface WorkoutRowProps {
   workout: WorkoutSummary;
@@ -31,6 +32,8 @@ export const WorkoutRow = memo(function WorkoutRow({
   const t = useCopy(lang);
   const { Icon, badgeCls } = sportVisual(w.sportKey, w.category);
   const sportName = localizeSportName(w.sportKey, w.category, lang);
+  // ASCII-only id: row keys include the raw sport key, which can be Chinese.
+  const detailsId = `workout-details-${Array.from(rowKey, (c) => (/[A-Za-z0-9_-]/.test(c) ? c : c.codePointAt(0)!.toString(36))).join('')}`;
   const isRide = /(rid|cycl|spin)/i.test(`${w.sportKey} ${w.category}`);
   const avgSpeedKmh =
     w.distanceM != null &&
@@ -113,7 +116,7 @@ export const WorkoutRow = memo(function WorkoutRow({
     detailItems.push({
       key: 'steps',
       label: t.workoutStepsLabel,
-      value: w.steps.toLocaleString(),
+      value: formatNumber(w.steps),
     });
   }
   if (w.maxSpeedKmh != null && w.maxSpeedKmh > 0) {
@@ -141,7 +144,7 @@ export const WorkoutRow = memo(function WorkoutRow({
         type="button"
         onClick={() => onToggleExpand(rowKey)}
         aria-expanded={isExpanded}
-        aria-controls={`workout-details-${rowKey}`}
+        aria-controls={detailsId}
         aria-label={`${sportName} ${timeText} — ${isExpanded ? t.workoutDetailsCollapse : t.workoutDetailsExpand}`}
         className={`shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg border border-zinc-200/80 bg-white/80 px-2 text-[11px] font-medium text-zinc-600 transition hover:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 ${extraCls}`}
       >
@@ -273,7 +276,7 @@ export const WorkoutRow = memo(function WorkoutRow({
 
       {isExpanded && hasExpandableDetails && (
         <div
-          id={`workout-details-${rowKey}`}
+          id={detailsId}
           className="mt-2.5 space-y-2.5 border-t border-zinc-200/80 pt-2.5 dark:border-white/8"
         >
           {totalZoneSec > 0 && (

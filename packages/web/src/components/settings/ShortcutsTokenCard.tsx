@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Copy, Eye, EyeOff, RefreshCw, Smartphone } from 'lucide-react';
 import { ApiAuthError, type PulseApiClient } from '../../lib/api';
 import { copy, type Lang } from '../../lib/i18n';
+import { displayRemoteError } from '../../lib/remoteError';
 
 interface ShortcutsTokenCardProps {
   lang: Lang;
@@ -109,7 +110,7 @@ export function ShortcutsTokenCard({
 
       {shortcutsError && (
         <div className="mt-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
-          {shortcutsError}
+          {displayRemoteError(shortcutsError, lang)}
         </div>
       )}
 

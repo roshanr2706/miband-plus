@@ -9,6 +9,7 @@ import {
   formatDurationSec,
   type SportFilterKey,
 } from './workouts/workoutMeta';
+import { formatNumber } from '../lib/format';
 
 const PAGE_SIZE = 5;
 
@@ -172,7 +173,7 @@ export const WorkoutsCard = memo(function WorkoutsCard({
             </div>
             <div className="mt-1.5 flex items-baseline gap-1 whitespace-nowrap tabular-nums">
               <span className="text-base font-bold leading-none text-amber-600 dark:text-amber-400 sm:text-xl">
-                {Math.round(totalKcal).toLocaleString()}
+                {formatNumber(Math.round(totalKcal))}
               </span>
               <span className="text-[10px] font-medium text-zinc-500">kcal</span>
             </div>

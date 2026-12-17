@@ -4,6 +4,7 @@ import { type Lang, useCopy } from '../../lib/i18n';
 import type { DailyOverview } from '../../lib/types';
 import { InfoTip } from '../InfoTip';
 import { Card } from '../ui';
+import { formatNumber } from '../../lib/format';
 
 interface DailyBurnCardProps {
   lang: Lang;
@@ -52,7 +53,7 @@ export const DailyBurnCard = memo(function DailyBurnCard({
             </div>
             <div className="mt-1.5 flex flex-wrap items-baseline gap-1 tabular-nums">
               <span className="text-base font-bold leading-none text-amber-600 dark:text-amber-400 sm:text-xl">
-                {(data.activeCalories ?? 0).toLocaleString()}
+                {formatNumber(data.activeCalories ?? 0)}
               </span>
               <span className="text-[10px] font-medium text-zinc-500">kcal</span>
             </div>
@@ -63,7 +64,7 @@ export const DailyBurnCard = memo(function DailyBurnCard({
             </div>
             <div className="mt-1.5 flex flex-wrap items-baseline gap-1 tabular-nums">
               <span className="text-base font-bold leading-none text-zinc-800 dark:text-zinc-200 sm:text-xl">
-                {data.bmrCalories.toLocaleString()}
+                {formatNumber(data.bmrCalories)}
               </span>
               <span className="text-[10px] font-medium text-zinc-500">kcal</span>
             </div>
@@ -74,7 +75,7 @@ export const DailyBurnCard = memo(function DailyBurnCard({
             </div>
             <div className="mt-1.5 flex flex-wrap items-baseline gap-1 tabular-nums">
               <span className="text-base font-bold leading-none text-emerald-600 dark:text-emerald-400 sm:text-xl">
-                {data.totalCalories.toLocaleString()}
+                {formatNumber(data.totalCalories)}
               </span>
               <span className="text-[10px] font-medium text-zinc-500">kcal</span>
             </div>
@@ -86,7 +87,7 @@ export const DailyBurnCard = memo(function DailyBurnCard({
             {t.activeCaloriesLabel}:
           </span>
           <span className="text-2xl font-bold leading-none text-amber-600 dark:text-amber-400">
-            {(data.activeCalories ?? 0).toLocaleString()}
+            {formatNumber(data.activeCalories ?? 0)}
           </span>
           <span className="text-xs font-medium text-zinc-500">kcal</span>
         </div>
