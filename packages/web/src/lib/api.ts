@@ -276,12 +276,14 @@ export class PulseApiClient {
     return this.request('/api/settings');
   }
 
-  /** Confirms, retypes or dismisses a detected activity. */
+  /** Saves a detected activity's type, effort and note, or dismisses it. */
   saveActivityLabel(choice: {
     startTime: number;
     endTime: number;
     kind?: string | null;
     dismissed?: boolean;
+    effort?: number | null;
+    note?: string | null;
   }): Promise<{ ok: boolean }> {
     return this.request('/api/activities/label', {
       method: 'PUT',

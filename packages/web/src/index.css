@@ -405,7 +405,23 @@
   }
 }
 
+/* Activity detail sheet slides up from the bottom. */
+.pulse-sheet {
+  animation: pulse-sheet 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes pulse-sheet {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .pulse-sheet,
   .pulse-grow,
   .pulse-orb__spin,
   .pulse-orb__breathe,
