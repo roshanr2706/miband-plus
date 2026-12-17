@@ -11,6 +11,7 @@ import {
 import { calculateCardioFitness } from './fitness.js';
 import { calculateSleepRegularity, dedupeStoredSleepRows } from './sleep.js';
 import { buildTrends, buildTrendsAsync } from './trends.js';
+import { clamp, mean, round1 } from './stats.js';
 
 /** Weekly points in the trend. */
 export const BODY_AGE_WEEKS = 8;
@@ -58,14 +59,6 @@ export interface BodyAgeResponse {
   current: BodyAgeEstimate | null;
   /** Always true: body age is an estimate, not a measurement. */
   isEstimate: true;
-}
-
-function clamp(n: number, lo: number, hi: number): number {
-  return Math.max(lo, Math.min(hi, n));
-}
-
-function round1(n: number): number {
-  return Math.round(n * 10) / 10;
 }
 
 /** Years for each factor; documented so the estimate stays explainable. */
@@ -132,10 +125,6 @@ export function estimateBodyAge(input: {
     contributions,
     factorsAvailable: contributions.filter((c) => c.value != null).length,
   };
-}
-
-function mean(xs: number[]): number | null {
-  return xs.length > 0 ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
 }
 
 function assemble(

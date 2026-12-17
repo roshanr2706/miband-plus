@@ -1,6 +1,7 @@
 import { dedupeStoredWorkouts } from '../domain/dedupe.js';
 import type { WorkoutRecord } from '../domain/types.js';
 import { estimateMaxHr } from './strain.js';
+import { clamp, round1 } from './stats.js';
 
 export type CardioFitnessRating = 'superior' | 'excellent' | 'good' | 'fair' | 'poor';
 export type CardioFitnessMethod = 'running_calibrated' | 'walking_calibrated' | 'insufficient';
@@ -47,14 +48,6 @@ export interface CardioFitnessResult {
   maxHrUsed: number;
   restingHrUsed: number | null;
   normRange: Vo2NormRange;
-}
-
-function round1(n: number): number {
-  return Math.round(n * 10) / 10;
-}
-
-function clamp(n: number, lo: number, hi: number): number {
-  return Math.max(lo, Math.min(hi, n));
 }
 
 const VO2_EWMA_ALPHA = 0.3;
@@ -176,8 +169,17 @@ export function runningOxygenCostCoef(speedMPerMin: number): number {
 }
 
 /**
- * Detailed single-session VO2 max evaluation returning both the calibrated estimate and
- * whether an otherwise-qualifying run/walk was excluded specifically by elevation/hills.
+ * Estimates single-session VO2 max (mL/kg/min) for a qualifying flat outdoor workout:
+ *   - Flat outdoor running (>= 15 min, >= 1.5 km, 90–350 m/min ≈ 5.4–21 km/h, 55–98% HRR,
+ *     cadence >= 115 spm when reported, flat terrain): ACSM running equation `3.5 + (c * speed) / %HRR`,
+ *     where `c = 0.200` for `speed >= 134 m/min` (~8.0 km/h) and smoothly ramps up to `0.220`
+ *     at `90 m/min` (~5.4 km/h) for slow-jogging running economy.
+ *   - Flat outdoor brisk walking (>= 15 min, >= 1.6 km / 1 mile, 83–125 m/min ≈ 5.0–7.5 km/h,
+ *     30–85% HRR, flat terrain): Kline et al. (1987) Rockport 1-Mile Walk Test equation.
+ *
+ * `estimate` is null when the workout does not qualify or fails the forgotten-timer, elevation or
+ * sanity guards. `excludedByElevation` is true when an otherwise qualifying run or walk was
+ * dropped only because of hills, so the UI can say why it was not counted.
  */
 export function evaluateWorkoutVo2Detailed(
   w: WorkoutRecord,
@@ -283,24 +285,6 @@ export function evaluateWorkoutVo2Detailed(
   }
 
   return none;
-}
-
-/**
- * Estimates single-session VO2 max (mL/kg/min) for a qualifying flat outdoor workout:
- *   - Flat outdoor running (>= 15 min, >= 1.5 km, 90–350 m/min ≈ 5.4–21 km/h, 55–98% HRR,
- *     cadence >= 115 spm when reported, flat terrain): ACSM running equation `3.5 + (c * speed) / %HRR`,
- *     where `c = 0.200` for `speed >= 134 m/min` (~8.0 km/h) and smoothly ramps up to `0.220`
- *     at `90 m/min` (~5.4 km/h) for slow-jogging running economy.
- *   - Flat outdoor brisk walking (>= 15 min, >= 1.6 km / 1 mile, 83–125 m/min ≈ 5.0–7.5 km/h,
- *     30–85% HRR, flat terrain): Kline et al. (1987) Rockport 1-Mile Walk Test equation.
- *
- * Returns null if the workout does not qualify or fails forgotten-timer / elevation / sanity guards.
- */
-export function estimateWorkoutVo2Max(
-  w: WorkoutRecord,
-  ctx: WorkoutVo2Context,
-): WorkoutVo2Estimate | null {
-  return evaluateWorkoutVo2Detailed(w, ctx).estimate;
 }
 
 /**

@@ -101,7 +101,7 @@ function stepsInRange(
   return null;
 }
 
-export function guessActivityKind(stepsPerMin: number | null): DetectedActivityGuess {
+function guessActivityKind(stepsPerMin: number | null): DetectedActivityGuess {
   if (stepsPerMin == null) return 'cardio';
   if (stepsPerMin >= ACTIVITY_RUNNING_STEPS_PER_MIN) return 'running';
   if (stepsPerMin >= ACTIVITY_WALKING_STEPS_PER_MIN) return 'walking';

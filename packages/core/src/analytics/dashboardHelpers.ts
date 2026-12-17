@@ -35,6 +35,7 @@ import { estimateMaxHr, type StrainResult } from './strain.js';
 import type { StressAnalysisResult, StressHrvCorrelation, StressSource } from './stress.js';
 import type { TargetStrainGuidance, TrainingLoadSummary } from './trainingLoad.js';
 import type { DailyTimezoneEntry, TravelStatusResult } from './travel.js';
+import { median, round1 } from './stats.js';
 
 export type CaloriesSource = 'heart_rate' | 'device' | 'none';
 
@@ -329,7 +330,7 @@ export function extractHrvFromPrimaryEpisode(primaryEp: StoredSleepRow[] | null 
   };
 }
 
-export function getOvernightEpisodeAvgHr(sessions: StoredSleepRow[]): number | null {
+function getOvernightEpisodeAvgHr(sessions: StoredSleepRow[]): number | null {
   const episodes = groupSleepEpisodes(sessions)
     .map((ep) => ({ ep, totalMin: clipOverlappingDurationMin(ep) }))
     .filter((x) => x.totalMin >= 180)
@@ -494,10 +495,7 @@ export function averageSpo2(vals: number[]): number | null {
  */
 export function medianRecoverySpo2(overnightVals: number[]): number | null {
   if (overnightVals.length < 3) return null;
-  const sorted = [...overnightVals].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  const med = sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-  return Math.round(med * 10) / 10;
+  return round1(median(overnightVals)!);
 }
 
 function isValidPhysiologicalRhr(bpm: number | null | undefined): bpm is number {

@@ -1,3 +1,5 @@
+import { medianSorted } from './stats.js';
+
 export interface BaselineStats {
   mean: number;
   std: number;
@@ -68,11 +70,6 @@ export function hrDipTimingSubScore(hrDipPct: number): number {
   return Math.round(Math.max(40, Math.min(85, 85 - Math.max(0, pct - 40) * 0.75)));
 }
 
-function medianOf(sorted: number[]): number {
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-}
-
 export function computeStats(values: number[], minStd: number): BaselineStats | null {
   if (values.length === 0) return null;
   // Apply MAD Winsorization on >= 7-day baselines so a single fever or loose-strap artifact
@@ -80,9 +77,9 @@ export function computeStats(values: number[], minStd: number): BaselineStats | 
   let sample = values;
   if (values.length >= 7) {
     const sorted = [...values].sort((a, b) => a - b);
-    const med = medianOf(sorted);
+    const med = medianSorted(sorted);
     const absDevs = sorted.map((v) => Math.abs(v - med)).sort((a, b) => a - b);
-    const mad = medianOf(absDevs);
+    const mad = medianSorted(absDevs);
     const robustSigma = Math.max(minStd * 0.5, 1.4826 * mad);
     const halfSpan = 3 * robustSigma;
     sample = values.map((v) => Math.max(med - halfSpan, Math.min(med + halfSpan, v)));

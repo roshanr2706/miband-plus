@@ -2,6 +2,7 @@ import type { HeartRateSample, StressSample } from '../domain/types.js';
 import type { StressSourcePreference } from '../storage/types.js';
 import { SleepInterval } from './energy.js';
 import { estimateMaxHr } from './strain.js';
+import { median } from './stats.js';
 
 export type StressLevel = 'relaxed' | 'normal' | 'moderate' | 'high';
 export type StressBalanceStatus = 'restorative' | 'balanced' | 'strained';
@@ -125,7 +126,7 @@ const UNLOGGED_VIGOROUS_COOLDOWN_SEC = 15 * 60;
  */
 const MINUTE_STEPS_MIN_HOUR_COVERAGE = 0.9;
 
-export function classifyStressLevel(score: number): StressLevel {
+function classifyStressLevel(score: number): StressLevel {
   if (score < 30) return 'relaxed';
   if (score < 60) return 'normal';
   if (score < 80) return 'moderate';
@@ -165,13 +166,6 @@ function isInsideAnyInterval(ts: number, mergedIntervals: SleepInterval[]): bool
     }
   }
   return false;
-}
-
-function medianPositive(values: number[]): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
 function percentileSorted(sorted: number[], q: number): number {
@@ -335,7 +329,7 @@ export function deriveAutonomicStressSamples(
     const dtMin = (awakeHr[i].timestamp - awakeHr[i - 1].timestamp) / 60;
     if (dtMin > 0 && dtMin <= 60) gapsMin.push(dtMin);
   }
-  const cadenceMin = medianPositive(gapsMin) ?? 1;
+  const cadenceMin = median(gapsMin) ?? 1;
   const binMin = cadenceMin <= 3 ? 15 : cadenceMin <= 12 ? 30 : 60;
   const minSamples = binMin === 15 ? 3 : 2;
   const binSec = binMin * 60;
@@ -506,7 +500,7 @@ export function calculateDailyStress(
     }
     typicalStepMin = Math.max(
       1,
-      Math.min(10, medianPositive(contiguousGaps) ?? DEFAULT_SAMPLE_MIN),
+      Math.min(10, median(contiguousGaps) ?? DEFAULT_SAMPLE_MIN),
     );
   }
 

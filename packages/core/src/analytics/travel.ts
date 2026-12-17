@@ -77,7 +77,7 @@ export function formatUtcOffset(offsetMin: number): string {
   return `UTC${sign}${hours}:${String(mins).padStart(2, '0')}`;
 }
 
-export function createInactiveTravelStatus(): TravelStatusResult {
+function createInactiveTravelStatus(): TravelStatusResult {
   return {
     active: false,
     originOffsetMin: null,

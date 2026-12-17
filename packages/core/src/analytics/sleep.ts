@@ -3,6 +3,7 @@ import type { HeartRateSample } from '../domain/types.js';
 import type { StoredSleepRow } from '../storage/types.js';
 import { getLocalMinutesWithOffset, isValidTzOffsetMin } from '../time/index.js';
 import { computeStats } from './recovery.js';
+import { median } from './stats.js';
 
 export type BreathStatus = 'normal' | 'elevated' | 'low' | 'watch';
 export type SleepRegularityStatus = 'consistent' | 'moderate' | 'irregular';
@@ -487,15 +488,9 @@ export function calculateOvernightHrDip(
     return null;
   }
 
-  const medianOf = (vals: number[]): number => {
-    const sorted = [...vals].sort((a, b) => a - b);
-    const mid = Math.floor(sorted.length / 2);
-    return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-  };
-
   const rawMedians = new Map<number, number>();
   for (const idx of binIndices) {
-    rawMedians.set(idx, medianOf(bins.get(idx)!));
+    rawMedians.set(idx, median(bins.get(idx)!)!);
   }
 
   let bestBin = binIndices[0];
@@ -523,7 +518,7 @@ export function calculateOvernightHrDip(
         }
       }
       if (neighbors.length >= 3) {
-        smoothed = medianOf(neighbors);
+        smoothed = median(neighbors)!;
       } else if (neighbors.length === 2) {
         smoothed = Math.max(neighbors[0], neighbors[1]);
       } else {
