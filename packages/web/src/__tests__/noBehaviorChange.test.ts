@@ -25,7 +25,12 @@ function canonical(value: unknown): string {
 const digest = (value: unknown) => createHash('sha256').update(canonical(value)).digest('hex').slice(0, 16);
 
 describe('no behavior change on demo data', () => {
+  const originalTz = process.env.TZ;
+
   beforeAll(() => {
+    // The demo generator lays out samples on the host's UTC offset (in a browser that is the
+    // demo's own time zone), so pin both the process zone and the zone the demo detects.
+    process.env.TZ = TIME_ZONE;
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(FIXED_NOW);
     const original = Intl.DateTimeFormat.prototype.resolvedOptions;
@@ -37,6 +42,8 @@ describe('no behavior change on demo data', () => {
   });
 
   afterAll(() => {
+    if (originalTz === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTz;
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
