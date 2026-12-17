@@ -6,6 +6,8 @@ import type {
 
 export type {
   AuthUser,
+  DailySummary,
+  SummaryLine,
   BaselineStats,
   BreathStatus,
   CaloriesSource,

@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { buildDailyOverview, buildDailySummary, DEFAULT_USER_PROFILE, type PulseDataReader } from '../index.js';
+
+// Synthetic inputs with only the fields the rules read.
+function input(over: {
+  recovery?: Record<string, unknown>;
+  sleep?: Record<string, unknown>;
+  targetStrain?: Record<string, unknown>;
+  healthMonitor?: Record<string, unknown>;
+} = {}) {
+  return {
+    recovery: { score: 78, zone: 'green', calibrating: false, hrvDeltaPct: 2, rhrDeltaBpm: 0, ...over.recovery },
+    sleep: { hasOvernight: true, score: 80, debtMin: 20, ...over.sleep },
+    targetStrain: { minPct: 45, maxPct: 65, currentPct: 10, progressStatus: 'below', ...over.targetStrain },
+    healthMonitor: { recommendRest: false, ...over.healthMonitor },
+  } as unknown as Parameters<typeof buildDailySummary>[0];
+}
+
+describe('buildDailySummary', () => {
+  it('headlines recovery and advises the strain target', () => {
+    expect(buildDailySummary(input())).toEqual({
+      headline: { code: 'recovery_green', values: { score: 78 } },
+      reasons: [],
+      advice: { code: 'advice_train', values: { min: 45, max: 65 } },
+    });
+  });
+
+  it('gives at most two reasons, strongest first', () => {
+    const s = buildDailySummary(
+      input({
+        recovery: { score: 31, zone: 'red', hrvDeltaPct: -24, rhrDeltaBpm: 4.6 },
+        sleep: { debtMin: 95 },
+      }),
+    );
+    expect(s.headline.code).toBe('recovery_red');
+    // weights: HRV 2.4, sleep 1.58, RHR 1.53
+    expect(s.reasons).toEqual([
+      { code: 'hrv_low', values: { pct: 24 } },
+      { code: 'sleep_short', values: { debtMin: 95 } },
+    ]);
+    expect(s.advice).toEqual({ code: 'advice_easy', values: { max: 65 } });
+  });
+
+  it('ignores small changes and mentions good sleep', () => {
+    const s = buildDailySummary(
+      input({ recovery: { hrvDeltaPct: 9, rhrDeltaBpm: -2.9 }, sleep: { score: 90, debtMin: 10 } }),
+    );
+    expect(s.reasons).toEqual([{ code: 'sleep_good', values: { score: 90 } }]);
+    const up = buildDailySummary(input({ recovery: { hrvDeltaPct: 15, rhrDeltaBpm: -4 } }));
+    expect(up.reasons.map((r) => r.code)).toEqual(['hrv_high', 'rhr_low']);
+  });
+
+  it('says rest when the health monitor recommends it, and done when the target is met', () => {
+    expect(buildDailySummary(input({ healthMonitor: { recommendRest: true } })).advice?.code).toBe('advice_rest');
+    expect(
+      buildDailySummary(input({ targetStrain: { currentPct: 50, progressStatus: 'in_zone' } })).advice,
+    ).toEqual({ code: 'advice_done', values: { strain: 50 } });
+  });
+
+  it('waits for sleep without reasons or training advice, and flags calibration', () => {
+    const waiting = buildDailySummary(input({ sleep: { hasOvernight: false }, recovery: { score: null, zone: 'pending' } }));
+    expect(waiting).toEqual({ headline: { code: 'waiting_sleep', values: {} }, reasons: [], advice: null });
+    expect(buildDailySummary(input({ recovery: { calibrating: true, zone: 'calibrating' } })).headline.code).toBe('calibrating');
+  });
+});
+
+describe('summary on Today', () => {
+  it('is part of the daily overview', () => {
+    const reader: PulseDataReader = {
+      getUserProfile: () => ({ ...DEFAULT_USER_PROFILE }),
+      getSleepSessionsByDateRange: () => [],
+      getRestingHrRange: () => new Map(),
+      getHeartRateByDateRange: () => new Map(),
+      getSpO2ByDateRange: () => new Map(),
+      getSpO2SamplesByTimestampRange: () => [],
+      getStepsByDateRange: () => new Map(),
+      getCaloriesByDateRange: () => new Map(),
+      getWorkoutsByDateRange: () => [],
+    };
+    const o = buildDailyOverview(reader, '2026-12-12', 'Asia/Taipei');
+    expect(o.summary).toEqual(buildDailySummary(o));
+    expect(o.summary?.headline.code).toBe('waiting_sleep');
+  });
+});

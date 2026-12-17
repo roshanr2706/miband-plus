@@ -11,6 +11,7 @@ import type {
 } from '../storage/types.js';
 import { isValidTzOffsetMin, shiftIsoDate } from '../time/index.js';
 import type { PeriodComparisonResult } from './comparison.js';
+import type { DailySummary } from './dailySummary.js';
 import { calculateHrEnergy, type SleepInterval } from './energy.js';
 import { type CardioFitnessResult, evaluateWorkoutVo2Detailed } from './fitness.js';
 import type { HealthMonitorResult } from './healthMonitor.js';
@@ -42,6 +43,8 @@ export interface DailyOverview {
   travelStatus: TravelStatusResult;
   strain: StrainResult;
   sleep: SleepAnalysisResult;
+  /** Rule-based plain-words summary of the day. */
+  summary?: DailySummary;
   stress: StressAnalysisResult;
   targetStrain: TargetStrainGuidance;
   trainingLoad: TrainingLoadSummary;

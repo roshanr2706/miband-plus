@@ -7,6 +7,7 @@ import { DatePickerPopover } from './DatePickerPopover';
 import { DateSwipeContainer } from './DateSwipeContainer';
 import { DailyBurnCard } from './today/DailyBurnCard';
 import { DaytimeStressCard } from './today/DaytimeStressCard';
+import { DailySummaryCard } from './today/DailySummaryCard';
 import { HeartRateCard } from './today/HeartRateCard';
 import { HeroVitalsSection } from './today/HeroVitalsSection';
 import { RecoveryBreakdownCard } from './today/RecoveryBreakdownCard';
@@ -199,6 +200,8 @@ export function TodayView({
               onSelectDate={onSelectDate}
               onGoToday={onGoToday}
             />
+
+            {data?.summary && <DailySummaryCard lang={lang} summary={data.summary} />}
 
             {data?.targetStrain && <TargetStrainCard lang={lang} target={data.targetStrain} />}
 
