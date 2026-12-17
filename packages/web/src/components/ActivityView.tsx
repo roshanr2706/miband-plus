@@ -8,6 +8,7 @@ import type { PulseApiClient } from '../lib/api';
 import { BodyAgeCard } from './BodyAgeCard';
 import { WorkoutsCard } from './WorkoutsCard';
 import { CardStack } from './ui/CardStack';
+import { formatNumber } from '../lib/format';
 
 interface ActivityViewProps {
   lang: Lang;
@@ -440,14 +441,14 @@ export function ActivityView({
                     {Number.isFinite(trends?.avgActiveCalories) && (
                       <span className="shrink-0 text-[11px] font-medium tabular-nums text-amber-600 dark:text-amber-400">
                         {t.avgDailyActiveLabel}{' '}
-                        {(trends!.avgActiveCalories as number).toLocaleString()} kcal
+                        {formatNumber(trends!.avgActiveCalories as number)} kcal
                         {Number.isFinite(trends?.bmrCalories) && (
                           <span className="ml-1.5 text-zinc-500 dark:text-zinc-400">
                             · {t.estTotalShort} ≈{' '}
-                            {(
+                            {formatNumber(
                               (trends!.avgActiveCalories as number) +
-                              (trends!.bmrCalories as number)
-                            ).toLocaleString()}{' '}
+                              (trends!.bmrCalories as number),
+                            )}{' '}
                             kcal
                           </span>
                         )}

@@ -6,6 +6,7 @@ import { DailyBurnCard } from './DailyBurnCard';
 import { FitnessOrb, orbMood, orbMoodTextCls } from './FitnessOrb';
 import { HeartRateCard } from './HeartRateCard';
 import { CardStack } from '../ui/CardStack';
+import { formatNumber } from '../../lib/format';
 
 interface HealthPanelProps {
   lang: Lang;
@@ -230,8 +231,8 @@ export const HealthPanel = memo(function HealthPanel({
                   />
                   <VitalTile
                     label={t.steps}
-                    value={data.steps.toLocaleString()}
-                    unit={`/ ${stepGoal.toLocaleString()}`}
+                    value={formatNumber(data.steps)}
+                    unit={`/ ${formatNumber(stepGoal)}`}
                     sub={
                       <span className="flex flex-col gap-1.5">
                         <span className="block h-1.5 w-full overflow-hidden rounded-full bg-surface-high">
@@ -253,7 +254,7 @@ export const HealthPanel = memo(function HealthPanel({
                             {stepPct}% ·{' '}
                             {t.stepGoalRemaining.replace(
                               '{n}',
-                              (stepGoal - data.steps).toLocaleString(),
+                              formatNumber(stepGoal - data.steps),
                             )}
                           </span>
                         )}

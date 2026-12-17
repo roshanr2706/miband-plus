@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronDown, ShieldCheck, Trash2 } from 'lucide-react';
 import { copy, type Lang } from '../../lib/i18n';
 import type { LocalApiAdapter } from '../../lib/localAdapter';
+import { displayRemoteError } from '../../lib/remoteError';
 
 interface LocalStorageCardProps {
   lang: Lang;
@@ -70,7 +71,7 @@ export function LocalStorageCard({
       </details>
       {cacheError && (
         <div className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
-          {cacheError}
+          {displayRemoteError(cacheError, lang)}
         </div>
       )}
       {cacheMessage && (

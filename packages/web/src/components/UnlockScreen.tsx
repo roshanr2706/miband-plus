@@ -6,6 +6,7 @@ import { copy, Lang } from '../lib/i18n';
 import { Theme } from '../lib/theme';
 import { AppFooter } from './AppFooter';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { displayRemoteError } from '../lib/remoteError';
 
 interface UnlockScreenProps {
   lang: Lang;
@@ -278,7 +279,7 @@ export function UnlockScreen({
 
           {error && (
             <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300">
-              {error}
+              {displayRemoteError(error, lang)}
             </div>
           )}
 

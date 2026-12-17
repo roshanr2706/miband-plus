@@ -3,6 +3,7 @@ import { ChevronDown, Plus, Trash2, Users } from 'lucide-react';
 import { ApiAuthError, type PulseApiClient } from '../../lib/api';
 import { copy, type Lang } from '../../lib/i18n';
 import type { AuthUser, FamilyMemberSummary, UserRole } from '../../lib/types';
+import { displayRemoteError } from '../../lib/remoteError';
 
 interface FamilyMembersCardProps {
   lang: Lang;
@@ -213,7 +214,7 @@ export function FamilyMembersCard({
 
       {familyError && (
         <div className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
-          {familyError}
+          {displayRemoteError(familyError, lang)}
         </div>
       )}
       {familyMessage && (

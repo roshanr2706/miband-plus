@@ -6,8 +6,9 @@ import {
   trackMiRegionChanged,
 } from '../../lib/analytics';
 import { ApiAuthError, type PulseApiClient } from '../../lib/api';
-import { copy, type Lang } from '../../lib/i18n';
+import { copy, getLanguageMeta, type Lang } from '../../lib/i18n';
 import type { MiStatusResponse } from '../../lib/types';
+import { displayRemoteError, hasCjk } from '../../lib/remoteError';
 
 const MI_REGIONS: ReadonlyArray<{
   code: string;
@@ -370,7 +371,7 @@ export function MiAccountCard({
 
       {shownError && (
         <div className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
-          {shownError}
+          {displayRemoteError(shownError, lang)}
         </div>
       )}
       {message && (
@@ -426,12 +427,12 @@ export function MiAccountCard({
             {miStatus.syncStatus.lastSyncAt && (
               <div className="mt-1.5 text-zinc-500 dark:text-zinc-400">
                 {t.lastSyncLabel}:{' '}
-                {new Date(miStatus.syncStatus.lastSyncAt * 1000).toLocaleString()}
+                {new Date(miStatus.syncStatus.lastSyncAt * 1000).toLocaleString(getLanguageMeta(lang).intlLocale)}
               </div>
             )}
             {miStatus.syncStatus.lastSyncError && (
               <div className="mt-1 text-rose-600 dark:text-rose-400">
-                {miStatus.syncStatus.lastSyncError}
+                {displayRemoteError(miStatus.syncStatus.lastSyncError, lang)}
               </div>
             )}
           </div>
@@ -625,7 +626,7 @@ export function MiAccountCard({
 
           {challenge?.type === 'otp' && (
             <div className="space-y-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-800 dark:border-amber-400/30 dark:text-amber-200">
-              <p>{challenge.message}</p>
+              <p>{lang === 'en' && hasCjk(challenge.message) ? t.otpPromptGeneric : challenge.message}</p>
               {challenge.otpSendNeedsCaptcha && challenge.captchaImageBase64 ? (
                 <div className="space-y-2">
                   <img

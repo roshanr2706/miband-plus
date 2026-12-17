@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Check, ChevronDown, Globe } from 'lucide-react';
 import { useDismissableOverlay } from '../hooks/useDismissableOverlay';
-import { copy, getLanguageMeta, Lang, SUPPORTED_LANGUAGES } from '../lib/i18n';
+import { copy, getLanguageMeta, Lang, languageLabel, SUPPORTED_LANGUAGES } from '../lib/i18n';
 
 interface LanguageSwitcherProps {
   lang: Lang;
@@ -44,7 +44,7 @@ export function LanguageSwitcher({
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-label={t.language}
-        title={`${t.language}: ${current.nativeLabel}`}
+        title={`${t.language}: ${languageLabel(current, lang)}`}
         aria-haspopup="menu"
         aria-expanded={open}
         className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-zinc-200 bg-white font-medium text-zinc-700 transition active:scale-95 hover:bg-zinc-100 hover:text-zinc-900 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:shadow-none dark:hover:bg-zinc-800 dark:hover:text-zinc-50 ${heightCls}`}
@@ -84,7 +84,7 @@ export function LanguageSwitcher({
                     : 'font-medium text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/8 dark:hover:text-zinc-50'
                 }`}
               >
-                <span className="truncate">{option.nativeLabel}</span>
+                <span className="truncate">{languageLabel(option, lang)}</span>
                 {active && (
                   <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 )}

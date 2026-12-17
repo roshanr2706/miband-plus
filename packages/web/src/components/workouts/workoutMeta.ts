@@ -1,6 +1,7 @@
 import { Bike, Dumbbell, Flame, Footprints } from 'lucide-react';
 import { formatUtcOffsetShort } from '../../lib/format';
 import { copy, type Lang } from '../../lib/i18n';
+import { hasCjk } from '../../lib/remoteError';
 
 export type SportFilterKey = 'all' | 'run' | 'ride' | 'walk' | 'other';
 
@@ -35,9 +36,11 @@ export function localizeSportName(sportKey: string, category: string, lang: Lang
   if (keyProp) return t[keyProp];
   const catProp = SPORT_NAME_KEY_MAP[category.toLowerCase()];
   if (catProp) return t[catProp];
-  return sportKey
+  const fallback = sportKey
     .replace(/[_-]+/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase());
+  // Unmapped keys can arrive in Chinese from Xiaomi; the English UI shows a generic name.
+  return lang === 'en' && (hasCjk(fallback) || !fallback.trim()) ? t.sportUnknown : fallback;
 }
 
 export function sportVisual(sportKey: string, category: string) {

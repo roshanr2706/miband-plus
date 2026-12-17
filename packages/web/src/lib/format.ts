@@ -2,11 +2,19 @@
  * Shared client-side date, time, and unit formatting helpers.
  */
 
-const HHMM_FORMATTER = new Intl.DateTimeFormat(undefined, {
+// Explicit locales: a locale-less formatter follows the browser, so a Chinese browser would
+// leak Chinese into the English UI. All three app languages use 24 h `HH:MM` and `1,234`.
+const HHMM_FORMATTER = new Intl.DateTimeFormat('en-GB', {
   hour: '2-digit',
   minute: '2-digit',
   hourCycle: 'h23',
 });
+const NUMBER_FORMATTER = new Intl.NumberFormat('en-US');
+
+/** Group digits as `1,234` (same in every app language); never follows the browser locale. */
+export function formatNumber(n: number): string {
+  return NUMBER_FORMATTER.format(n);
+}
 
 /** Shift a `YYYY-MM-DD` calendar string by `deltaDays` (UTC-based, DST-safe). */
 export function shiftIsoDate(isoDate: string, deltaDays: number): string {

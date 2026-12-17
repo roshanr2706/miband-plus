@@ -8,6 +8,7 @@ import {
   ComparisonWindowStat,
   PeriodComparisonResult,
 } from '../lib/types';
+import { formatNumber } from '../lib/format';
 
 interface MetricComparisonCardProps {
   lang: Lang;
@@ -38,7 +39,7 @@ function formatMetricValue(key: ComparisonMetricKey, val: number): string {
       return `${val.toFixed(1)}%`;
     case 'steps':
     case 'activeCalories':
-      return Math.round(val).toLocaleString();
+      return formatNumber(Math.round(val));
     case 'stress':
       return `${Math.round(val)}`;
   }
@@ -67,7 +68,7 @@ function formatMetricDelta(key: ComparisonMetricKey, delta: number): string {
       return `${sign}${abs.toFixed(1)}%`;
     case 'steps':
     case 'activeCalories':
-      return `${sign}${Math.round(abs).toLocaleString()}`;
+      return `${sign}${formatNumber(Math.round(abs))}`;
     case 'stress':
       return `${sign}${Math.round(abs)}`;
   }
