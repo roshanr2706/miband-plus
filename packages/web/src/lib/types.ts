@@ -6,6 +6,7 @@ import type {
 
 export type {
   AuthUser,
+  NotificationPrefs,
   BaselineStats,
   BedtimePlan,
   BreathStatus,

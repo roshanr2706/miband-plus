@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 describe('Settings form does not overwrite the planned wake time', () => {
   it('leaves plannedWake out of the profile it sends', () => {
     const src = readFileSync(new URL('../components/settings/ProfileSettingsCard.tsx', import.meta.url), 'utf8');
-    expect(src).toMatch(/const \{ plannedWake: _plannedWake, \.\.\.formFields \} = profile;/);
+    expect(src).toMatch(/const \{ plannedWake: _plannedWake,[^}]*\.\.\.formFields \} = profile;/);
     expect(src).toMatch(/\.\.\.formFields,/);
   });
 

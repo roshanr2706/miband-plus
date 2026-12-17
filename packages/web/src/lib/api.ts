@@ -162,6 +162,11 @@ export class PulseApiClient {
     return this.request(`/api/dashboard/trends?days=${days}`, signal ? { signal } : {});
   }
 
+  /** Asks the phone for notification permission (phone app only; `supported: false` elsewhere). */
+  requestNotificationPermission(): Promise<{ supported: boolean; granted: boolean }> {
+    return this.request('/api/notifications/permission', { method: 'POST' });
+  }
+
   getMiStatus(signal?: AbortSignal): Promise<MiStatusResponse> {
     return this.request('/api/mi/status', signal ? { signal } : {});
   }

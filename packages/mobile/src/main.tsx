@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   App,
+  buildNotificationText,
   ensureLocaleLoaded,
   ErrorBoundary,
   registerLocalApiAdapter,
@@ -10,6 +11,7 @@ import {
 import './mobile.css';
 import { createCapacitorHttpTransport } from './native/capacitorHttpTransport';
 import { createMobileBackendAdapter } from './native/mobileBackend';
+import { createCapacitorNotificationDriver } from './native/notifications';
 import {
   attachNativeBackButtonHandler,
   getNativeAppVersion,
@@ -62,6 +64,10 @@ async function bootstrapMobileApp(): Promise<void> {
       transport,
       onThemeChange: syncNativeStatusBar,
       getAppVersion: getNativeAppVersion,
+      notifications: {
+        driver: createCapacitorNotificationDriver(),
+        text: buildNotificationText,
+      },
     });
 
     registerLocalApiAdapter(adapter);
