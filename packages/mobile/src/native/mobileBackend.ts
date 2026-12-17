@@ -2,12 +2,14 @@ import { Capacitor } from '@capacitor/core';
 import {
   ALL_MI_REGIONS,
   buildDailyOverviewAsync,
+  buildHabitsResponseAsync,
   buildTrendsAsync,
   cancelAuthChallenge,
   DailyOverview,
   discoverRegion,
   formatDateInTz,
   getLocalHourInTz,
+  type HabitsResponse,
   LocalApiAdapter,
   loginWithPassword,
   type MiCredentials,
@@ -15,6 +17,8 @@ import {
   parseActivityLabelPayload,
   MiHttpTransport,
   MobilePlatform,
+  parseHabitLogPayload,
+  resolveHabits,
   resolveWearableModelName,
   sendEmailOtp,
   ThemeMode,
@@ -79,7 +83,7 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
   // (Today / Activity / Trends) or revisiting dates is instant without re-querying SQLite.
   const MAX_ANALYTICS_CACHE = 16;
   let dataVersion = 0;
-  const analyticsCache = new Map<string, DailyOverview | TrendsResponse>();
+  const analyticsCache = new Map<string, DailyOverview | TrendsResponse | HabitsResponse>();
   const invalidateAnalyticsCache = () => {
     dataVersion += 1;
     analyticsCache.clear();
@@ -88,7 +92,7 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
     invalidateAnalyticsCache();
   });
 
-  async function getOrComputeAnalytics<R extends DailyOverview | TrendsResponse>(
+  async function getOrComputeAnalytics<R extends DailyOverview | TrendsResponse | HabitsResponse>(
     cacheKey: string,
     compute: () => Promise<R>,
   ): Promise<R> {
@@ -242,6 +246,22 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
         return (await getOrComputeAnalytics(`trends:${days}:${today}:${hourBucket}:${timeZone}`, () =>
           buildTrendsAsync(store, days, today, 'default', timeZone),
         )) as T;
+      }
+
+      // --- Habit journal ---
+      if (method === 'GET' && path === '/api/habits') {
+        return (await getOrComputeAnalytics(`habits:${today}:${hourBucket}:${timeZone}`, () =>
+          buildHabitsResponseAsync(store, today, 'default', timeZone),
+        )) as T;
+      }
+
+      if (method === 'PUT' && path === '/api/habits/log') {
+        const habits = resolveHabits((await store.getUserProfile()).habits);
+        const parsed = parseHabitLogPayload(body, habits, today);
+        if (!parsed) throw new Error('Invalid habit log payload.');
+        await store.saveHabitLog(parsed.date, parsed.entry);
+        invalidateAnalyticsCache();
+        return { ok: true } as T;
       }
 
       // --- Mi Fitness Account ---

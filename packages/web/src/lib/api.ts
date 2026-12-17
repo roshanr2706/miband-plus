@@ -6,6 +6,7 @@ import {
   AuthUser,
   DailyOverview,
   FamilyMemberSummary,
+  HabitsResponse,
   MiStatusResponse,
   TrendsResponse,
   UserProfileSettings,
@@ -160,6 +161,18 @@ export class PulseApiClient {
 
   getTrends(days = 30, signal?: AbortSignal): Promise<TrendsResponse> {
     return this.request(`/api/dashboard/trends?days=${days}`, signal ? { signal } : {});
+  }
+
+  getHabits(signal?: AbortSignal): Promise<HabitsResponse> {
+    return this.request('/api/habits', signal ? { signal } : {});
+  }
+
+  /** Saves the journal entry for `date` (the day the habits happened): the ids that were done. */
+  saveHabitLog(date: string, done: string[]): Promise<{ ok: boolean }> {
+    return this.request('/api/habits/log', {
+      method: 'PUT',
+      body: JSON.stringify({ date, done }),
+    });
   }
 
   getMiStatus(signal?: AbortSignal): Promise<MiStatusResponse> {

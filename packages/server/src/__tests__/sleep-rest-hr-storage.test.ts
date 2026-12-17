@@ -113,7 +113,7 @@ describe('Server sleep resting HR (schema v7)', () => {
       .get() as { value: string } | undefined;
     inspect.close();
     expect(cols).toContain('rest_hr');
-    expect(ver?.value).toBe('10');
+    expect(ver?.value).toBe('11');
   });
 
   it('fills rest_hr after sync, keeps it on re-sync, and recalculates when the night changes', () => {

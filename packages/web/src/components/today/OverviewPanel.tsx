@@ -7,6 +7,8 @@ import { formatHm, Panel, PanelHeader, PULSE_HEX, recoveryHex, Ring } from '../u
 import { localizeSportName, sportVisual, formatWorkoutTime } from '../workouts/workoutMeta';
 import { CardStack } from '../ui/CardStack';
 import { type ActivityLabelChoice, DetectedActivitiesCard } from '../DetectedActivitiesCard';
+import type { PulseApiClient } from '../../lib/api';
+import { HabitJournalCard } from './HabitJournalCard';
 import { TargetStrainCard } from './TargetStrainCard';
 import type { TodaySubTab } from './TodaySubNav';
 
@@ -16,6 +18,10 @@ interface OverviewPanelProps {
   banners: ReactNode;
   onOpen: (sub: TodaySubTab) => void;
   onSaveActivityLabel?: (choice: ActivityLabelChoice) => Promise<void>;
+  /** Enables the cards that load their own data (habit journal). */
+  api?: PulseApiClient | null;
+  isToday?: boolean;
+  todayDate?: string;
 }
 
 export function stressLevelCls(level: string | null | undefined): string {
@@ -134,6 +140,9 @@ export const OverviewPanel = memo(function OverviewPanel({
   banners,
   onOpen,
   onSaveActivityLabel,
+  api,
+  isToday,
+  todayDate,
 }: OverviewPanelProps) {
   const t = useCopy(lang);
   const [outlookOpen, setOutlookOpen] = useState(false);
@@ -388,6 +397,19 @@ export const OverviewPanel = memo(function OverviewPanel({
                 lang={lang}
                 activities={data?.detectedActivities ?? []}
                 onSaveLabel={onSaveActivityLabel}
+              />
+            ) : null,
+        },
+        {
+          id: 'habits',
+          label: t.habitsTitle,
+          node:
+            isToday && api && data && todayDate ? (
+              <HabitJournalCard
+                lang={lang}
+                api={api}
+                todayDate={todayDate}
+                refreshKey={`${data.date}:${data.syncStatus?.lastSyncAt ?? ''}`}
               />
             ) : null,
         },

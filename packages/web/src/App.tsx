@@ -819,6 +819,7 @@ export function App() {
                   deviceName={deviceName}
                   onSaveActivityLabel={handleSaveActivityLabel}
                   onSetPlannedWake={handleSetPlannedWake}
+                  api={api}
                 />
               )}
               {tab === 'trends' && (

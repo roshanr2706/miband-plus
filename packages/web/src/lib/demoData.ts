@@ -1,12 +1,15 @@
 import {
   type ActivityLabel,
   buildDailyOverview,
+  buildHabitsResponse,
   buildTrends,
   formatDateInTz,
   HeartRateSample,
   normalizeUserProfilePatch,
   parseActivityLabelPayload,
+  parseHabitLogPayload,
   PulseDataReader,
+  resolveHabits,
   shiftIsoDate,
   SleepStage,
   SpO2Sample,
@@ -36,6 +39,8 @@ interface DemoMemberState {
   seedOffset: number;
   hrvMean: number;
   rhrMean: number;
+  /** Habit journal entries, seeded on first use. */
+  habitLog?: Map<string, Record<string, boolean>>;
 }
 
 const HISTORY_DAYS = 95; // Enough for 60D Trends + 60D rolling baseline lookback
@@ -501,6 +506,16 @@ class DemoPulseDataReader implements PulseDataReader {
     return out;
   }
 
+  getHabitLogByDateRange(startDate: string, endDate: string): Map<string, Record<string, boolean>> {
+    const map = new Map<string, Record<string, boolean>>();
+    const log = this.member.habitLog;
+    if (!log) return map;
+    for (const [d, e] of [...log.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+      if (d >= startDate && d <= endDate) map.set(d, { ...e });
+    }
+    return map;
+  }
+
   getCaloriesByDateRange(startDate: string, endDate: string): Map<string, number> {
     const out = new Map<string, number>();
     for (const [d, v] of this.caloriesByDate) if (d >= startDate && d <= endDate) out.set(d, v);
@@ -643,6 +658,36 @@ function getDemoReader(member: DemoMemberState, todayIso: string): DemoPulseData
   return reader;
 }
 
+/**
+ * Synthetic demo journal for the 28 days before today: alcohol mostly before mornings with a
+ * higher resting HR so the impact view has something plausible to show.
+ */
+function seedDemoHabitLog(member: DemoMemberState, reader: DemoPulseDataReader, todayIso: string): void {
+  if (member.habitLog) return;
+  const log = new Map<string, Record<string, boolean>>();
+  const start = shiftIsoDate(todayIso, -28);
+  const rhr = reader.getRestingHrRange(start, todayIso);
+  const values = [...rhr.values()].sort((a, b) => a - b);
+  const median = values.length > 0 ? values[Math.floor(values.length / 2)] : 0;
+  let seed = member.seedOffset * 7919;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  for (let i = 28; i >= 1; i--) {
+    const d = shiftIsoDate(todayIso, -i);
+    const next = rhr.get(shiftIsoDate(d, 1));
+    const high = next != null && next > median;
+    log.set(d, {
+      alcohol: high ? rand() < 0.7 : rand() < 0.1,
+      late_meal: rand() < 0.3,
+      late_caffeine: rand() < 0.2,
+      screens_in_bed: rand() < 0.5,
+    });
+  }
+  member.habitLog = log;
+}
+
 function parseJsonBody<T>(init?: RequestInit): T {
   if (!init?.body || typeof init.body !== 'string') return {} as T;
   try {
@@ -715,6 +760,21 @@ export async function demoApiRequest<T>(path: string, init: RequestInit = {}): P
     const reader = getDemoReader(active, todayIso);
     const trends: TrendsResponse = buildTrends(reader, days, todayIso, 'default', timeZone);
     return trends as T;
+  }
+
+  if (pathname === '/api/habits' && method === 'GET') {
+    const reader = getDemoReader(active, todayIso);
+    seedDemoHabitLog(active, reader, todayIso);
+    return buildHabitsResponse(reader, todayIso, 'default', timeZone) as T;
+  }
+
+  if (pathname === '/api/habits/log' && method === 'PUT') {
+    const habits = resolveHabits(active.profile.habits);
+    const parsed = parseHabitLogPayload(parseJsonBody<unknown>(init), habits, todayIso);
+    if (!parsed) throw new Error('Invalid habit log payload.');
+    seedDemoHabitLog(active, getDemoReader(active, todayIso), todayIso);
+    active.habitLog!.set(parsed.date, parsed.entry);
+    return { ok: true } as T;
   }
 
   if (pathname === '/api/mi/status' && method === 'GET') {

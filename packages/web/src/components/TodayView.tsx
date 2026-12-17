@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { shiftIsoDate } from '../lib/format';
 import { copy, type Lang } from '../lib/i18n';
+import type { PulseApiClient } from '../lib/api';
 import type { DailyOverview } from '../lib/types';
 import { DateSwipeContainer } from './DateSwipeContainer';
 import { HealthPanel } from './today/HealthPanel';
@@ -27,6 +28,8 @@ interface TodayViewProps {
   initialSub?: TodaySubTab;
   onSaveActivityLabel?: (choice: ActivityLabelChoice) => Promise<void>;
   onSetPlannedWake?: (forDate: string, min: number | null) => Promise<void>;
+  /** Enables cards that load their own data. */
+  api?: PulseApiClient | null;
 }
 
 export function TodayView({
@@ -44,6 +47,7 @@ export function TodayView({
   initialSub,
   onSaveActivityLabel,
   onSetPlannedWake,
+  api,
 }: TodayViewProps) {
   const t = copy[lang];
   const [sub, setSub] = useState<TodaySubTab>(() => initialSub ?? resolveInitialSubTab());
@@ -154,6 +158,9 @@ export function TodayView({
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 onSaveActivityLabel={onSaveActivityLabel}
+                api={api}
+                isToday={isToday}
+                todayDate={todayDate}
               />
             )}
             {sub === 'health' && data && (

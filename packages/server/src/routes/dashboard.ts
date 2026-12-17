@@ -1,11 +1,14 @@
 import type { Hono } from 'hono';
 import {
   buildDailyOverview,
+  buildHabitsResponse,
   buildTrends,
   dedupeStoredSleepRows,
   formatDateInTz,
   parseActivityLabelPayload,
   getLocalHourInTz,
+  parseHabitLogPayload,
+  resolveHabits,
   shiftIsoDate,
 } from '@miband-pulse/core';
 import type { AppEnv, RouteDeps } from '../http/types.js';
@@ -109,6 +112,40 @@ export function registerDashboardAndSettingsRoutes(app: Hono<AppEnv>, deps: Rout
     }
     db.saveActivityLabel(label, userId);
     return c.json({ ok: true, label });
+  });
+
+  // --- Habit journal (scoped per user) ---
+
+  app.get('/api/habits', (c) => {
+    const userId = c.get('userId');
+    const nowSec = Math.floor(Date.now() / 1000);
+    const today = formatDateInTz(nowSec, config.timeZone);
+    const hourBucket = getLocalHourInTz(nowSec, config.timeZone);
+    const ver = db.getDataVersion(userId);
+    const cacheKey = `habits:${userId}:${today}:${hourBucket}:v${ver}`;
+    const etag = `W/"${bootNonce}:${cacheKey}"`;
+    return cache.sendCachedJson(
+      c,
+      cacheKey,
+      etag,
+      userId,
+      ver,
+      () => buildHabitsResponse(db, today, userId, config.timeZone),
+      'habits',
+    );
+  });
+
+  app.put('/api/habits/log', async (c) => {
+    const userId = c.get('userId');
+    const parsedBody = await readJsonObject(c);
+    const today = formatDateInTz(Math.floor(Date.now() / 1000), config.timeZone);
+    const habits = resolveHabits(db.getUserProfile(userId).habits);
+    const parsed = parsedBody.ok ? parseHabitLogPayload(parsedBody.data, habits, today) : null;
+    if (!parsed) {
+      return c.json({ error: 'Invalid habit log payload.' }, 400);
+    }
+    db.saveHabitLog(parsed.date, parsed.entry, userId);
+    return c.json({ ok: true });
   });
 
   // --- Optional iOS Shortcuts HRV Export Endpoint (scoped per user) ---

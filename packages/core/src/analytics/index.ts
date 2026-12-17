@@ -12,3 +12,4 @@ export * from './energy.js';
 export * from './travel.js';
 export * from './comparison.js';
 export * from './dashboard.js';
+export * from './habits.js';
