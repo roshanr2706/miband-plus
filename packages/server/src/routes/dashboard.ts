@@ -1,5 +1,6 @@
 import type { Hono } from 'hono';
 import {
+  buildBodyAge,
   buildDailyOverview,
   buildTrends,
   dedupeStoredSleepRows,
@@ -94,6 +95,26 @@ export function registerDashboardAndSettingsRoutes(app: Hono<AppEnv>, deps: Rout
       ver,
       () => buildTrends(db, days, today, userId, config.timeZone),
       `trends:${days}`,
+    );
+  });
+
+  // --- Body age (scoped per user) ---
+
+  app.get('/api/body-age', (c) => {
+    const userId = c.get('userId');
+    const nowSec = Math.floor(Date.now() / 1000);
+    const today = formatDateInTz(nowSec, config.timeZone);
+    const ver = db.getDataVersion(userId);
+    const cacheKey = `bodyage:${userId}:${today}:v${ver}`;
+    const etag = `W/"${bootNonce}:${cacheKey}"`;
+    return cache.sendCachedJson(
+      c,
+      cacheKey,
+      etag,
+      userId,
+      ver,
+      () => buildBodyAge(db, today, userId, config.timeZone),
+      'bodyage',
     );
   });
 

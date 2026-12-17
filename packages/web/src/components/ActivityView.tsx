@@ -4,6 +4,8 @@ import { CardioFitnessRating, TrainingLoadStatus, TrendsResponse } from '../lib/
 import { CaloriesTrendChart } from './charts/CaloriesTrendChart';
 import { InfoTip } from './InfoTip';
 import { DayRangeToggle } from './ui';
+import type { PulseApiClient } from '../lib/api';
+import { BodyAgeCard } from './BodyAgeCard';
 import { WorkoutsCard } from './WorkoutsCard';
 
 interface ActivityViewProps {
@@ -12,6 +14,8 @@ interface ActivityViewProps {
   days: number;
   loading?: boolean;
   onChangeDays: (days: number) => void;
+  /** Enables the body age card. */
+  api?: PulseApiClient | null;
 }
 
 export function ActivityView({
@@ -20,6 +24,7 @@ export function ActivityView({
   days,
   loading = false,
   onChangeDays,
+  api,
 }: ActivityViewProps) {
   const t = copy[lang];
   const load = trends?.trainingLoad;
@@ -455,6 +460,8 @@ export function ActivityView({
           days={days}
           loading={loading || trends === null}
         />
+
+        {api && <BodyAgeCard lang={lang} api={api} refreshKey={String(trends?.points.at(-1)?.date ?? '')} />}
       </div>
     </div>
   );

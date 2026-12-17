@@ -1,4 +1,5 @@
 import {
+  buildBodyAge,
   buildDailyOverview,
   buildTrends,
   formatDateInTz,
@@ -700,6 +701,10 @@ export async function demoApiRequest<T>(path: string, init: RequestInit = {}): P
     const reader = getDemoReader(active, todayIso);
     const trends: TrendsResponse = buildTrends(reader, days, todayIso, 'default', timeZone);
     return trends as T;
+  }
+
+  if (pathname === '/api/body-age' && method === 'GET') {
+    return buildBodyAge(getDemoReader(active, todayIso), todayIso, 'default', timeZone) as T;
   }
 
   if (pathname === '/api/mi/status' && method === 'GET') {

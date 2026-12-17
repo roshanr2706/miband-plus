@@ -6,6 +6,9 @@ import type {
 
 export type {
   AuthUser,
+  BodyAgeContribution,
+  BodyAgeEstimate,
+  BodyAgeResponse,
   BaselineStats,
   BreathStatus,
   CaloriesSource,

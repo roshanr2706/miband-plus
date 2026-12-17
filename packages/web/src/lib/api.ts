@@ -4,6 +4,7 @@ import { getLocalApiAdapter } from './localAdapter';
 import {
   AccountInfoResponse,
   AuthUser,
+  BodyAgeResponse,
   DailyOverview,
   FamilyMemberSummary,
   MiStatusResponse,
@@ -160,6 +161,10 @@ export class PulseApiClient {
 
   getTrends(days = 30, signal?: AbortSignal): Promise<TrendsResponse> {
     return this.request(`/api/dashboard/trends?days=${days}`, signal ? { signal } : {});
+  }
+
+  getBodyAge(signal?: AbortSignal): Promise<BodyAgeResponse> {
+    return this.request('/api/body-age', signal ? { signal } : {});
   }
 
   getMiStatus(signal?: AbortSignal): Promise<MiStatusResponse> {

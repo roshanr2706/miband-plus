@@ -796,6 +796,7 @@ export function App() {
                       days={trendDays}
                       loading={trendsLoading}
                       onChangeDays={setTrendDays}
+                      api={api}
                     />
                   </Suspense>
                 </ErrorBoundary>
