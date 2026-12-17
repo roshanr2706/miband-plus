@@ -3,6 +3,7 @@ import { type Lang, useCopy } from '../../lib/i18n';
 import type { DailyOverview } from '../../lib/types';
 import { formatHm, Panel, PULSE_HEX, recoveryHex, Ring, StatBar } from '../ui/pulse';
 import { RecoveryBreakdownCard } from './RecoveryBreakdownCard';
+import { BedtimePlanCard } from './BedtimePlanCard';
 import { SleepStagesCard } from './SleepStagesCard';
 import { CardStack } from '../ui/CardStack';
 
@@ -11,6 +12,7 @@ interface RecoveryPanelProps {
   data: DailyOverview;
   loading: boolean;
   onGoSettings: () => void;
+  onSetPlannedWake?: (forDate: string, min: number | null) => Promise<void>;
 }
 
 export const RecoveryPanel = memo(function RecoveryPanel({
@@ -18,6 +20,7 @@ export const RecoveryPanel = memo(function RecoveryPanel({
   data,
   loading,
   onGoSettings,
+  onSetPlannedWake,
 }: RecoveryPanelProps) {
   const t = useCopy(lang);
   const rec = data.recovery;
@@ -177,6 +180,19 @@ export const RecoveryPanel = memo(function RecoveryPanel({
                 )}
               </Panel>
             ) : null,
+        },
+        {
+          id: 'bedtime',
+          label: t.bedtimeTitle,
+          node: data.bedtimePlan ? (
+            <BedtimePlanCard
+              lang={lang}
+              plan={data.bedtimePlan}
+              onSetWake={
+                onSetPlannedWake ? (min) => onSetPlannedWake(data.bedtimePlan!.forDate, min) : undefined
+              }
+            />
+          ) : null,
         },
         {
           id: 'breakdown',

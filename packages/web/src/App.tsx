@@ -588,6 +588,13 @@ export function App() {
     ]);
   }
 
+  async function handleSetPlannedWake(forDate: string, min: number | null) {
+    if (!apiRef.current) return;
+    await apiRef.current.updateSettings({ plannedWake: min == null ? null : { date: forDate, min } });
+    invalidateCaches();
+    await loadDashboard(undefined, { bypassCache: true });
+  }
+
   async function handlePullRefresh() {
     if (!apiRef.current) return;
     if (dayDataRef.current?.miConnected) {
@@ -811,6 +818,7 @@ export function App() {
                   onGoSettings={() => handleSelectTab('settings')}
                   deviceName={deviceName}
                   onSaveActivityLabel={handleSaveActivityLabel}
+                  onSetPlannedWake={handleSetPlannedWake}
                 />
               )}
               {tab === 'trends' && (

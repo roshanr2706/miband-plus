@@ -35,6 +35,7 @@ import {
   summarizeWorkoutSpO2,
   type WorkoutSummary,
 } from './dashboardHelpers.js';
+import { planBedtime } from './bedtimePlanner.js';
 import { calculateBmrKcal } from './energy.js';
 import { calculateCardioFitness } from './fitness.js';
 import { calculateHealthMonitor } from './healthMonitor.js';
@@ -371,6 +372,21 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
   ).length;
   const hasRecentHrv = sleepRows.some((s) => s.avgHrvMs != null);
 
+  // Tonight's bedtime, only when viewing today (a past day has no "tonight").
+  const bedtimePlan =
+    effectiveDate === todayInTz
+      ? planBedtime({
+          forDate: shiftIsoDate(effectiveDate, 1),
+          baseSleepNeedMin: profile.baseSleepNeedMin,
+          debtMin: todaySleep.hasOvernight ? todaySleep.debtMin : 0,
+          strainPct: todayStrain.strainPct,
+          usualWakeMin: sleepRegularity?.avgWakeTimeMin ?? null,
+          plannedWake: profile.plannedWake ?? null,
+          efficiencyPct: todaySleep.hasOvernight ? todaySleep.efficiency : null,
+          latencyMin: todaySleep.sleepLatencyMin ?? null,
+        })
+      : null;
+
   return {
     date: effectiveDate,
     recovery: todayRecovery,
@@ -378,6 +394,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     travelStatus,
     strain: todayStrain,
     sleep: todaySleep,
+    bedtimePlan,
     stress: todayStress,
     targetStrain,
     trainingLoad,

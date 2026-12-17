@@ -26,6 +26,7 @@ interface TodayViewProps {
   /** Sub-view to open first (defaults to the `?sub=` query, else Overview). */
   initialSub?: TodaySubTab;
   onSaveActivityLabel?: (choice: ActivityLabelChoice) => Promise<void>;
+  onSetPlannedWake?: (forDate: string, min: number | null) => Promise<void>;
 }
 
 export function TodayView({
@@ -42,6 +43,7 @@ export function TodayView({
   deviceName,
   initialSub,
   onSaveActivityLabel,
+  onSetPlannedWake,
 }: TodayViewProps) {
   const t = copy[lang];
   const [sub, setSub] = useState<TodaySubTab>(() => initialSub ?? resolveInitialSubTab());
@@ -163,6 +165,7 @@ export function TodayView({
                 data={data}
                 loading={loading}
                 onGoSettings={onGoSettings}
+                onSetPlannedWake={onSetPlannedWake}
               />
             )}
             {sub === 'strain' && data && <StrainPanel lang={lang} data={data} />}

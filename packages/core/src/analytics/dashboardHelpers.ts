@@ -16,6 +16,7 @@ import {
   type DetectedActivity,
   detectActivities,
 } from './activityDetect.js';
+import type { BedtimePlan } from './bedtimePlanner.js';
 import type { PeriodComparisonResult } from './comparison.js';
 import { calculateHrEnergy, type SleepInterval } from './energy.js';
 import { type CardioFitnessResult, evaluateWorkoutVo2Detailed } from './fitness.js';
@@ -51,6 +52,8 @@ export interface DailyOverview {
   travelStatus: TravelStatusResult;
   strain: StrainResult;
   sleep: SleepAnalysisResult;
+  /** Tonight's recommended bedtime; only when the date is today in the user's time zone. */
+  bedtimePlan?: BedtimePlan | null;
   stress: StressAnalysisResult;
   targetStrain: TargetStrainGuidance;
   trainingLoad: TrainingLoadSummary;
