@@ -452,7 +452,7 @@ export const zhTW = {
   breathStatusElevated: '偏快',
   breathStatusLow: '偏慢',
   breathStatusWatch: '留意',
-  tipSleepRegularityDetail: '近 {days} 晚作息規律 {score}/100（入睡波動 ±{bed}m、起床波動 ±{wake}m）',
+  tipSleepRegularityDetail: '近 {days} 晚作息規律 {score}/100（入睡波動 ±{bed}m、起床波動 ±{wake}m）· 占睡眠分數 10%',
   tipBreathDetail:
     '夜間平均呼吸頻率正常範圍約 12–20 次/分；持續高於個人基準常反映疲勞、壓力或身體不適。',
   hrDipLabel: '夜間最低心率',

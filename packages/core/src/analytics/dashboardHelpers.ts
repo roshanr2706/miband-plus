@@ -23,9 +23,11 @@ import type { HealthMonitorResult } from './healthMonitor.js';
 import type { HrvStatusResult, RecoveryResult } from './recovery.js';
 import {
   calculateOvernightHrDip,
+  calculateSleepRegularity,
   clipOverlappingDurationMin,
   groupSleepEpisodes,
   type SleepAnalysisResult,
+  type SleepRegularityResult,
 } from './sleep.js';
 import { estimateMaxHr, type StrainResult } from './strain.js';
 import type { StressAnalysisResult, StressHrvCorrelation, StressSource } from './stress.js';
@@ -173,6 +175,8 @@ export interface DailySnapshot {
 
 export interface TrendsSnapshot {
   clampedDays: number;
+  /** IANA zone for local bedtime/wake times (sleep consistency). */
+  timeZone: string;
   endDate: string;
   todayInTz: string;
   nowHourInTz: number;
@@ -238,6 +242,27 @@ export function buildPrimaryOvernightMap(
     }
   }
   return map;
+}
+
+/**
+ * Sleep regularity for the 14 nights ending on `date` (primary overnight episodes), shared by
+ * Today and Trends so the consistency part of the sleep score is identical on both.
+ */
+export function resolveSleepRegularityForDate(
+  date: string,
+  primaryEpisodeByDate: Map<string, StoredSleepRow[]>,
+  timeZone: string,
+): SleepRegularityResult | null {
+  const nights: Array<{ date: string; startTime: number; endTime: number; tzOffsetMin?: number | null }> =
+    [];
+  for (let i = 13; i >= 0; i--) {
+    const d = shiftIsoDate(date, -i);
+    const ep = primaryEpisodeByDate.get(d);
+    if (!ep) continue;
+    const win = getEpisodeWindow(ep);
+    nights.push({ date: d, startTime: win.startTime, endTime: win.endTime, tzOffsetMin: extractEpisodeTzOffsetMin(ep) });
+  }
+  return calculateSleepRegularity(nights, timeZone);
 }
 
 export function getEpisodeWindow(episode: StoredSleepRow[]): { startTime: number; endTime: number } {

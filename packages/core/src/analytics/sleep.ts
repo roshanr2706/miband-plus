@@ -625,11 +625,28 @@ export function calculateRecoverySleepScore(
  * Ohayon et al. (2017) NSF continuity (10%) with a duration-anchored cap so short
  * nights stay realistically scored without double-penalizing sleep debt.
  */
+/**
+ * Weights of the overnight sleep score when a regularity score is available (>= 4 recent
+ * nights): consistency of bedtime and wake time takes 10%, taken from duration.
+ */
+export const SLEEP_SCORE_WEIGHTS_WITH_CONSISTENCY = {
+  duration: 0.6,
+  stages: 0.2,
+  continuity: 0.1,
+  consistency: 0.1,
+} as const;
+
+/**
+ * @param consistencyScore 0–100 bedtime/wake-time regularity for the 14 nights ending on this
+ *   night (`calculateSleepRegularity(...).score`); `null`/omitted keeps the original
+ *   70/20/10 duration/stages/continuity weights.
+ */
 export function calculateSleepAnalysis(
   sessions: StoredSleepRow[],
   baseNeedMin = 450,
   priorSleepDeficitMin = 0,
   priorStrainPct = 0,
+  consistencyScore: number | null = null,
 ): SleepAnalysisResult {
   const sleepNeedMin = calculateSleepNeed(baseNeedMin, priorSleepDeficitMin, priorStrainPct);
 
@@ -808,7 +825,15 @@ export function calculateSleepAnalysis(
     awakeningsCount != null ? Math.min(15, Math.max(0, awakeningsCount - 1) * 5) : 0;
   const continuityScore = Math.max(0, effBase - awakePenalty - solPenalty - awakeningPenalty);
 
-  const rawScore = durationScore * 0.7 + stageScore * 0.2 + continuityScore * 0.1;
+  // Component 4 (10%, when >= 4 recent nights): bedtime & wake-time consistency (regularity score).
+  const hasConsistency = consistencyScore != null && Number.isFinite(consistencyScore);
+  const w = SLEEP_SCORE_WEIGHTS_WITH_CONSISTENCY;
+  const rawScore = hasConsistency
+    ? durationScore * w.duration +
+      stageScore * w.stages +
+      continuityScore * w.continuity +
+      Math.max(0, Math.min(100, consistencyScore)) * w.consistency
+    : durationScore * 0.7 + stageScore * 0.2 + continuityScore * 0.1;
   const durationCap = Math.min(100, Math.round(durationRatio * 100 + 2));
   const score = Math.round(Math.max(0, Math.min(durationCap, rawScore)));
   const bedtimeTs = Math.min(...primaryEpisode!.map((s) => s.startTime));
