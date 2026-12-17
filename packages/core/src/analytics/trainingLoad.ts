@@ -1,4 +1,5 @@
 import { RecoveryResult } from './recovery.js';
+import { round1, round2 } from './stats.js';
 
 export type TrainingLoadStatus =
   | 'calibrating'
@@ -68,14 +69,6 @@ const LAMBDA_CHRONIC = 2 / (28 + 1); // ~0.06897
  * normal training never triggers false overreaching. Longer gaps (> 7d) decay normally.
  */
 const MAX_NON_WEAR_PAUSE_DAYS = 7;
-
-function round1(v: number): number {
-  return Math.round(v * 10) / 10;
-}
-
-function round2(v: number): number {
-  return Math.round(v * 100) / 100;
-}
 
 /**
  * Zero-bias (bias-corrected) Williams et al. (2017) EWMA recurrence:

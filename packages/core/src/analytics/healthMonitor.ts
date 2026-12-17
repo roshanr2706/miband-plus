@@ -1,4 +1,5 @@
 import { computeStats } from './recovery.js';
+import { round1, round2 } from './stats.js';
 
 export type HealthSignalKey = 'rhr' | 'hrv' | 'spo2' | 'breath_rate';
 export type HealthSignalSeverity = 'normal' | 'elevated' | 'alert' | 'no_data';
@@ -44,14 +45,6 @@ export interface HealthMonitorResult {
 }
 
 const MIN_BASELINE_DAYS = 7;
-
-function round1(v: number): number {
-  return Math.round(v * 10) / 10;
-}
-
-function round2(v: number): number {
-  return Math.round(v * 100) / 100;
-}
 
 /**
  * Evaluates early physiological anomaly / illness radar signals from rolling 60-day

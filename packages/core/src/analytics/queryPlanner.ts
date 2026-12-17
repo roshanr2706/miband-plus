@@ -43,6 +43,12 @@ export interface TrendsQueryWindow {
   spo2BatchEnd: string;
 }
 
+/**
+ * Date ranges the Today screen needs for `targetDate` (empty means today in `timeZone`): the
+ * 60-day baseline before it, sleep one day either side so split nights are whole, the training
+ * load window (`TRAINING_LOAD_EWMA_DAYS`) and a matching SpO2 batch range. `nowSec` is injectable
+ * for tests.
+ */
 export function planDailyQueryWindow(
   targetDate: string,
   timeZone: string,
@@ -70,6 +76,11 @@ export function planDailyQueryWindow(
   };
 }
 
+/**
+ * Date ranges for a Trends request. `days` is clamped to 7–90 (default 30). Scores are evaluated
+ * over at least 31 days so 30-day comparisons have data, each with its own 60-day baseline, so
+ * fetches start 60 days before the first evaluated date. `nowSec` is injectable for tests.
+ */
 export function planTrendsQueryWindow(
   days: number,
   endDate: string,
@@ -105,6 +116,9 @@ export function planTrendsQueryWindow(
   };
 }
 
+/**
+ * Copies days from `extraMaps` into `hrByDate` only where `hrByDate` has no entry for that day. Mutates `hrByDate`.
+ */
 export function mergeMissingHrMaps(
   hrByDate: Map<string, HeartRateSample[]>,
   extraMaps: Map<string, HeartRateSample[]>[],
@@ -116,6 +130,11 @@ export function mergeMissingHrMaps(
   }
 }
 
+/**
+ * Splits one batched SpO2 query into what the Today screen needs: tonight's overnight readings,
+ * each baseline night's readings (main sleep window per date) and today's workouts with their
+ * SpO2 summary (30 minutes of padding each side).
+ */
 export function assembleDailySpo2FromBatch(
   batchedSpo2: SpO2Sample[],
   overnightWindow: { startTime: number; endTime: number } | null,
@@ -150,6 +169,10 @@ export function assembleDailySpo2FromBatch(
   return { overnightSpo2Vals, baselineOvernightSpo2ByDate, todayWorkouts };
 }
 
+/**
+ * Splits one batched SpO2 query into the overnight readings for each evaluated date (main sleep
+ * window) and the range's workouts with their SpO2 summary (30 minutes of padding each side).
+ */
 export function assembleTrendsSpo2FromBatch(
   batchedSpo2: SpO2Sample[],
   evalDates: string[],

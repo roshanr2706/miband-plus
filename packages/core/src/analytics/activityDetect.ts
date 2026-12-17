@@ -101,7 +101,7 @@ function stepsInRange(
   return null;
 }
 
-export function guessActivityKind(stepsPerMin: number | null): DetectedActivityGuess {
+function guessActivityKind(stepsPerMin: number | null): DetectedActivityGuess {
   if (stepsPerMin == null) return 'cardio';
   if (stepsPerMin >= ACTIVITY_RUNNING_STEPS_PER_MIN) return 'running';
   if (stepsPerMin >= ACTIVITY_WALKING_STEPS_PER_MIN) return 'walking';
@@ -237,6 +237,9 @@ export function applyActivityLabels(
   return out;
 }
 
+/**
+ * Type guard: true when `value` is one of `ACTIVITY_KINDS` (used to validate labels sent by clients).
+ */
 export function isActivityKind(value: unknown): value is DetectedActivityKind {
   return typeof value === 'string' && (ACTIVITY_KINDS as readonly string[]).includes(value);
 }

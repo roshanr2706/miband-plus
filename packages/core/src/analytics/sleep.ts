@@ -3,6 +3,7 @@ import type { HeartRateSample } from '../domain/types.js';
 import type { StoredSleepRow } from '../storage/types.js';
 import { getLocalMinutesWithOffset, isValidTzOffsetMin } from '../time/index.js';
 import { computeStats } from './recovery.js';
+import { median } from './stats.js';
 
 export type BreathStatus = 'normal' | 'elevated' | 'low' | 'watch';
 export type SleepRegularityStatus = 'consistent' | 'moderate' | 'irregular';
@@ -346,6 +347,11 @@ function wrappedDiffMin(a: number, b: number): number {
   return d;
 }
 
+/**
+ * Circular mean and sample standard deviation of clock times given as minutes after midnight, so
+ * 23:50 and 00:10 average to midnight rather than noon. Both are rounded to whole minutes; the
+ * mean is in 0–1439. Fewer than two values give a standard deviation of 0.
+ */
 export function circularStdMin(minutesList: number[]): { meanMin: number; stdMin: number } {
   const meanMin = circularMeanMin(minutesList);
   if (minutesList.length < 2) {
@@ -487,15 +493,9 @@ export function calculateOvernightHrDip(
     return null;
   }
 
-  const medianOf = (vals: number[]): number => {
-    const sorted = [...vals].sort((a, b) => a - b);
-    const mid = Math.floor(sorted.length / 2);
-    return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-  };
-
   const rawMedians = new Map<number, number>();
   for (const idx of binIndices) {
-    rawMedians.set(idx, medianOf(bins.get(idx)!));
+    rawMedians.set(idx, median(bins.get(idx)!)!);
   }
 
   let bestBin = binIndices[0];
@@ -523,7 +523,7 @@ export function calculateOvernightHrDip(
         }
       }
       if (neighbors.length >= 3) {
-        smoothed = medianOf(neighbors);
+        smoothed = median(neighbors)!;
       } else if (neighbors.length === 2) {
         smoothed = Math.max(neighbors[0], neighbors[1]);
       } else {
@@ -555,6 +555,11 @@ export function calculateOvernightHrDip(
   };
 }
 
+/**
+ * Total sleep minutes of a set of sessions, never more than the wall-clock time they cover. When
+ * the band reports overlapping or duplicate sessions, their summed durations would count the same
+ * minutes twice; the union of their time spans caps that.
+ */
 export function clipOverlappingDurationMin(rows: StoredSleepRow[]): number {
   const rawSum = rows.reduce((acc, s) => acc + s.durationMin, 0);
   const wallUnionMin = Math.round(

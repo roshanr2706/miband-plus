@@ -3,6 +3,7 @@ import { DEFAULT_HABITS, DEFAULT_USER_ID } from '../storage/types.js';
 import { shiftIsoDate } from '../time/index.js';
 import type { TrendPoint } from './dashboardHelpers.js';
 import { buildTrends, buildTrendsAsync } from './trends.js';
+import { mean } from './stats.js';
 
 /** Logged days needed before any impact is shown (about 3 weeks). */
 export const HABIT_MIN_LOGGED_DAYS = 21;
@@ -48,12 +49,9 @@ export interface HabitsResponse {
   impact: HabitImpact[];
 }
 
+/** The user's habit list from their profile, or `DEFAULT_HABITS` when they have never edited it. */
 export function resolveHabits(profileHabits: HabitDefinition[] | undefined): HabitDefinition[] {
   return profileHabits ?? DEFAULT_HABITS;
-}
-
-function mean(xs: number[]): number | null {
-  return xs.length > 0 ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
 }
 
 function variance(xs: number[], m: number): number {
@@ -174,6 +172,9 @@ export function buildHabitsResponse(
   return assemble(habits, logByDate, points, endDate);
 }
 
+/**
+ * Async variant of `buildHabitsResponse` for readers whose queries return promises (the mobile SQLite store).
+ */
 export async function buildHabitsResponseAsync(
   db: AsyncPulseDataReader,
   endDate: string,

@@ -89,6 +89,6 @@ export function planBedtime(input: PlanBedtimeInput): BedtimePlan {
   };
 }
 
-export function isValidMinuteOfDay(v: unknown): v is number {
+function isValidMinuteOfDay(v: unknown): v is number {
   return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 1440;
 }

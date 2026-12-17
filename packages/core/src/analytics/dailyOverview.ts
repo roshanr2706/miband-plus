@@ -63,6 +63,13 @@ import {
 } from './trainingLoad.js';
 import { calculateTravelStatus } from './travel.js';
 
+/**
+ * Builds the whole Today screen payload from a `DailySnapshot` that already holds every row the
+ * day needs (see `planDailyQueryWindow` for the date ranges). Pure: no I/O, so the sync and async
+ * entry points share it. Recovery, strain, sleep, stress, energy, training load, fitness, health
+ * monitor, travel and the coaching extras (bedtime plan, summary, notifications) are each computed
+ * by their own module; this function wires the inputs together and applies the 60-day baselines.
+ */
 export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
   const {
     effectiveDate,
@@ -430,6 +437,11 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
   };
 }
 
+/**
+ * Today screen for `targetDate` (YYYY-MM-DD in `timeZone`; empty means today) from a synchronous
+ * reader such as the server's SQLite store. Loads the rows `planDailyQueryWindow` asks for, then
+ * calls `computeDailyOverview`.
+ */
 export function buildDailyOverview(
   db: PulseDataReader,
   targetDate: string,
@@ -548,6 +560,10 @@ export function buildDailyOverview(
   });
 }
 
+/**
+ * Async variant of `buildDailyOverview` for readers whose queries return promises (the mobile
+ * SQLite store). Issues the queries in parallel; the result is identical for the same data.
+ */
 export async function buildDailyOverviewAsync(
   db: AsyncPulseDataReader,
   targetDate: string,

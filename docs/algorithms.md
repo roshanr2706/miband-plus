@@ -1,0 +1,406 @@
+# How the scores are calculated
+
+This page explains every score in MiBand Pulse, from the data the band sends to the number on screen. It lists the formulas, thresholds and weights in one place so the wiki and the UI text can be checked against the code. Each section names the file and function that implement it; if this page and the code ever disagree, the code is right and this page needs fixing.
+
+All calculations live in `packages/core/src/analytics/`. They are pure functions: the server and the phone app load the data, and core turns it into numbers, so both always show the same result.
+
+## Contents
+
+- [Shared building blocks](#shared-building-blocks)
+- [Max heart rate](#max-heart-rate)
+- [Resting heart rate](#resting-heart-rate)
+- [Strain and heart-rate zones](#strain-and-heart-rate-zones)
+- [Sleep](#sleep)
+- [Recovery](#recovery)
+- [Stress](#stress)
+- [Energy (calories)](#energy-calories)
+- [Training load and strain target](#training-load-and-strain-target)
+- [Cardio fitness (VO2 max and fitness age)](#cardio-fitness-vo2-max-and-fitness-age)
+- [Health monitor](#health-monitor)
+- [Travel and jet lag](#travel-and-jet-lag)
+- [Coaching features](#coaching-features)
+- [Data quality rules](#data-quality-rules)
+
+## Shared building blocks
+
+**Personal baselines** (`computeStats` in `recovery.ts`). Most scores compare today with the previous 60 days of the same person:
+
+- Mean and sample standard deviation (SD) of the previous 60 days, never including today.
+- With 7 or more values, the list is first Winsorized: values further than 3 robust SDs from the median are pulled in to that limit. The robust SD is `1.4826 × median absolute deviation`, the factor that makes it match the SD of normally distributed data. One fever or loose-strap night therefore cannot widen the SD for weeks and hide real fatigue.
+- The SD never falls below a floor per metric (HRV 5 ms, ln HRV 0.12, resting HR 2.5 bpm, breathing 1.0 breaths/min, SpO2 0.8 %), so a very steady person's tiny night-to-night changes do not turn into big Z-scores.
+
+**Z-scores** are `(today − baseline mean) / baseline SD`. HRV is compared in log space (ln RMSSD, the Plews and Buchheit method) because HRV is skewed; its "percent from baseline" uses the geometric mean `exp(mean(ln HRV))` so it always has the same sign as the Z-score.
+
+**Main overnight sleep** (`getPrimaryOvernightEpisode` in `dashboardHelpers.ts`). Sessions less than 2 hours apart are joined into one episode, so a night split by a long awakening counts once. The night's main sleep is the longest episode lasting at least 3 hours; everything else is a nap. Each night belongs to the date you woke up.
+
+## Max heart rate
+
+`resolveEffectiveMaxHr` and `resolveEffectiveMaxHrForDate` in `strain.ts`. Used by strain, zones, stress, energy and VO2 max.
+
+1. A max heart rate you enter in Settings (120–230 bpm) always wins.
+2. Otherwise, the second-highest `maxHr` among workouts of at least 10 minutes in the 60 days up to the evaluated date, when it is higher than the age formula. The second-highest is used so one optical spike cannot set it. It may exceed the age formula by at most 25 bpm and never exceeds 220 bpm.
+3. Otherwise the Tanaka (2001) formula: `208 − 0.7 × age`.
+
+Workouts after a date never change that date's max heart rate, so past days are not rewritten by later training.
+
+## Resting heart rate
+
+For each date, the first available of:
+
+1. The band's own daily resting heart rate.
+2. Resting heart rate from sleep (`calculateSleepRestingHr` in `sleepRestingHr.ts`): the lowest steady 15-minute stretch of sleeping heart rate. A 15-minute window slides across the night minute by minute; it needs at least 8 minutes with a reading, and its highest and lowest minute may differ by at most 8 bpm. The result is the mean of the qualifying window with the lowest mean, rounded to whole bpm, and only kept if it is within 30–130 bpm. It is computed after each sync and stored per sleep session.
+3. The night's duration-weighted average sleeping heart rate (main sleep only).
+
+Values outside 30–130 bpm are ignored everywhere.
+
+## Strain and heart-rate zones
+
+`calculateDailyStrain` in `strain.ts`.
+
+**Heart-rate reserve.** `%HRR = (HR − resting HR) / (max HR − resting HR)`, clamped to 0–1.05. The reserve is never taken as less than 40 bpm. Resting HR falls back to 60 bpm when missing.
+
+**Zones** (Karvonen %HRR, Swain and Leutholtz 1997): zone 1 50–60 %, zone 2 60–70 %, zone 3 70–80 %, zone 4 80–90 %, zone 5 90 % and above. Aerobic minutes are zones 2–5.
+
+**TRIMP** (Banister 1991). For each heart-rate sample:
+
+```
+dTRIMP = minutes × weight × %HRR × a × exp(k × %HRR)
+```
+
+| Sex | a | k |
+| --- | --- | --- |
+| Male | 0.64 | 1.92 |
+| Female | 0.86 | 1.67 |
+| Other / not set | 0.75 | 1.80 |
+
+- Only samples above 25 % HRR count. The weight ramps smoothly from 0.12 at 25 % HRR to 1.0 at 50 % HRR (`0.12 + 0.88 × t²`, where `t` goes from 0 to 1 across that range), so everyday movement adds a little without a step at the threshold.
+- A sample covers the time since the previous one, up to 10 minutes. For gaps over 1 minute the midpoint heart rate is used, so one spike does not stretch across the whole gap. A gap over 15 minutes is treated as the band being off the wrist and only credits a single minute.
+
+**Strain percent and index.** The day's TRIMP is compressed on a log scale:
+
+```
+strain % = min(100, ln(1 + TRIMP / 14) / ln(1 + 240 / 14) × 100)
+strain index (0–21) = strain % / 100 × 21
+```
+
+A quiet office day (about 5–10 TRIMP) lands around 10–18 %; a 45–60 minute run (about 60–120 TRIMP) lands around 56–75 %.
+
+## Sleep
+
+### Sleep need
+
+`calculateSleepNeed` in `sleep.ts`.
+
+```
+need = base need + min(90, 0.4 × prior sleep debt) + strain extra
+strain extra = min(45, (yesterday's strain % − 40) / 60 × 45), only when strain % > 40
+```
+
+### Sleep score (0–100)
+
+`calculateSleepAnalysis` in `sleep.ts`. Only nights with a main sleep (3 hours or more) get a score; nap-only days have none.
+
+| Component | Weight | Weight with consistency |
+| --- | --- | --- |
+| Duration | 70 % | 60 % |
+| Stages | 20 % | 20 % |
+| Continuity | 10 % | 10 % |
+| Consistency | — | 10 % |
+
+The consistency weights apply when there are at least 4 recent nights to judge regularity.
+
+- **Duration**: `(effective sleep / max(180, need))^1.85 × 100`, capped at a ratio of 1. Effective sleep is the main sleep plus 35 % of nap time.
+- **Stages**: half deep and half REM, each scored against a target share of the night's staged sleep: deep 20 %, REM 23 % (adult polysomnography norms, Ohayon et al. 2004). Without stage data the duration score is used.
+- **Continuity** (Ohayon et al. 2017, National Sleep Foundation): efficiency maps 75 % → 0, 85 % → 50, 95 % → 100. Points are then subtracted for time awake after 20 minutes (1 per minute, up to 20), for falling asleep in more than 30 minutes (0.5 per minute, up to 15), and for each awakening after the first (5 each, up to 15).
+- **Consistency**: the sleep regularity score below.
+- **Cap**: the final score never exceeds `duration ratio × 100 + 2`, so a short night cannot score well on stages alone.
+
+**Sleep score used by Recovery** (`calculateRecoverySleepScore`): the same score with yesterday's strain left out of sleep need. Carried-over debt still counts. High strain already lowers Recovery through HRV and resting HR, so counting it again here would punish a full, good night.
+
+### Sleep regularity (0–100)
+
+`calculateSleepRegularity` in `sleep.ts`. Uses the last 14 main sleeps and needs at least 4.
+
+```
+spread = average of the circular SDs of bedtime and wake time (minutes)
+regularity = 100 × exp(−(spread / 75)^1.5)
+```
+
+Circular SDs treat 23:50 and 00:10 as 20 minutes apart. Each night is read in the time zone it was recorded in, so travel does not look like irregular sleep. Labels: 30 minutes or less is consistent, up to 60 minutes is moderate, more is irregular. **Social jet lag** is the shift between weekend and weekday sleep midpoints.
+
+### Other sleep values
+
+- **Breathing rate**: normal adult range 12–20 breaths/min, also compared with the 60-day personal baseline.
+- **Overnight heart-rate low point** (`calculateOvernightHrDip`): where the night's lowest 15-minute heart rate falls, as a share of the night. Early (first 50 %) is typical of a restful night; late (after 75 %) often follows late meals, alcohol or evening training.
+
+## Recovery
+
+`calculateRecovery` in `recovery.ts`. A score from 1 to 100 for the morning.
+
+### Bands with HRV
+
+| Component | Weight |
+| --- | --- |
+| Overnight ln HRV Z-score | 45 % |
+| Resting HR Z-score (lower is better) | 30 % |
+| Sleep score for Recovery | 25 % |
+
+Each Z-score becomes a 5–100 sub-score centered on 70 at baseline:
+
+```
+z ≥ 0: 70 + 15 × z   (z capped at +2.0 → 100)
+z < 0: 70 + 26 × z   (z capped at −2.5 → 5)
+```
+
+The steeper negative slope makes real illness or fatigue reach the red zone reliably.
+
+- With fewer than 3 prior nights in a baseline, its component sits at 70 instead of swinging on a baseline that is mostly noise.
+- While one baseline is established (3 or more nights) and the other is not, the unestablished one is left out of the average, so a placeholder 70 cannot dilute a real signal.
+- During jet-lag adaptation, negative HRV and resting-HR Z-scores are multiplied by 0.65.
+- Missing components drop out and the remaining weights are rescaled to 100 %.
+
+### Bands without HRV
+
+Used when there is no HRV tonight and none in the baseline, for example on a Xiaomi Smart Band 10:
+
+| Component | Weight |
+| --- | --- |
+| Resting HR Z-score | 45 % |
+| Sleep score for Recovery | 30 % |
+| Breathing rate Z-score (lower is better; needs 3 prior nights) | 15 % |
+| Heart-rate low point timing | 10 % |
+
+Timing sub-score: 85 when the low point falls in the first 40 % of the night, then 0.75 points lower per percentage point later, down to 40.
+
+### Final score and zone
+
+- **SpO2 penalty**: if the overnight SpO2 average is under 94 %, subtract `min(15, (94 − SpO2) × 5)`.
+- **Zone**: 67 or more is green, 34–66 yellow, below 34 red. The zone is "calibrating" until a baseline has 3 nights.
+- **Calibrating label**: shown until 7 nights of history.
+
+## Stress
+
+`deriveAutonomicStressSamples`, `calculateDailyStress` and `resolveDailyStress` in `stress.ts`. The default source is calculated from heart rate; Settings can switch to the band's own stress readings.
+
+**Excluded time.** Sleep, and logged workouts from 2 minutes before to 45 minutes after, are left out.
+
+**Bins.** Awake heart rate is grouped into bins sized to the band's sampling rate: 15 minutes for about once a minute (3 readings needed), 30 minutes for every 5–10 minutes, 60 minutes for sparser sampling (2 readings needed).
+
+**Unlogged exercise is skipped.** A bin is skipped when it has 3000 or more steps per hour, or when its peak heart rate reaches 50 % HRR together with 1000 or more steps per hour or a median at that level. After bins reaching 60 % HRR, the next 15 minutes are also skipped. Steps come from minute steps when they cover at least 90 % of the hour, otherwise from the hourly total.
+
+**Score per bin.**
+
+```
+calm reference = resting HR + 0.08 × HRR
+walking lift = min(12, (steps per hour − 250) / 1000 × 4.5) bpm, above 250 steps/h
+score = 20 + ((25th-percentile HR − walking lift − calm reference) / HRR) × 300, clamped to 1–100
+```
+
+Neighbouring bins are lightly smoothed with weights 0.2, 0.6 and 0.2, never across gaps.
+
+**Levels**: under 30 relaxed, 30–59 normal, 60–79 moderate, 80 and above high.
+
+**Balance score**: `100 − 0.85 × average − min(20, 0.5 × % high + 0.2 × % moderate)`. 67 or more is restorative, 40 or more balanced, lower strained.
+
+## Energy (calories)
+
+`calculateBmrKcal`, `keytelKcalPerMin` and `calculateHrEnergy` in `energy.ts`.
+
+- **Resting burn (BMR)**: Mifflin–St Jeor (1990), from height, weight, age and sex.
+- **Active burn**: above the flex heart rate, Keytel et al. (2005) equation 2, which uses heart rate, weight, age and VO2 max. When no VO2 max has been calibrated, the FRIEND Registry median for your age and sex is used: male `54.4 − 0.38 × age`, female `45.8 − 0.34 × age`, other `50.1 − 0.36 × age`.
+- **Flex heart rate** (Spurr et al. 1988): `max(95, resting HR + 30 % HRR)`, with a 12 bpm ramp-in so the switch is smooth.
+- **Everyday walking below the flex heart rate**: credited from steps not already covered by active minutes, at 95 steps per active minute.
+- **Time handling**: sleep time never counts as active, and gaps follow the same rules as strain.
+
+## Training load and strain target
+
+`calculateTrainingLoad` and `calculateTargetStrain` in `trainingLoad.ts`.
+
+**Load.** Daily TRIMP goes into exponentially weighted averages (Williams et al. 2017) with bias correction for short histories:
+
+- Acute: 7 days, `λ = 2 / 8`.
+- Chronic: 28 days, `λ = 2 / 29`, computed over 56 days so the result has converged.
+- Gaps of up to 7 days without the band pause the decay instead of counting as rest.
+
+**Acute:chronic ratio.** `ACWR = acute / max(8, chronic)`. It is shown once there are 8 worn days, 4 of them in the last week; the status stays "calibrating" until 14 worn days.
+
+| Status | Rule |
+| --- | --- |
+| Overreaching | ACWR above 1.35 and acute TRIMP of 20 or more |
+| Undertraining | ACWR below 0.8, or acute TRIMP under 12 |
+| Productive | ACWR 1.0 or more |
+| Maintaining | Otherwise |
+
+**Weekly aerobic minutes** are compared with the WHO goal of 150 minutes.
+
+**Strain target** (percent range for today):
+
+| Recovery | Target |
+| --- | --- |
+| Green, 85 or more | 55–75 % |
+| Green | 50–70 % |
+| Yellow | 30–50 % |
+| Red | 0–25 % |
+| Not scored yet | 35–55 % |
+
+Adjustments:
+
+- A health-monitor alert caps the target at 0–25 %.
+- Overreaching lowers both ends by 10 points (the top never goes below 15 %).
+- Undertraining on a green day is marked as a boost.
+
+## Cardio fitness (VO2 max and fitness age)
+
+`evaluateWorkoutVo2Detailed` and `calculateCardioFitness` in `fitness.ts`. Only real outdoor workouts count; there is no estimate from resting heart rate alone.
+
+**Runs.** Qualifying runs:
+
+- 15 minutes or more, 1.5 km or more.
+- 90–350 m/min.
+- 55–98 % HRR.
+- Cadence of 115 steps/min or more when reported.
+- Flat.
+
+```
+VO2 max = 3.5 + (c × speed in m/min) / %HRR
+```
+
+Here `c = 0.200` (the ACSM running equation) at 134 m/min or faster, rising linearly to 0.220 at 90 m/min, because slow jogging costs more oxygen per metre (Hall et al. 2004).
+
+**Brisk walks.** Qualifying walks: 15 minutes or more, 1.6 km or more, 83–125 m/min, 30–85 % HRR, flat. They use the Kline et al. (1987) Rockport 1-mile walk test equation. Walks are only used when there are no qualifying runs.
+
+**Guards** that reject a workout:
+
+- **Hills**: more than 30 m/km of climb (25 for walks) with at least 50 m in total (40 for walks), or a net one-way grade above 2 %.
+- **Forgotten stop**: heart-rate zones covering less than 65 % of a run, or 35 % of a walk.
+- **Elevation glitches**: elevation readings that are impossible are ignored rather than counted.
+
+**Smoothing.** The latest 10 estimates are combined in date order with a clamped exponential average: `α = 0.3`, each step limited to ±2.5 mL/kg/min. The first two are averaged to start.
+
+**Fitness age.** The age at which your VO2 max equals the FRIEND Registry median, clamped to `min(18, age)` – `max(80, age)`. The rating (poor to superior) uses the FRIEND percentile bands for your age and sex.
+
+## Health monitor
+
+`calculateHealthMonitor` in `healthMonitor.ts`. Each signal needs 7 baseline days before it is judged.
+
+| Signal | Elevated | Alert |
+| --- | --- | --- |
+| Resting HR | Z ≥ 1.5 and +3 bpm | Z ≥ 2.0 and +4 bpm |
+| ln HRV | Z ≤ −1.0 | Z ≤ −1.5 |
+| Overnight SpO2 (median of 3 or more readings) | below 95 % | below 94 %, or 2.5 points under your baseline and below 95.5 % |
+| Breathing rate | 20 or more, or Z ≥ 1.5 and +1.5 | 21 or more, or Z ≥ 2.0 and +2.0 |
+
+The SpO2 signal is judged against the absolute thresholds as soon as there are 3 readings; the personal-baseline part needs 7 days.
+
+**Status: alert.** Any one of these:
+
+- Resting HR and HRV both at alert.
+- SpO2 at alert.
+- Any two alerts.
+- Resting HR Z ≥ 2.5 together with two flagged signals.
+
+**Status: watch.**
+
+- Normally: resting HR and HRV both flagged, resting HR at alert, breathing at alert, or HRV Z ≤ −2.0.
+- During jet-lag adaptation the watch rules are stricter, so the time-zone change alone does not raise it.
+
+**Status: normal** when at least one signal could be judged; otherwise calibrating.
+
+## Travel and jet lag
+
+`calculateTravelStatus` in `travel.ts`. Travel is detected when the recorded UTC offset shifts by 3 hours or more from a time zone held for at least 2 days, so 1-hour DST changes and short hops are ignored.
+
+The adaptation window is `ceil(hours / 1.2)` days eastward and `ceil(hours / 1.5)` days westward, each clamped to 2–7 days. During it, Recovery and the health monitor soften negative signals as described above.
+
+## Coaching features
+
+### Detected activity
+
+`detectActivities` in `activityDetect.ts`.
+
+- **What counts**: stretches of 10 minutes or more with per-minute heart rate at or above 50 % HRR, where dips under 3 minutes do not break a stretch.
+- **What is skipped**: time during sleep or a logged workout.
+- **Labels**: running from 135 steps/min on average, walking from 60, otherwise cardio such as cycling or the gym.
+- **Band-confirmed**: when the band rated at least half the minutes as active.
+
+### Bedtime planner
+
+`planBedtime` in `bedtimePlanner.ts`.
+
+```
+time in bed = sleep need / efficiency + time to fall asleep
+bedtime = wake time − time in bed, rounded to 5 minutes
+```
+
+- **Sleep need**: as above, with today's debt and strain.
+- **Efficiency**: last night's value, clamped to 75–100 %, default 90 %.
+- **Time to fall asleep**: clamped to 5–45 minutes, default 15.
+- **Wake time**: an override you set, then your usual wake time, then 07:00.
+
+### Daily summary
+
+`buildDailySummary` in `dailySummary.ts`. A headline from Recovery, up to two reasons, and one piece of advice from the health monitor and strain target. A reason is mentioned only when it is beyond normal noise:
+
+- HRV 10 % or more from baseline.
+- Resting HR 3 bpm or more from baseline.
+- Sleep debt of 60 minutes or more.
+- A sleep score of 85 or more.
+
+### Habit journal
+
+`buildHabitsResponse` in `habits.ts`. Compares the morning after days with a habit to the morning after logged days without it: next-day resting HR, sleep score and recovery over the last 90 days.
+
+- **When it shows**: after 21 logged days, with at least 4 days on each side.
+- **Effect size**: Cohen's d. 0.2 or more is small, 0.5 or more moderate, 0.8 or more strong.
+
+It shows an association in your own data, not proof of cause.
+
+### Weekly plan
+
+`buildWeeklyPlan` in `weeklyPlan.ts`. Monday-to-Sunday progress against three targets:
+
+| Target | Default | Measured as |
+| --- | --- | --- |
+| Cardio | 150 minutes | Aerobic minutes (zones 2–5) |
+| Average strain | 35 % | Average over finished days |
+| Bedtime spread | 30 minutes | Circular SD of bedtimes, needs 3 nights |
+
+### Notifications
+
+`planNotifications` in `notifications.ts`, after each sync:
+
+- **Recovery ready**: once a day.
+- **Strain target reached**: once a day.
+- **Warning signs** (health monitor at alert): once a day.
+- **Bedtime**: a reminder at the planned bedtime.
+
+### Body age
+
+`buildBodyAge` in `bodyAge.ts`. A weekly estimate for the last 8 weeks, shown as an estimate for motivation and not a medical measure.
+
+```
+start = age + 0.5 × (fitness age − age)      (age when there is no fitness age)
+body age = start + sum of factors, factors clamped to ±8 years in total,
+           result clamped to [max(15, age − 12), age + 12]
+```
+
+| Factor | Years |
+| --- | --- |
+| Resting HR | (resting HR − 60) / 5, clamped to ±3 |
+| Sleep regularity | (70 − regularity) / 15, clamped to ±2 |
+| Steps | above 7000: −(steps − 7000) / 2000, at most −1.5; below 7000: (7000 − steps) / 2000, at most +2 |
+| Cardio minutes per week | 1 − minutes / 75, clamped to −2 – +1 |
+
+## Data quality rules
+
+These ranges are applied everywhere a value is read. Anything outside is treated as a sensor artifact and ignored.
+
+| Value | Accepted range |
+| --- | --- |
+| Heart rate sample | 25–240 bpm for strain; 30–230 bpm for stress |
+| Resting heart rate | 30–130 bpm |
+| HRV (RMSSD) | 5–300 ms |
+| Breathing rate | 6–40 breaths/min |
+| SpO2 | 70–100 % |
+| Main overnight sleep | 3 hours or more |
+| Band off the wrist | a heart-rate gap over 15 minutes |

@@ -35,6 +35,7 @@ import { estimateMaxHr, type StrainResult } from './strain.js';
 import type { StressAnalysisResult, StressHrvCorrelation, StressSource } from './stress.js';
 import type { TargetStrainGuidance, TrainingLoadSummary } from './trainingLoad.js';
 import type { DailyTimezoneEntry, TravelStatusResult } from './travel.js';
+import { median, round1 } from './stats.js';
 
 export type CaloriesSource = 'heart_rate' | 'device' | 'none';
 
@@ -208,6 +209,11 @@ export interface TrendsSnapshot {
 
 export { dedupeStoredWorkouts as dedupeWorkoutRows } from '../domain/dedupe.js';
 
+/**
+ * True when `date` is today in the user's time zone, it is before 20:00 there, and the day's heart
+ * rate spans less than 16 hours (or has fewer than 2 samples). Strain and energy for such a day
+ * are still filling in, so the UI labels them as partial. Past days are never partial.
+ */
 export function isPartialDayForHr(
   date: string,
   todayInTz: string,
@@ -228,6 +234,10 @@ export function isPartialDayForHr(
   return false;
 }
 
+/**
+ * The night's main sleep: the longest episode (split-night sessions merged by
+ * `groupSleepEpisodes`) lasting at least 3 hours of wall time. Returns null when only naps exist.
+ */
 export function getPrimaryOvernightEpisode(sessions: StoredSleepRow[]): StoredSleepRow[] | null {
   const episodes = groupSleepEpisodes(sessions);
   const overnight = episodes
@@ -237,6 +247,9 @@ export function getPrimaryOvernightEpisode(sessions: StoredSleepRow[]): StoredSl
   return overnight[0]?.ep ?? null;
 }
 
+/**
+ * `getPrimaryOvernightEpisode` for every date in `sleepByDate`; dates with only naps are left out.
+ */
 export function buildPrimaryOvernightMap(
   sleepByDate: Map<string, StoredSleepRow[]>,
 ): Map<string, StoredSleepRow[]> {
@@ -271,6 +284,9 @@ export function resolveSleepRegularityForDate(
   return calculateSleepRegularity(nights, timeZone);
 }
 
+/**
+ * Earliest start and latest end (Unix seconds) across an episode's sessions. The episode must be non-empty.
+ */
 export function getEpisodeWindow(episode: StoredSleepRow[]): { startTime: number; endTime: number } {
   return {
     startTime: Math.min(...episode.map((s) => s.startTime)),
@@ -278,6 +294,10 @@ export function getEpisodeWindow(episode: StoredSleepRow[]): { startTime: number
   };
 }
 
+/**
+ * All sleep stages of an episode in time order. A gap of 60 s or more between two stages (for
+ * example between the two halves of a split night) is filled with an awake stage (`stage: 5`).
+ */
 export function mergeEpisodeStages(episode: StoredSleepRow[]): SleepStage[] {
   const raw = episode
     .flatMap((s) => s.stages)
@@ -295,6 +315,11 @@ export function mergeEpisodeStages(episode: StoredSleepRow[]): SleepStage[] {
   return out;
 }
 
+/**
+ * Overnight HRV (RMSSD, ms) of the main sleep: the duration-weighted mean of each session's average
+ * (sessions outside the plausible 5–300 ms range are skipped), rounded to 0.1 ms, plus the lowest
+ * minimum and highest maximum the band reported. Both are null when the band sent no HRV.
+ */
 export function extractHrvFromPrimaryEpisode(primaryEp: StoredSleepRow[] | null | undefined): {
   avg: number | null;
   range: { min: number; max: number } | null;
@@ -329,7 +354,7 @@ export function extractHrvFromPrimaryEpisode(primaryEp: StoredSleepRow[] | null 
   };
 }
 
-export function getOvernightEpisodeAvgHr(sessions: StoredSleepRow[]): number | null {
+function getOvernightEpisodeAvgHr(sessions: StoredSleepRow[]): number | null {
   const episodes = groupSleepEpisodes(sessions)
     .map((ep) => ({ ep, totalMin: clipOverlappingDurationMin(ep) }))
     .filter((x) => x.totalMin >= 180)
@@ -369,6 +394,10 @@ export function getOvernightEpisodeRestHr(sessions: StoredSleepRow[]): number | 
   return null;
 }
 
+/**
+ * Groups sleep sessions by the date the sleeper woke up. Sessions are first merged into episodes,
+ * so a night split across midnight (or reported twice) stays under one wake date.
+ */
 export function groupSleepRowsByDate(sleepRows: StoredSleepRow[]): Map<string, StoredSleepRow[]> {
   // Deduplicate and merge split-night episodes across ALL rows first so split nights
   // crossing midnight (or cross-midnight duplicate streams) stay unified under their wake date.
@@ -384,6 +413,11 @@ export function groupSleepRowsByDate(sleepRows: StoredSleepRow[]): Map<string, S
   return byDate;
 }
 
+/**
+ * Time asleep (Unix-second intervals) for the calendar day `date`: sessions that woke on `date` or
+ * the next day, using their non-awake stages when present and the whole session otherwise.
+ * Energy and stress use these to treat sleeping minutes differently from waking ones.
+ */
 export function extractSleepIntervalsForDate(
   date: string,
   sleepByDate: Map<string, StoredSleepRow[]>,
@@ -425,6 +459,10 @@ export function extractSleepEnvelopeIntervalsForDate(
   return intervals;
 }
 
+/**
+ * SpO2 values (%) with `startTs <= timestamp <= endTs` from samples sorted by timestamp. Uses a
+ * binary search for the start, so slicing many windows out of one batch stays fast.
+ */
 export function sliceSpO2ByTimestampRange(
   sortedSamples: SpO2Sample[],
   startTs: number,
@@ -445,12 +483,21 @@ export function sliceSpO2ByTimestampRange(
   return out;
 }
 
+/**
+ * Mean of the resting heart rates within the plausible 30–130 bpm range, rounded to 0.1 bpm; null if none.
+ */
 export function meanValidRhr(vals: number[]): number | null {
   const valid = vals.filter((v) => Number.isFinite(v) && v >= 30 && v <= 130);
   if (valid.length === 0) return null;
   return Math.round((valid.reduce((a, b) => a + b, 0) / valid.length) * 10) / 10;
 }
 
+/**
+ * Baseline dates before `hrFetchStart` that have no usable resting HR from any source (the band's
+ * daily value, the sleep-derived resting HR, or the night's average sleeping HR), grouped into
+ * runs of consecutive dates `[first, last]`. The caller loads heart rate for just those spans to
+ * fill the gaps, instead of loading the full 60-day history.
+ */
 export function findMissingRhrDateSpans(
   baselineDates: string[],
   hrFetchStart: string,
@@ -482,6 +529,7 @@ export function findMissingRhrDateSpans(
   return spans;
 }
 
+/** Mean SpO2 (%) rounded to 0.1; null for an empty list. */
 export function averageSpo2(vals: number[]): number | null {
   if (vals.length === 0) return null;
   return Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10;
@@ -494,10 +542,7 @@ export function averageSpo2(vals: number[]): number | null {
  */
 export function medianRecoverySpo2(overnightVals: number[]): number | null {
   if (overnightVals.length < 3) return null;
-  const sorted = [...overnightVals].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  const med = sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-  return Math.round(med * 10) / 10;
+  return round1(median(overnightVals)!);
 }
 
 function isValidPhysiologicalRhr(bpm: number | null | undefined): bpm is number {
@@ -657,6 +702,11 @@ export function resolveRestingHr(
   return null;
 }
 
+/**
+ * Reduces a day of heart-rate samples to at most `maxPoints` chart points by averaging fixed-size
+ * consecutive buckets (bpm rounded to whole numbers; timestamp of each bucket's middle sample).
+ * Returns the samples unchanged when there are already few enough.
+ */
 export function downsampleHr(
   samples: HeartRateSample[],
   maxPoints = 180,
@@ -742,6 +792,11 @@ export function resolveActiveCalories(
   return { kcal: 0, source: 'none' };
 }
 
+/**
+ * Adds SpO2 average (rounded to 0.1), minimum and maximum from `windowVals` (readings taken during
+ * the workout, padded by 30 minutes each side) to a workout row. All three are null without
+ * readings. `vo2MaxEstimate` starts null and is filled in later by the fitness step.
+ */
 export function summarizeWorkoutSpO2(w: StoredWorkoutRow, windowVals: number[]): WorkoutSummary {
   if (windowVals.length === 0) {
     return { ...w, spo2Avg: null, spo2Min: null, spo2Max: null, vo2MaxEstimate: null };
@@ -786,6 +841,9 @@ export function attachWorkoutVo2Estimates(
   });
 }
 
+/**
+ * UTC offset in minutes recorded with the latest-ending session of an episode that has a valid one; null if none do.
+ */
 export function extractEpisodeTzOffsetMin(episode: StoredSleepRow[]): number | null {
   if (episode.length === 0) return null;
   const ordered = [...episode].sort((a, b) => a.endTime - b.endTime);
@@ -798,6 +856,11 @@ export function extractEpisodeTzOffsetMin(episode: StoredSleepRow[]): number | n
   return null;
 }
 
+/**
+ * UTC offset (minutes) for each date, for travel and jet-lag detection: from the main overnight
+ * episode, then any sleep that day, then the day's latest workout. Dates with no source are left
+ * out rather than guessed.
+ */
 export function collectDailyTzOffsets(
   dates: string[],
   sleepByDate: Map<string, StoredSleepRow[]>,
@@ -845,6 +908,10 @@ export function resolveRecoveryHrDipPct(
   return calculateOvernightHrDip([...prevDayHr, ...dayHr], win.startTime, win.endTime)?.nadirPct ?? null;
 }
 
+/**
+ * Overnight breathing rate (breaths/min) of the main sleep: the duration-weighted mean of the
+ * sessions' values within the plausible 6–40 range, rounded to 0.1. Null when the band sent none.
+ */
 export function extractOvernightBreathRate(
   primaryEp: StoredSleepRow[] | null | undefined,
 ): number | null {

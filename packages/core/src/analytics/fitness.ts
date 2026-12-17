@@ -1,6 +1,7 @@
 import { dedupeStoredWorkouts } from '../domain/dedupe.js';
 import type { WorkoutRecord } from '../domain/types.js';
 import { estimateMaxHr } from './strain.js';
+import { clamp, round1 } from './stats.js';
 
 export type CardioFitnessRating = 'superior' | 'excellent' | 'good' | 'fair' | 'poor';
 export type CardioFitnessMethod = 'running_calibrated' | 'walking_calibrated' | 'insufficient';
@@ -49,14 +50,6 @@ export interface CardioFitnessResult {
   normRange: Vo2NormRange;
 }
 
-function round1(n: number): number {
-  return Math.round(n * 10) / 10;
-}
-
-function clamp(n: number, lo: number, hi: number): number {
-  return Math.max(lo, Math.min(hi, n));
-}
-
 const VO2_EWMA_ALPHA = 0.3;
 const VO2_EWMA_MAX_STEP = 2.5;
 const VO2_EWMA_MAX_SESSIONS = 10;
@@ -93,7 +86,7 @@ function sanitizeElevationM(val: number | null | undefined, distanceM: number): 
  * Determines whether a workout's terrain is too hilly/steep for flat-ground ACSM running or
  * Rockport walking VO2 max calibration.
  *
- * Safeguards against both misjudgment and regressions:
+ * Guards, applied in order:
  *  - Legacy / missing elevation (`gain == null && loss == null`) always returns `false`.
  *  - GPS altitude spikes (`> distanceM`) are ignored rather than disqualifying flat runs.
  *  - Guard 1 (Cumulative climb/descent): tolerant of 10–25 m/km GPS/bridge noise on flat city
@@ -166,6 +159,11 @@ const SLOW_JOG_THRESHOLD_M_PER_MIN = 134;
 const MIN_RUN_SPEED_M_PER_MIN = 90;
 const MAX_SLOW_JOG_EXTRA_COEF = 0.02;
 
+/**
+ * Horizontal oxygen cost coefficient `c` in the ACSM running equation, mL/kg per metre. 0.200 at
+ * or above 134 m/min (about 8 km/h, the ACSM value), rising linearly to 0.220 at 90 m/min because
+ * slow jogging costs more oxygen per metre. Speeds below 90 m/min use the 90 m/min value.
+ */
 export function runningOxygenCostCoef(speedMPerMin: number): number {
   if (speedMPerMin >= SLOW_JOG_THRESHOLD_M_PER_MIN) return 0.2;
   const clamped = Math.max(MIN_RUN_SPEED_M_PER_MIN, speedMPerMin);
@@ -176,8 +174,17 @@ export function runningOxygenCostCoef(speedMPerMin: number): number {
 }
 
 /**
- * Detailed single-session VO2 max evaluation returning both the calibrated estimate and
- * whether an otherwise-qualifying run/walk was excluded specifically by elevation/hills.
+ * Estimates single-session VO2 max (mL/kg/min) for a qualifying flat outdoor workout:
+ *   - Flat outdoor running (>= 15 min, >= 1.5 km, 90–350 m/min ≈ 5.4–21 km/h, 55–98% HRR,
+ *     cadence >= 115 spm when reported, flat terrain): ACSM running equation `3.5 + (c * speed) / %HRR`,
+ *     where `c = 0.200` for `speed >= 134 m/min` (~8.0 km/h) and smoothly ramps up to `0.220`
+ *     at `90 m/min` (~5.4 km/h) for slow-jogging running economy.
+ *   - Flat outdoor brisk walking (>= 15 min, >= 1.6 km / 1 mile, 83–125 m/min ≈ 5.0–7.5 km/h,
+ *     30–85% HRR, flat terrain): Kline et al. (1987) Rockport 1-Mile Walk Test equation.
+ *
+ * `estimate` is null when the workout does not qualify or fails the forgotten-timer, elevation or
+ * sanity guards. `excludedByElevation` is true when an otherwise qualifying run or walk was
+ * dropped only because of hills, so the UI can say why it was not counted.
  */
 export function evaluateWorkoutVo2Detailed(
   w: WorkoutRecord,
@@ -283,24 +290,6 @@ export function evaluateWorkoutVo2Detailed(
   }
 
   return none;
-}
-
-/**
- * Estimates single-session VO2 max (mL/kg/min) for a qualifying flat outdoor workout:
- *   - Flat outdoor running (>= 15 min, >= 1.5 km, 90–350 m/min ≈ 5.4–21 km/h, 55–98% HRR,
- *     cadence >= 115 spm when reported, flat terrain): ACSM running equation `3.5 + (c * speed) / %HRR`,
- *     where `c = 0.200` for `speed >= 134 m/min` (~8.0 km/h) and smoothly ramps up to `0.220`
- *     at `90 m/min` (~5.4 km/h) for slow-jogging running economy.
- *   - Flat outdoor brisk walking (>= 15 min, >= 1.6 km / 1 mile, 83–125 m/min ≈ 5.0–7.5 km/h,
- *     30–85% HRR, flat terrain): Kline et al. (1987) Rockport 1-Mile Walk Test equation.
- *
- * Returns null if the workout does not qualify or fails forgotten-timer / elevation / sanity guards.
- */
-export function estimateWorkoutVo2Max(
-  w: WorkoutRecord,
-  ctx: WorkoutVo2Context,
-): WorkoutVo2Estimate | null {
-  return evaluateWorkoutVo2Detailed(w, ctx).estimate;
 }
 
 /**
