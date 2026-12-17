@@ -1,6 +1,7 @@
 import {
   buildDailyOverview,
   buildTrends,
+  buildWeeklyPlan,
   formatDateInTz,
   HeartRateSample,
   normalizeUserProfilePatch,
@@ -700,6 +701,10 @@ export async function demoApiRequest<T>(path: string, init: RequestInit = {}): P
     const reader = getDemoReader(active, todayIso);
     const trends: TrendsResponse = buildTrends(reader, days, todayIso, 'default', timeZone);
     return trends as T;
+  }
+
+  if (pathname === '/api/weekly-plan' && method === 'GET') {
+    return buildWeeklyPlan(getDemoReader(active, todayIso), todayIso, 'default', timeZone) as T;
   }
 
   if (pathname === '/api/mi/status' && method === 'GET') {

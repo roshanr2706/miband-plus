@@ -10,6 +10,7 @@ import {
   TrendsResponse,
   UserProfileSettings,
   UserRole,
+  WeeklyPlanResponse,
 } from './types';
 
 export type { PingResult };
@@ -160,6 +161,10 @@ export class PulseApiClient {
 
   getTrends(days = 30, signal?: AbortSignal): Promise<TrendsResponse> {
     return this.request(`/api/dashboard/trends?days=${days}`, signal ? { signal } : {});
+  }
+
+  getWeeklyPlan(signal?: AbortSignal): Promise<WeeklyPlanResponse> {
+    return this.request('/api/weekly-plan', signal ? { signal } : {});
   }
 
   getMiStatus(signal?: AbortSignal): Promise<MiStatusResponse> {

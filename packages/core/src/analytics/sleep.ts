@@ -346,7 +346,7 @@ function wrappedDiffMin(a: number, b: number): number {
   return d;
 }
 
-function circularStdMin(minutesList: number[]): { meanMin: number; stdMin: number } {
+export function circularStdMin(minutesList: number[]): { meanMin: number; stdMin: number } {
   const meanMin = circularMeanMin(minutesList);
   if (minutesList.length < 2) {
     return { meanMin: Math.round(meanMin) % 1440, stdMin: 0 };

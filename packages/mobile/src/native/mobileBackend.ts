@@ -3,6 +3,7 @@ import {
   ALL_MI_REGIONS,
   buildDailyOverviewAsync,
   buildTrendsAsync,
+  buildWeeklyPlanAsync,
   cancelAuthChallenge,
   DailyOverview,
   discoverRegion,
@@ -20,6 +21,7 @@ import {
   TrendsResponse,
   UserProfileSettings,
   verifyEmailOtp,
+  type WeeklyPlanResponse,
 } from '@miband-pulse/core';
 import type { MobileCredentialStore } from './secureCredentials';
 import type { MobileHealthStore } from './sqliteStore';
@@ -78,7 +80,7 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
   // (Today / Activity / Trends) or revisiting dates is instant without re-querying SQLite.
   const MAX_ANALYTICS_CACHE = 16;
   let dataVersion = 0;
-  const analyticsCache = new Map<string, DailyOverview | TrendsResponse>();
+  const analyticsCache = new Map<string, DailyOverview | TrendsResponse | WeeklyPlanResponse>();
   const invalidateAnalyticsCache = () => {
     dataVersion += 1;
     analyticsCache.clear();
@@ -87,7 +89,7 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
     invalidateAnalyticsCache();
   });
 
-  async function getOrComputeAnalytics<R extends DailyOverview | TrendsResponse>(
+  async function getOrComputeAnalytics<R extends DailyOverview | TrendsResponse | WeeklyPlanResponse>(
     cacheKey: string,
     compute: () => Promise<R>,
   ): Promise<R> {
@@ -240,6 +242,13 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
         const days = Math.min(90, Math.max(7, Math.round(Number.isFinite(rawDays) && rawDays > 0 ? rawDays : 30)));
         return (await getOrComputeAnalytics(`trends:${days}:${today}:${hourBucket}:${timeZone}`, () =>
           buildTrendsAsync(store, days, today, 'default', timeZone),
+        )) as T;
+      }
+
+      // --- Weekly plan ---
+      if (method === 'GET' && path === '/api/weekly-plan') {
+        return (await getOrComputeAnalytics(`weekly:${today}:${hourBucket}:${timeZone}`, () =>
+          buildWeeklyPlanAsync(store, today, 'default', timeZone),
         )) as T;
       }
 

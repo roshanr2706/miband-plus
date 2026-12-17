@@ -758,6 +758,7 @@ export function App() {
                   onGoToday={handleGoToday}
                   onSyncNow={handleSyncNow}
                   onGoSettings={() => handleSelectTab('settings')}
+                  api={api}
                 />
               )}
               {tab === 'trends' && (

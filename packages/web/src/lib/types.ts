@@ -6,6 +6,9 @@ import type {
 
 export type {
   AuthUser,
+  WeeklyPlanResponse,
+  WeeklyTargets,
+  WeekSummary,
   BaselineStats,
   BreathStatus,
   CaloriesSource,

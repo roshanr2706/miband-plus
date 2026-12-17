@@ -2,6 +2,7 @@ import type { Hono } from 'hono';
 import {
   buildDailyOverview,
   buildTrends,
+  buildWeeklyPlan,
   dedupeStoredSleepRows,
   formatDateInTz,
   getLocalHourInTz,
@@ -94,6 +95,27 @@ export function registerDashboardAndSettingsRoutes(app: Hono<AppEnv>, deps: Rout
       ver,
       () => buildTrends(db, days, today, userId, config.timeZone),
       `trends:${days}`,
+    );
+  });
+
+  // --- Weekly plan (scoped per user) ---
+
+  app.get('/api/weekly-plan', (c) => {
+    const userId = c.get('userId');
+    const nowSec = Math.floor(Date.now() / 1000);
+    const today = formatDateInTz(nowSec, config.timeZone);
+    const hourBucket = getLocalHourInTz(nowSec, config.timeZone);
+    const ver = db.getDataVersion(userId);
+    const cacheKey = `weekly:${userId}:${today}:${hourBucket}:v${ver}`;
+    const etag = `W/"${bootNonce}:${cacheKey}"`;
+    return cache.sendCachedJson(
+      c,
+      cacheKey,
+      etag,
+      userId,
+      ver,
+      () => buildWeeklyPlan(db, today, userId, config.timeZone),
+      'weekly',
     );
   });
 
