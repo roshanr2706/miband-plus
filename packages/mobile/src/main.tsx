@@ -10,7 +10,8 @@ import {
 } from '@miband-pulse/web';
 import './mobile.css';
 import { createCapacitorHttpTransport } from './native/capacitorHttpTransport';
-import { createMobileBackendAdapter } from './native/mobileBackend';
+import { attachHomeWidget } from './native/homeWidgetBridge';
+import { createMobileBackendAdapter, detectDeviceTimeZone } from './native/mobileBackend';
 import { createCapacitorNotificationDriver } from './native/notifications';
 import {
   attachNativeBackButtonHandler,
@@ -93,6 +94,11 @@ async function bootstrapMobileApp(): Promise<void> {
         </ErrorBoundary>
       </StrictMode>,
     );
+
+    attachHomeWidget(store, syncManager, detectDeviceTimeZone, async (lang) => {
+      const t = await ensureLocaleLoaded(lang);
+      return { recovery: t.recovery, strain: t.strain, sleep: t.sleep, updated: t.widgetUpdatedAt };
+    });
 
     // Defer lifecycle auto-sync slightly so the initial Today render paints immediately
     window.requestAnimationFrame(() => {

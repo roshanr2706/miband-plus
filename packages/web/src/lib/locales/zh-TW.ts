@@ -382,6 +382,7 @@ export const zhTW = {
   summaryAdviceTrain: '今天適合訓練：目標負荷 {min}–{max}%。',
   summaryAdviceEasy: '今天以輕鬆為主，負荷保持在 {max}% 以下。',
   summaryAdviceDone: '已達成今日負荷目標（{strain}%），再多就是額外的了。',
+  widgetUpdatedAt: '更新於 {time}',
   workoutsTitle: '運動紀錄明細',
   todayWorkoutsTitle: '今日運動紀錄',
   workoutsEmpty: '這段期間尚未同步到運動紀錄。佩戴手環紀錄運動後，回到「今日」同步即可顯示。',

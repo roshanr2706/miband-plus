@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(MiHttpPlugin.class);
         registerPlugin(MiSecureStoragePlugin.class);
+        registerPlugin(PulseWidgetPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

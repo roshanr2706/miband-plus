@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">今日恢復度、負荷與睡眠</string>
+    <string name="widget_label_recovery">恢復度</string>
+    <string name="widget_label_strain">負荷</string>
+    <string name="widget_label_sleep">睡眠</string>
+    <string name="widget_open_app">開啟 MiBand Pulse 以更新</string>
+</resources>

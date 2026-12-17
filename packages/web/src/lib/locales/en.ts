@@ -392,6 +392,7 @@ export const en: CopyDict = {
   summaryAdviceTrain: 'A good day to train: aim for a strain of {min}–{max}%.',
   summaryAdviceEasy: 'Keep today light and stay under {max}% strain.',
   summaryAdviceDone: "You've reached today's strain target ({strain}%). Anything more is extra.",
+  widgetUpdatedAt: 'Updated {time}',
   workoutsTitle: 'Workout Log',
   todayWorkoutsTitle: 'Workouts',
   workoutsEmpty: 'No recorded workouts in this window yet. Track a session on your Mi Band and sync from Today.',

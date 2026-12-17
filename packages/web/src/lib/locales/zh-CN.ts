@@ -384,6 +384,7 @@ export const zhCN: CopyDict = {
   summaryAdviceTrain: '今天适合训练：目标负荷 {min}–{max}%。',
   summaryAdviceEasy: '今天以轻松为主，负荷保持在 {max}% 以下。',
   summaryAdviceDone: '已达成今日负荷目标（{strain}%），再多就是额外的了。',
+  widgetUpdatedAt: '更新于 {time}',
   workoutsTitle: '运动记录明细',
   todayWorkoutsTitle: '今日运动记录',
   workoutsEmpty: '这段时间内尚未同步到运动记录。佩戴手环记录运动后，回到「今日」同步即可显示。',
