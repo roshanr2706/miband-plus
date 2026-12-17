@@ -8,6 +8,7 @@ import { localizeSportName, sportVisual, formatWorkoutTime } from '../workouts/w
 import { CardStack } from '../ui/CardStack';
 import { type ActivityLabelChoice, DetectedActivitiesCard } from '../DetectedActivitiesCard';
 import type { PulseApiClient } from '../../lib/api';
+import { DailySummaryCard } from './DailySummaryCard';
 import { HabitJournalCard } from './HabitJournalCard';
 import { TargetStrainCard } from './TargetStrainCard';
 import type { TodaySubTab } from './TodaySubNav';
@@ -230,6 +231,11 @@ export const OverviewPanel = memo(function OverviewPanel({
               </RingLink>
             </section>
           ),
+        },
+        {
+          id: 'summary',
+          label: t.summaryTitle,
+          node: data?.summary ? <DailySummaryCard lang={lang} summary={data.summary} /> : null,
         },
         {
           id: 'monitors',

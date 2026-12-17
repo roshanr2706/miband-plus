@@ -36,6 +36,7 @@ import {
   type WorkoutSummary,
 } from './dashboardHelpers.js';
 import { planBedtime } from './bedtimePlanner.js';
+import { buildDailySummary } from './dailySummary.js';
 import { calculateBmrKcal } from './energy.js';
 import { calculateCardioFitness } from './fitness.js';
 import { calculateHealthMonitor } from './healthMonitor.js';
@@ -420,6 +421,12 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     heartRateSeries: downsampleHr(todayHr),
     hourlyStepsSeries: todayHourlySteps,
     stressSeries,
+    summary: buildDailySummary({
+      recovery: todayRecovery,
+      sleep: todaySleep,
+      targetStrain,
+      healthMonitor,
+    }),
   };
 }
 

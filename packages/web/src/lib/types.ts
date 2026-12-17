@@ -15,6 +15,8 @@ export type {
   WeeklyPlanResponse,
   WeeklyTargets,
   WeekSummary,
+  DailySummary,
+  SummaryLine,
   BaselineStats,
   BedtimePlan,
   BreathStatus,

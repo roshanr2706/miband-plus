@@ -15,3 +15,4 @@ export * from './comparison.js';
 export * from './dashboard.js';
 export * from './habits.js';
 export * from './weeklyPlan.js';
+export * from './dailySummary.js';
