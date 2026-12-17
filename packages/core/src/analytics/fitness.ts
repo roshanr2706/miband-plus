@@ -86,7 +86,7 @@ function sanitizeElevationM(val: number | null | undefined, distanceM: number): 
  * Determines whether a workout's terrain is too hilly/steep for flat-ground ACSM running or
  * Rockport walking VO2 max calibration.
  *
- * Safeguards against both misjudgment and regressions:
+ * Guards, applied in order:
  *  - Legacy / missing elevation (`gain == null && loss == null`) always returns `false`.
  *  - GPS altitude spikes (`> distanceM`) are ignored rather than disqualifying flat runs.
  *  - Guard 1 (Cumulative climb/descent): tolerant of 10–25 m/km GPS/bridge noise on flat city

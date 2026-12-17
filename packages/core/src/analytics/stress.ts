@@ -238,11 +238,11 @@ function sumMinuteSteps(index: MinuteStepIndex, startTs: number, endTs: number):
  * Walking rate (steps per hour) to use for one stress bin.
  *
  * With minute steps, it counts only the steps inside the bin and scales them to an hourly rate,
- * so a 10-minute walk no longer marks the whole hour as walking, and a walk in one quarter-hour
- * no longer hides stress in the other three. The existing steps-per-hour thresholds therefore
- * keep their meaning: steps spread evenly over an hour give the same rate either way.
+ * so a 10-minute walk marks only the bins it falls in as walking, and a walk in one quarter-hour
+ * does not hide stress in the other three. The steps-per-hour thresholds keep their meaning:
+ * steps spread evenly over an hour give the same rate at either resolution.
  *
- * It falls back to the whole hour's total (the previous behavior) when there are no minute
+ * It falls back to the whole hour's total when there are no minute
  * steps, or when the minute steps cover less than `MINUTE_STEPS_MIN_HOUR_COVERAGE` of the hour
  * that contains the bin's midpoint.
  */

@@ -53,6 +53,9 @@ export interface RecoveryResult {
   breathBaseline?: number | null;
 }
 
+/** HRV formula weights (Plews / Buchheit lnRMSSD approach); they renormalize over what is available. */
+export const HRV_RECOVERY_WEIGHTS = { hrv: 0.45, rhr: 0.3, sleep: 0.25 } as const;
+
 /** No-HRV formula weights; they renormalize over the components available that night. */
 export const NO_HRV_RECOVERY_WEIGHTS = { rhr: 0.45, sleep: 0.3, breath: 0.15, hrDip: 0.1 } as const;
 
@@ -70,18 +73,31 @@ export function hrDipTimingSubScore(hrDipPct: number): number {
   return Math.round(Math.max(40, Math.min(85, 85 - Math.max(0, pct - 40) * 0.75)));
 }
 
+/** Baselines this long or longer are Winsorized before the mean and SD are taken. */
+const WINSOR_MIN_SAMPLES = 7;
+/** Scales a median absolute deviation to a standard deviation for normally distributed data. */
+const MAD_TO_SIGMA = 1.4826;
+/** Values further than this many robust SDs from the median are pulled in to that limit. */
+const WINSOR_SIGMAS = 3;
+
+/**
+ * Mean, sample standard deviation (never below `minStd`) and count of a baseline. Baselines of
+ * at least `WINSOR_MIN_SAMPLES` values are first Winsorized at the median ± 3 robust SDs, so a
+ * single fever or loose-strap night cannot widen the SD for weeks and hide real fatigue. A
+ * single value gets `minStd` as its SD. Returns null for an empty list.
+ */
 export function computeStats(values: number[], minStd: number): BaselineStats | null {
   if (values.length === 0) return null;
   // Apply MAD Winsorization on >= 7-day baselines so a single fever or loose-strap artifact
   // night cannot inflate std for 60 days and mask genuine fatigue spikes.
   let sample = values;
-  if (values.length >= 7) {
+  if (values.length >= WINSOR_MIN_SAMPLES) {
     const sorted = [...values].sort((a, b) => a - b);
     const med = medianSorted(sorted);
     const absDevs = sorted.map((v) => Math.abs(v - med)).sort((a, b) => a - b);
     const mad = medianSorted(absDevs);
-    const robustSigma = Math.max(minStd * 0.5, 1.4826 * mad);
-    const halfSpan = 3 * robustSigma;
+    const robustSigma = Math.max(minStd * 0.5, MAD_TO_SIGMA * mad);
+    const halfSpan = WINSOR_SIGMAS * robustSigma;
     sample = values.map((v) => Math.max(med - halfSpan, Math.min(med + halfSpan, v)));
   }
   const mean = sample.reduce((a, b) => a + b, 0) / sample.length;
@@ -101,9 +117,38 @@ export function computeStats(values: number[], minStd: number): BaselineStats | 
  *   z = +2.0 -> 100, z = +1.5 -> 93, z = 0 -> 70, z = -1.5 -> 31, z = -2.5 -> 5.
  * Asymmetric negative slope ensures severe illness/fatigue reliably reaches the Red zone.
  */
+/** Plausible overnight HRV (RMSSD, ms). Readings outside are sensor artifacts and are ignored. */
+const HRV_VALID_MIN_MS = 5;
+const HRV_VALID_MAX_MS = 300;
+/** Plausible resting heart rate (bpm), the same physiological range used across the app. */
+const RHR_VALID_MIN_BPM = 30;
+const RHR_VALID_MAX_BPM = 130;
+/** Plausible sleeping breathing rate (breaths/min). */
+const BREATH_VALID_MIN = 6;
+const BREATH_VALID_MAX = 40;
+
+/**
+ * Standard-deviation floors for each baseline. Without them a very steady person's baseline
+ * would turn tiny night-to-night changes into large Z-scores. The breathing floor matches
+ * `evaluateBreathStatus`.
+ */
+const MIN_STD_HRV_MS = 5;
+const MIN_STD_LN_HRV = 0.12;
+const MIN_STD_RHR_BPM = 2.5;
+const MIN_STD_BREATH = 1.0;
+
+/** Prior nights a baseline needs before Z-scores apply; until then the component is neutral. */
+const MIN_BASELINE_NIGHTS = 3;
+/** Nights of history before the score stops being labelled as calibrating. */
+const CALIBRATION_NIGHTS = 7;
+/** Sub-score for a value exactly at the personal baseline (and for a baseline still too short). */
+const NEUTRAL_SUBSCORE = 70;
+/** Factor that softens negative HRV and resting-HR Z-scores while adapting to a new time zone. */
+const JET_LAG_NEGATIVE_Z_DAMPING = 0.65;
+
 function zScoreToSubScore(z: number): number {
   const clamped = Math.max(-2.5, Math.min(2.0, z));
-  const score = clamped >= 0 ? 70 + clamped * 15 : 70 + clamped * 26;
+  const score = clamped >= 0 ? NEUTRAL_SUBSCORE + clamped * 15 : NEUTRAL_SUBSCORE + clamped * 26;
   return Math.round(Math.max(5, Math.min(100, score)));
 }
 
@@ -131,18 +176,18 @@ export function calculateRecovery(input: RecoveryInput): RecoveryResult {
 
   // HRV baseline in log-space (Plews / Buchheit lnRMSSD method)
   const validHrv = input.baselineHrvValues.filter(
-    (v) => Number.isFinite(v) && v >= 5 && v <= 300,
+    (v) => Number.isFinite(v) && v >= HRV_VALID_MIN_MS && v <= HRV_VALID_MAX_MS,
   );
   const validRhr = input.baselineRhrValues.filter(
-    (v) => Number.isFinite(v) && v >= 30 && v <= 130,
+    (v) => Number.isFinite(v) && v >= RHR_VALID_MIN_BPM && v <= RHR_VALID_MAX_BPM,
   );
 
-  const rawHrvStats = computeStats(validHrv, 5);
+  const rawHrvStats = computeStats(validHrv, MIN_STD_HRV_MS);
   const lnHrvStats = computeStats(
     validHrv.map((v) => Math.log(v)),
-    0.12,
+    MIN_STD_LN_HRV,
   );
-  const rhrStats = computeStats(validRhr, 2.5);
+  const rhrStats = computeStats(validRhr, MIN_STD_RHR_BPM);
 
   let hrvComponent: number | null = null;
   let hrvDeltaPct: number | null = null;
@@ -150,26 +195,27 @@ export function calculateRecovery(input: RecoveryInput): RecoveryResult {
   if (
     input.hrvMs != null &&
     Number.isFinite(input.hrvMs) &&
-    input.hrvMs >= 5 &&
-    input.hrvMs <= 300
+    input.hrvMs >= HRV_VALID_MIN_MS &&
+    input.hrvMs <= HRV_VALID_MAX_MS
   ) {
     if (lnHrvStats && rawHrvStats) {
       // Compare delta against geometric baseline mean exp(mean(ln HRV)) so its sign always
       // matches the ln(HRV) Z-score (avoids Jensen's inequality sign contradiction).
       const geoMean = Math.exp(lnHrvStats.mean);
       hrvDeltaPct = Math.round(((input.hrvMs - geoMean) / geoMean) * 100);
-      if (validHrv.length >= 3) {
+      if (validHrv.length >= MIN_BASELINE_NIGHTS) {
         const rawZ = (Math.log(input.hrvMs) - lnHrvStats.mean) / lnHrvStats.std;
-        const z = input.jetLagProtection && rawZ < 0 ? rawZ * 0.65 : rawZ;
+        const z = input.jetLagProtection && rawZ < 0 ? rawZ * JET_LAG_NEGATIVE_Z_DAMPING : rawZ;
         if (input.jetLagProtection && rawZ < 0) jetLagDamped = true;
         hrvComponent = zScoreToSubScore(z);
       } else {
-        // Require >= 3 prior nights before applying full Z-score swings (prevents Day-2 cliff)
-        hrvComponent = 70;
+        // One or two prior nights are too few to judge a deviation, so stay neutral rather than
+        // swing the score on a baseline that is mostly noise.
+        hrvComponent = NEUTRAL_SUBSCORE;
       }
     } else {
-      // First-day fallback before baseline exists
-      hrvComponent = 70;
+      // No baseline yet (first night with HRV).
+      hrvComponent = NEUTRAL_SUBSCORE;
     }
   } else {
     notes.push('no_hrv');
@@ -180,22 +226,22 @@ export function calculateRecovery(input: RecoveryInput): RecoveryResult {
   if (
     input.restingHrBpm != null &&
     Number.isFinite(input.restingHrBpm) &&
-    input.restingHrBpm >= 30 &&
-    input.restingHrBpm <= 130
+    input.restingHrBpm >= RHR_VALID_MIN_BPM &&
+    input.restingHrBpm <= RHR_VALID_MAX_BPM
   ) {
     if (rhrStats) {
       rhrDeltaBpm = Math.round((input.restingHrBpm - rhrStats.mean) * 10) / 10;
-      if (validRhr.length >= 3) {
+      if (validRhr.length >= MIN_BASELINE_NIGHTS) {
         // Lower RHR than baseline = better recovery (inverted Z-score)
         const rawZ = (rhrStats.mean - input.restingHrBpm) / rhrStats.std;
-        const z = input.jetLagProtection && rawZ < 0 ? rawZ * 0.65 : rawZ;
+        const z = input.jetLagProtection && rawZ < 0 ? rawZ * JET_LAG_NEGATIVE_Z_DAMPING : rawZ;
         if (input.jetLagProtection && rawZ < 0) jetLagDamped = true;
         rhrComponent = zScoreToSubScore(z);
       } else {
-        rhrComponent = 70;
+        rhrComponent = NEUTRAL_SUBSCORE;
       }
     } else {
-      rhrComponent = 70;
+      rhrComponent = NEUTRAL_SUBSCORE;
     }
   }
 
@@ -208,15 +254,15 @@ export function calculateRecovery(input: RecoveryInput): RecoveryResult {
 
   // Calibrating whenever an active baseline-driven component has < 7 days of personal history.
   const calibrating =
-    (hrvComponent != null && validHrv.length < 7) ||
-    (rhrComponent != null && validRhr.length < 7);
+    (hrvComponent != null && validHrv.length < CALIBRATION_NIGHTS) ||
+    (rhrComponent != null && validRhr.length < CALIBRATION_NIGHTS);
 
   // Weighted combination with dynamic renormalization.
   // When one physiological baseline is established (>= 3d) and the other is still unestablished
   // (< 3d, e.g. upgrading from a non-HRV band to an HRV band), omit the placeholder 70 from the
   // weighted average so it cannot dilute an established illness/fatigue signal by 45%.
-  const hrvEstablished = hrvComponent != null && validHrv.length >= 3;
-  const rhrEstablished = rhrComponent != null && validRhr.length >= 3;
+  const hrvEstablished = hrvComponent != null && validHrv.length >= MIN_BASELINE_NIGHTS;
+  const rhrEstablished = rhrComponent != null && validRhr.length >= MIN_BASELINE_NIGHTS;
   const includeHrvWeight = hrvComponent != null && (hrvEstablished || !rhrEstablished);
   const includeRhrWeight = rhrComponent != null && (rhrEstablished || !hrvEstablished);
   const noHrvMode = hrvComponent == null && validHrv.length === 0;
@@ -225,16 +271,17 @@ export function calculateRecovery(input: RecoveryInput): RecoveryResult {
   let breathBaseline: number | null = null;
   if (noHrvMode) {
     const validBreath = (input.baselineBreathRates ?? []).filter(
-      (v) => Number.isFinite(v) && v >= 6 && v <= 40,
+      (v) => Number.isFinite(v) && v >= BREATH_VALID_MIN && v <= BREATH_VALID_MAX,
     );
-    const breathStats = validBreath.length >= 3 ? computeStats(validBreath, 1.0) : null;
+    const breathStats =
+      validBreath.length >= MIN_BASELINE_NIGHTS ? computeStats(validBreath, MIN_STD_BREATH) : null;
     breathBaseline = breathStats ? Math.round(breathStats.mean * 10) / 10 : null;
     if (
       breathStats &&
       input.breathRate != null &&
       Number.isFinite(input.breathRate) &&
-      input.breathRate >= 6 &&
-      input.breathRate <= 40
+      input.breathRate >= BREATH_VALID_MIN &&
+      input.breathRate <= BREATH_VALID_MAX
     ) {
       // Lower breathing rate than baseline = better (inverted Z-score), same mapping as RHR.
       breathComponent = zScoreToSubScore((breathStats.mean - input.breathRate) / breathStats.std);
@@ -252,9 +299,10 @@ export function calculateRecovery(input: RecoveryInput): RecoveryResult {
     if (breathComponent != null) weighted.push({ score: breathComponent, weight: w.breath });
     if (hrDipComponent != null) weighted.push({ score: hrDipComponent, weight: w.hrDip });
   } else {
-    if (includeHrvWeight && hrvComponent != null) weighted.push({ score: hrvComponent, weight: 0.45 });
-    if (includeRhrWeight && rhrComponent != null) weighted.push({ score: rhrComponent, weight: 0.3 });
-    if (sleepComponent != null) weighted.push({ score: sleepComponent, weight: 0.25 });
+    const w = HRV_RECOVERY_WEIGHTS;
+    if (includeHrvWeight && hrvComponent != null) weighted.push({ score: hrvComponent, weight: w.hrv });
+    if (includeRhrWeight && rhrComponent != null) weighted.push({ score: rhrComponent, weight: w.rhr });
+    if (sleepComponent != null) weighted.push({ score: sleepComponent, weight: w.sleep });
   }
   const modeFields = {
     mode: (noHrvMode ? 'no_hrv' : 'hrv') as 'hrv' | 'no_hrv',
