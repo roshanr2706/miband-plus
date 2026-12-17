@@ -234,6 +234,7 @@ export const en: CopyDict = {
     'No qualifying outdoor cardio yet. Track a 15+ min flat outdoor run (≥ 1.5 km) or brisk outdoor walk (≥ 1.6 km, ≥ 5 km/h; requires weight in Settings) with your band to unlock VO₂ max and Fitness Age.',
   tipCardioFitness:
     'Calibrated from real outdoor cardio in the past 60 days using recency-weighted EWMA smoothing: ACSM for flat outdoor runs (≥15 min, ≥1.5 km; with slow-jog economy adjustment below 8 km/h) or Rockport for brisk outdoor walks (≥15 min, ≥1.6 km, ≥5 km/h; requires weight in Settings), filtering hilly terrain and forgotten-timer sessions, and mapping VO₂ max to FRIEND norms for Fitness Age.',
+  widgetUpdatedAt: 'Updated {time}',
   workoutsTitle: 'Workout Log',
   todayWorkoutsTitle: 'Workouts',
   workoutsEmpty: 'No recorded workouts in this window yet. Track a session on your Mi Band and sync from Today.',
