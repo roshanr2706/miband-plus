@@ -51,7 +51,8 @@ export const HealthPanel = memo(function HealthPanel({
 }: HealthPanelProps) {
   const t = useCopy(lang);
   const cf = data.cardioFitness;
-  const noHrvBand = data.recovery.mode === 'no_hrv';
+  const secondVital: 'hrv' | 'breath' | null =
+    data.hrvMs != null ? 'hrv' : data.sleep.breathRate != null ? 'breath' : null;
   const stepGoal = data.stepGoal > 0 ? data.stepGoal : 8000;
   const stepPct = Math.round((data.steps / stepGoal) * 100);
 
@@ -151,25 +152,14 @@ export const HealthPanel = memo(function HealthPanel({
                     ) : undefined
                   }
                 />
-                <div className="grid grid-cols-2 gap-2">
-                  {noHrvBand ? (
-                    // Bands without HRV: overnight breathing rate (a no-HRV Recovery input) instead of
-                    // an HRV tile that would never fill in.
-                    <VitalTile
-                      label={t.breathContrib}
-                      value={data.sleep.breathRate != null ? String(data.sleep.breathRate) : '—'}
-                      unit={data.sleep.breathRate != null ? t.breathUnit : undefined}
-                      sub={
-                        data.recovery.breathBaseline != null
-                          ? `${t.baseline} ${data.recovery.breathBaseline} ${t.breathUnit}`
-                          : '—'
-                      }
-                    />
-                  ) : (
+                <div className={`grid gap-2 ${secondVital ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                  {/* HRV when the night has it; otherwise breathing rate (a no-HRV Recovery
+                      input) when available; otherwise no tile rather than a blank one. */}
+                  {secondVital === 'hrv' && (
                     <VitalTile
                       label={t.hrv}
-                      value={data.hrvMs != null ? String(data.hrvMs) : '—'}
-                      unit={data.hrvMs != null ? 'ms' : undefined}
+                      value={String(data.hrvMs)}
+                      unit="ms"
                       sub={
                         data.recovery.hrvDeltaPct != null ? (
                           <>
@@ -188,6 +178,18 @@ export const HealthPanel = memo(function HealthPanel({
                         ) : (
                           '—'
                         )
+                      }
+                    />
+                  )}
+                  {secondVital === 'breath' && (
+                    <VitalTile
+                      label={t.breathContrib}
+                      value={String(data.sleep.breathRate)}
+                      unit={t.breathUnit}
+                      sub={
+                        data.recovery.breathBaseline != null
+                          ? `${t.baseline} ${data.recovery.breathBaseline} ${t.breathUnit}`
+                          : '—'
                       }
                     />
                   )}

@@ -488,6 +488,7 @@ export const zhCN: CopyDict = {
   upToDateNightlyMsg: 'Nightly 预览版（正式版 v{version}）',
   regionUpdatedMsg: '已切换区域节点至 {host}',
   syncedSummaryMsg: '同步完成：{hr} 条心率、{sleep} 条睡眠（{hrv} 条含 HRV）、{rhr} 条静息心率、{spo2} 条血氧',
+  syncedSummaryMsgNoHrv: '同步完成：{hr} 条心率、{sleep} 条睡眠、{rhr} 条静息心率、{spo2} 条血氧',
   syncBannerQuick: '已登录小米账号 · 正在快速同步近期数据...',
   syncBannerBackfill: '正在后台补全 60 天个人基线，可正常浏览页面...',
   syncBannerSyncing: '正在从小米云端同步最新数据...',

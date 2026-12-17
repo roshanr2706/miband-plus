@@ -124,6 +124,7 @@ export function TrendsView({
                   lang={lang}
                   comparison={trends?.periodComparison ?? null}
                   loading={loading && trends === null}
+                  hasHrv={trends?.hasHrv !== false}
                 />
               </>
             ),
