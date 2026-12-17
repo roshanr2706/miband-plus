@@ -101,6 +101,36 @@ function normalizeNotificationPrefs(v: unknown, current: NotificationPrefs): Not
   };
 }
 
+/** Weekly plan targets. */
+export interface WeeklyTargets {
+  /** Zone 2–5 minutes per week. */
+  cardioMin: number;
+  /** Average daily strain (%) to reach. */
+  avgStrainPct: number;
+  /** Largest acceptable bedtime spread (circular SD, minutes). */
+  bedtimeSpreadMin: number;
+}
+
+export const DEFAULT_WEEKLY_TARGETS: WeeklyTargets = {
+  cardioMin: 150,
+  avgStrainPct: 35,
+  bedtimeSpreadMin: 30,
+};
+
+function normalizeWeeklyTargets(v: unknown, current: WeeklyTargets): WeeklyTargets | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const o = v as Record<string, unknown>;
+  const num = (k: keyof WeeklyTargets, min: number, max: number) =>
+    typeof o[k] === 'number' && Number.isFinite(o[k]) && (o[k] as number) >= min && (o[k] as number) <= max
+      ? Math.round(o[k] as number)
+      : current[k];
+  return {
+    cardioMin: num('cardioMin', 0, 1500),
+    avgStrainPct: num('avgStrainPct', 0, 100),
+    bedtimeSpreadMin: num('bedtimeSpreadMin', 5, 180),
+  };
+}
+
 export interface UserProfileSettings {
   age: number;
   sex: 'male' | 'female' | 'other';
@@ -118,6 +148,8 @@ export interface UserProfileSettings {
   habits?: HabitDefinition[];
   /** Phone notification switches; absent = all off. */
   notifications?: NotificationPrefs;
+  /** Weekly plan targets; absent = `DEFAULT_WEEKLY_TARGETS`. */
+  weeklyTargets?: WeeklyTargets;
 }
 
 export const DEFAULT_USER_PROFILE: UserProfileSettings = {
@@ -199,6 +231,7 @@ export function normalizeUserProfilePatch(
     ...plannedWakePatch(current, partial),
     ...habitsPatch(current, partial),
     ...notificationsPatch(current, partial),
+    ...weeklyTargetsPatch(current, partial),
   };
 }
 
@@ -233,6 +266,17 @@ function habitsPatch(
     : undefined;
   const value = next ?? current.habits;
   return value !== undefined ? { habits: value } : {};
+}
+
+function weeklyTargetsPatch(
+  current: UserProfileSettings,
+  partial: Partial<UserProfileSettings>,
+): { weeklyTargets?: WeeklyTargets } {
+  const next = Object.prototype.hasOwnProperty.call(partial, 'weeklyTargets')
+    ? normalizeWeeklyTargets(partial.weeklyTargets, current.weeklyTargets ?? DEFAULT_WEEKLY_TARGETS)
+    : undefined;
+  const value = next ?? current.weeklyTargets;
+  return value !== undefined ? { weeklyTargets: value } : {};
 }
 
 export interface StoredSleepRow

@@ -11,6 +11,7 @@ import {
   TrendsResponse,
   UserProfileSettings,
   UserRole,
+  WeeklyPlanResponse,
 } from './types';
 
 export type { PingResult };
@@ -178,6 +179,10 @@ export class PulseApiClient {
   /** Asks the phone for notification permission (phone app only; `supported: false` elsewhere). */
   requestNotificationPermission(): Promise<{ supported: boolean; granted: boolean }> {
     return this.request('/api/notifications/permission', { method: 'POST' });
+  }
+
+  getWeeklyPlan(signal?: AbortSignal): Promise<WeeklyPlanResponse> {
+    return this.request('/api/weekly-plan', signal ? { signal } : {});
   }
 
   getMiStatus(signal?: AbortSignal): Promise<MiStatusResponse> {

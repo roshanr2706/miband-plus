@@ -3,6 +3,7 @@ import {
   buildDailyOverview,
   buildHabitsResponse,
   buildTrends,
+  buildWeeklyPlan,
   formatDateInTz,
   HeartRateSample,
   normalizeUserProfilePatch,
@@ -775,6 +776,10 @@ export async function demoApiRequest<T>(path: string, init: RequestInit = {}): P
     seedDemoHabitLog(active, getDemoReader(active, todayIso), todayIso);
     active.habitLog!.set(parsed.date, parsed.entry);
     return { ok: true } as T;
+  }
+
+  if (pathname === '/api/weekly-plan' && method === 'GET') {
+    return buildWeeklyPlan(getDemoReader(active, todayIso), todayIso, 'default', timeZone) as T;
   }
 
   if (pathname === '/api/mi/status' && method === 'GET') {

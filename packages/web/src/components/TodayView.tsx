@@ -175,7 +175,9 @@ export function TodayView({
                 onSetPlannedWake={onSetPlannedWake}
               />
             )}
-            {sub === 'strain' && data && <StrainPanel lang={lang} data={data} />}
+            {sub === 'strain' && data && (
+              <StrainPanel lang={lang} data={data} api={api} isToday={isToday} />
+            )}
           </div>
         </DateSwipeContainer>
       )}

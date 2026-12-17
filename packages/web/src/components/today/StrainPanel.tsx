@@ -5,15 +5,20 @@ import { formatHm, Panel, PanelHeader, PULSE_HEX, Ring, StressGauge } from '../u
 import { WorkoutsCard } from '../WorkoutsCard';
 import { DaytimeStressCard } from './DaytimeStressCard';
 import { stressLevelCls } from './OverviewPanel';
+import type { PulseApiClient } from '../../lib/api';
 import { TargetStrainCard } from './TargetStrainCard';
+import { WeeklyPlanCard } from './WeeklyPlanCard';
 import { CardStack } from '../ui/CardStack';
 
 interface StrainPanelProps {
   lang: Lang;
   data: DailyOverview;
+  /** Enables the weekly plan (today only). */
+  api?: PulseApiClient | null;
+  isToday?: boolean;
 }
 
-export const StrainPanel = memo(function StrainPanel({ lang, data }: StrainPanelProps) {
+export const StrainPanel = memo(function StrainPanel({ lang, data, api, isToday }: StrainPanelProps) {
   const t = useCopy(lang);
   const st = data.stress && data.stress.sampleCount > 0 ? data.stress : null;
   const stressValue = st ? (st.latest ?? st.avg) : null;
@@ -93,6 +98,18 @@ export const StrainPanel = memo(function StrainPanel({ lang, data }: StrainPanel
           node: data.targetStrain ? (
             <TargetStrainCard lang={lang} target={data.targetStrain} />
           ) : null,
+        },
+        {
+          id: 'weekly',
+          label: t.weeklyTitle,
+          node:
+            isToday && api ? (
+              <WeeklyPlanCard
+                lang={lang}
+                api={api}
+                refreshKey={`${data.date}:${data.syncStatus?.lastSyncAt ?? ''}`}
+              />
+            ) : null,
         },
         {
           id: 'zones',

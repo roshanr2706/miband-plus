@@ -4,6 +4,7 @@ import {
   buildDailyOverviewAsync,
   buildHabitsResponseAsync,
   buildTrendsAsync,
+  buildWeeklyPlanAsync,
   cancelAuthChallenge,
   DailyOverview,
   discoverRegion,
@@ -25,6 +26,7 @@ import {
   TrendsResponse,
   UserProfileSettings,
   verifyEmailOtp,
+  type WeeklyPlanResponse,
 } from '@miband-pulse/core';
 import type { MobileCredentialStore } from './secureCredentials';
 import type { MobileHealthStore } from './sqliteStore';
@@ -124,7 +126,7 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
   // (Today / Activity / Trends) or revisiting dates is instant without re-querying SQLite.
   const MAX_ANALYTICS_CACHE = 16;
   let dataVersion = 0;
-  const analyticsCache = new Map<string, DailyOverview | TrendsResponse | HabitsResponse>();
+  const analyticsCache = new Map<string, DailyOverview | TrendsResponse | HabitsResponse | WeeklyPlanResponse>();
   const invalidateAnalyticsCache = () => {
     dataVersion += 1;
     analyticsCache.clear();
@@ -133,7 +135,7 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
     invalidateAnalyticsCache();
   });
 
-  async function getOrComputeAnalytics<R extends DailyOverview | TrendsResponse | HabitsResponse>(
+  async function getOrComputeAnalytics<R extends DailyOverview | TrendsResponse | HabitsResponse | WeeklyPlanResponse>(
     cacheKey: string,
     compute: () => Promise<R>,
   ): Promise<R> {
@@ -303,6 +305,13 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
         await store.saveHabitLog(parsed.date, parsed.entry);
         invalidateAnalyticsCache();
         return { ok: true } as T;
+      }
+
+      // --- Weekly plan ---
+      if (method === 'GET' && path === '/api/weekly-plan') {
+        return (await getOrComputeAnalytics(`weekly:${today}:${hourBucket}:${timeZone}`, () =>
+          buildWeeklyPlanAsync(store, today, 'default', timeZone),
+        )) as T;
       }
 
       // --- Mi Fitness Account ---
