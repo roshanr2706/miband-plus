@@ -24,4 +24,5 @@ export {
 export type { PingResult } from './lib/api';
 export type { Theme } from './lib/theme';
 export { ensureLocaleLoaded } from './lib/i18n';
+export { buildNotificationText } from './lib/notificationText';
 export { resolveInitialLang } from './lib/connection';

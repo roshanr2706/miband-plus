@@ -29,6 +29,13 @@ import {
 import type { MobileCredentialStore } from './secureCredentials';
 import type { MobileHealthStore } from './sqliteStore';
 import { MobileSyncManager } from './mobileSync';
+import {
+  createLocalStorageLedger,
+  type LedgerStorage,
+  MobileNotifier,
+  type NotificationDriver,
+  type NotificationTextFn,
+} from './notifications';
 
 export interface CreateMobileBackendOptions {
   store: MobileHealthStore;
@@ -39,6 +46,12 @@ export interface CreateMobileBackendOptions {
   platform?: MobilePlatform;
   onThemeChange?: (theme: ThemeMode) => void;
   getAppVersion?: () => Promise<string>;
+  /** Enables phone notifications (native app only). */
+  notifications?: {
+    driver: NotificationDriver;
+    text: NotificationTextFn;
+    ledger?: LedgerStorage;
+  };
 }
 
 export function detectDeviceTimeZone(): string {
@@ -78,6 +91,34 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
   const platform = options.platform ?? detectPlatform();
   const syncManager =
     options.syncManager ?? new MobileSyncManager(store, credentials, transport, getTimeZone);
+
+  // Notifications run after each completed sync and after settings change.
+  const notifier = options.notifications
+    ? new MobileNotifier({
+        store,
+        driver: options.notifications.driver,
+        text: options.notifications.text,
+        ledger: options.notifications.ledger ?? createLocalStorageLedger(),
+        getTimeZone,
+      })
+    : null;
+  const runNotifier = () => {
+    void notifier?.run().catch(() => undefined);
+  };
+  if (notifier) {
+    let lastSyncAt: number | null | undefined;
+    syncManager.subscribe(() => {
+      void store
+        .getSyncStatus()
+        .then((s) => {
+          if (s.lastSyncStatus !== 'ok') return;
+          if (lastSyncAt !== undefined && s.lastSyncAt === lastSyncAt) return;
+          lastSyncAt = s.lastSyncAt;
+          runNotifier();
+        })
+        .catch(() => undefined);
+    });
+  }
 
   // Bounded 16-entry LRU analytics cache keyed by monotonic dataVersion so switching tabs
   // (Today / Activity / Trends) or revisiting dates is instant without re-querying SQLite.
@@ -421,6 +462,7 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
         const updated = await store.saveUserProfile(body as Partial<UserProfileSettings>);
         invalidateAnalyticsCache();
         syncManager.notifySettingsChanged();
+        runNotifier();
         return { ok: true, profile: updated } as T;
       }
 
@@ -431,6 +473,20 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
         await store.saveActivityLabel(label);
         invalidateAnalyticsCache();
         return { ok: true, label } as T;
+      }
+
+      // --- Notifications (native app only) ---
+      if (method === 'GET' && path === '/api/notifications/permission') {
+        if (!options.notifications) return { supported: false, granted: false } as T;
+        const granted = await options.notifications.driver.checkPermission().catch(() => false);
+        return { supported: true, granted } as T;
+      }
+
+      if (method === 'POST' && path === '/api/notifications/permission') {
+        if (!options.notifications) return { supported: false, granted: false } as T;
+        const granted = await options.notifications.driver.requestPermission().catch(() => false);
+        if (granted) runNotifier();
+        return { supported: true, granted } as T;
       }
 
       throw new Error(`Unsupported standalone mobile route: ${method} ${path}`);

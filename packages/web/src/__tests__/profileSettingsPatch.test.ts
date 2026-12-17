@@ -6,9 +6,10 @@ describe('Settings form does not overwrite the planned wake time', () => {
   it('leaves plannedWake out of the profile it sends', () => {
     const src = readFileSync(new URL('../components/settings/ProfileSettingsCard.tsx', import.meta.url), 'utf8');
     // Every field edited outside this form is stripped before sending.
-    const strip = src.match(/const \{([^}]*)\.\.\.formFields \} = profile;/);
+    const strip = src.match(/const \{([^}]*)\.\.\.formFields \} =\s*profile;/);
     expect(strip?.[1]).toMatch(/plannedWake: _plannedWake/);
     expect(strip?.[1]).toMatch(/habits: _habits/);
+    expect(strip?.[1]).toMatch(/notifications: _notifications/);
     expect(src).toMatch(/\.\.\.formFields,/);
   });
 

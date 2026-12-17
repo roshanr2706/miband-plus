@@ -74,6 +74,33 @@ export function normalizeHabitList(v: unknown): HabitDefinition[] | undefined {
   return out;
 }
 
+/** Phone notifications the user turned on (all off by default). */
+export interface NotificationPrefs {
+  recoveryReady: boolean;
+  bedtime: boolean;
+  strainTarget: boolean;
+  warningSigns: boolean;
+}
+
+export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
+  recoveryReady: false,
+  bedtime: false,
+  strainTarget: false,
+  warningSigns: false,
+};
+
+function normalizeNotificationPrefs(v: unknown, current: NotificationPrefs): NotificationPrefs | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const o = v as Record<string, unknown>;
+  const pick = (k: keyof NotificationPrefs) => (typeof o[k] === 'boolean' ? (o[k] as boolean) : current[k]);
+  return {
+    recoveryReady: pick('recoveryReady'),
+    bedtime: pick('bedtime'),
+    strainTarget: pick('strainTarget'),
+    warningSigns: pick('warningSigns'),
+  };
+}
+
 export interface UserProfileSettings {
   age: number;
   sex: 'male' | 'female' | 'other';
@@ -89,6 +116,8 @@ export interface UserProfileSettings {
   plannedWake?: PlannedWake | null;
   /** Habit journal list; absent = `DEFAULT_HABITS`. */
   habits?: HabitDefinition[];
+  /** Phone notification switches; absent = all off. */
+  notifications?: NotificationPrefs;
 }
 
 export const DEFAULT_USER_PROFILE: UserProfileSettings = {
@@ -169,7 +198,19 @@ export function normalizeUserProfilePatch(
         : current.stressSource,
     ...plannedWakePatch(current, partial),
     ...habitsPatch(current, partial),
+    ...notificationsPatch(current, partial),
   };
+}
+
+function notificationsPatch(
+  current: UserProfileSettings,
+  partial: Partial<UserProfileSettings>,
+): { notifications?: NotificationPrefs } {
+  const next = Object.prototype.hasOwnProperty.call(partial, 'notifications')
+    ? normalizeNotificationPrefs(partial.notifications, current.notifications ?? DEFAULT_NOTIFICATION_PREFS)
+    : undefined;
+  const value = next ?? current.notifications;
+  return value !== undefined ? { notifications: value } : {};
 }
 
 function plannedWakePatch(

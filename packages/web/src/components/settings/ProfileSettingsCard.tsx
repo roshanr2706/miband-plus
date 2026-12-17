@@ -89,8 +89,9 @@ export function ProfileSettingsCard({
       Math.max(0, Math.round(syncIntervalDraft.trim() === '' ? 0 : Number(syncIntervalDraft) || 0)),
     );
     // Send only the fields this form edits, so a stale copy never overwrites ones edited
-    // elsewhere (tomorrow's wake time and the habit list on Today).
-    const { plannedWake: _plannedWake, habits: _habits, ...formFields } = profile;
+    // elsewhere (tomorrow's wake time and the habit list on Today, notification switches).
+    const { plannedWake: _plannedWake, habits: _habits, notifications: _notifications, ...formFields } =
+      profile;
     const nextProfile: Partial<UserProfileSettings> = {
       ...formFields,
       age: parsedAge,

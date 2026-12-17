@@ -5,6 +5,7 @@ export * from './activityDetect.js';
 export * from './sleep.js';
 export * from './sleepRestingHr.js';
 export * from './bedtimePlanner.js';
+export * from './notifications.js';
 export * from './stress.js';
 export * from './trainingLoad.js';
 export * from './fitness.js';

@@ -11,6 +11,7 @@ export type {
   HabitMetricImpact,
   HabitMetricKey,
   HabitsResponse,
+  NotificationPrefs,
   BaselineStats,
   BedtimePlan,
   BreathStatus,

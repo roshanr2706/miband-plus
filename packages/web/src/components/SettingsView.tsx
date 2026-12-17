@@ -18,6 +18,7 @@ import { AppUpdateAndPrivacyCard } from './settings/AppUpdateAndPrivacyCard';
 import { FamilyMembersCard } from './settings/FamilyMembersCard';
 import { LocalStorageCard } from './settings/LocalStorageCard';
 import { MiAccountCard } from './settings/MiAccountCard';
+import { NotificationsCard } from './settings/NotificationsCard';
 import { ProfileSettingsCard } from './settings/ProfileSettingsCard';
 import { ShortcutsTokenCard } from './settings/ShortcutsTokenCard';
 
@@ -253,6 +254,8 @@ export function SettingsView({
         onDataChanged={onDataChanged}
         onUnauthorized={onUnauthorized}
       />
+
+      {isStandalone && api && <NotificationsCard lang={lang} api={api} profile={profile} />}
 
       {/* Server-only account & family management cards (compile-time excluded from Mobile & Demo) */}
       {!IS_MOBILE_BUILD && !IS_DEMO_MODE && !isStandalone && activeUser && (
