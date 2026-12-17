@@ -437,4 +437,16 @@ export class PulseDatabase implements PulseDataReader {
   ): Map<string, number> {
     return this.metrics.getCaloriesByDateRange(startDate, endDate, userId);
   }
+
+  getHabitLogByDateRange(
+    startDate: string,
+    endDate: string,
+    userId = DEFAULT_USER_ID,
+  ): Map<string, Record<string, boolean>> {
+    return this.metrics.getHabitLogByDateRange(startDate, endDate, userId);
+  }
+
+  saveHabitLog(date: string, entry: Record<string, boolean>, userId = DEFAULT_USER_ID): void {
+    this.metrics.saveHabitLog(date, entry, userId);
+  }
 }

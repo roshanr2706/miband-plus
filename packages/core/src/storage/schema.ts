@@ -8,7 +8,8 @@
  *  - Row-returning PRAGMAs (`PRAGMA table_info`, `journal_mode`, `busy_timeout`) are NEVER
  *    included here because Android requires `conn.query()` instead of `conn.execute()`.
  */
-export const SCHEMA_VERSION = 6;
+// v7: adds `habit_log` (habit journal).
+export const SCHEMA_VERSION = 7;
 
 export const SLEEP_COLUMN_ADDITIONS: ReadonlyArray<readonly [column: string, sqlType: string]> = [
   ['in_bed_start_ts', 'INTEGER'],
@@ -115,6 +116,12 @@ ${uidCol}    ts INTEGER NOT NULL,
     ${pk('ts')}${fk}
   );`,
     idx('idx_steps_date_ts_val', 'idx_steps_user_date_ts_val', 'steps_hourly', 'date, ts, steps'),
+    `CREATE TABLE IF NOT EXISTS habit_log (
+${uidCol}    date TEXT NOT NULL,
+    habit_id TEXT NOT NULL,
+    done INTEGER NOT NULL,
+    ${pk('date, habit_id')}${fk}
+  );`,
     `CREATE TABLE IF NOT EXISTS calories_hourly (
 ${uidCol}    ts INTEGER NOT NULL,
     date TEXT NOT NULL,

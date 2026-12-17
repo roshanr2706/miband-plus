@@ -17,6 +17,42 @@ export type ProfileLanguage = (typeof SUPPORTED_PROFILE_LANGUAGES)[number];
 export const SUPPORTED_STRESS_SOURCES = ['autonomic', 'device'] as const;
 export type StressSourcePreference = (typeof SUPPORTED_STRESS_SOURCES)[number];
 
+/** Built-in habits; their labels are translated by the app. */
+export const BUILT_IN_HABIT_IDS = ['alcohol', 'late_meal', 'late_caffeine', 'screens_in_bed'] as const;
+export const MAX_HABITS = 12;
+
+/** One habit in the user's journal list. Built-in habits have `label: null`. */
+export interface HabitDefinition {
+  id: string;
+  label: string | null;
+}
+
+export const DEFAULT_HABITS: HabitDefinition[] = BUILT_IN_HABIT_IDS.map((id) => ({ id, label: null }));
+
+const HABIT_ID_RE = /^[a-z0-9_-]{1,32}$/;
+
+/** Validates a habit list; `undefined` when it is not a valid list. */
+export function normalizeHabitList(v: unknown): HabitDefinition[] | undefined {
+  if (!Array.isArray(v) || v.length > MAX_HABITS) return undefined;
+  const out: HabitDefinition[] = [];
+  const seen = new Set<string>();
+  for (const item of v) {
+    if (!item || typeof item !== 'object') return undefined;
+    const { id, label } = item as Record<string, unknown>;
+    if (typeof id !== 'string' || !HABIT_ID_RE.test(id) || seen.has(id)) return undefined;
+    const builtIn = (BUILT_IN_HABIT_IDS as readonly string[]).includes(id);
+    let cleanLabel: string | null = null;
+    if (!builtIn) {
+      if (typeof label !== 'string') return undefined;
+      cleanLabel = label.trim().slice(0, 40);
+      if (cleanLabel.length === 0) return undefined;
+    }
+    seen.add(id);
+    out.push({ id, label: cleanLabel });
+  }
+  return out;
+}
+
 export interface UserProfileSettings {
   age: number;
   sex: 'male' | 'female' | 'other';
@@ -28,6 +64,8 @@ export interface UserProfileSettings {
   syncIntervalMinutes: number;
   language: ProfileLanguage;
   stressSource: StressSourcePreference;
+  /** Habit journal list; absent = `DEFAULT_HABITS`. */
+  habits?: HabitDefinition[];
 }
 
 export const DEFAULT_USER_PROFILE: UserProfileSettings = {
@@ -106,7 +144,19 @@ export function normalizeUserProfilePatch(
       partial.stressSource === 'autonomic' || partial.stressSource === 'device'
         ? partial.stressSource
         : current.stressSource,
+    ...habitsPatch(current, partial),
   };
+}
+
+function habitsPatch(
+  current: UserProfileSettings,
+  partial: Partial<UserProfileSettings>,
+): { habits?: HabitDefinition[] } {
+  const next = Object.prototype.hasOwnProperty.call(partial, 'habits')
+    ? normalizeHabitList(partial.habits)
+    : undefined;
+  const value = next ?? current.habits;
+  return value !== undefined ? { habits: value } : {};
 }
 
 export interface StoredSleepRow
@@ -238,6 +288,15 @@ export interface PulseDataReader {
     endDate: string,
     userId?: string,
   ): Map<string, Array<{ ts: number; steps: number }>>;
+  /**
+   * Optional: habit journal entries per date (the day the habits happened), each a map of habit
+   * id → done. Dates without an entry were not logged.
+   */
+  getHabitLogByDateRange?(
+    startDate: string,
+    endDate: string,
+    userId?: string,
+  ): Map<string, Record<string, boolean>>;
   getCaloriesByDateRange(
     startDate: string,
     endDate: string,

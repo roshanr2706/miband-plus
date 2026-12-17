@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { shiftIsoDate } from '../lib/format';
 import { copy, type Lang } from '../lib/i18n';
+import type { PulseApiClient } from '../lib/api';
 import type { DailyOverview, RecoveryResult } from '../lib/types';
 import { DatePickerPopover } from './DatePickerPopover';
 import { DateSwipeContainer } from './DateSwipeContainer';
@@ -13,6 +14,7 @@ import { RecoveryBreakdownCard } from './today/RecoveryBreakdownCard';
 import { SleepStagesCard } from './today/SleepStagesCard';
 import { TargetStrainCard } from './today/TargetStrainCard';
 import { TravelAndHealthBanners } from './today/TravelAndHealthBanners';
+import { HabitJournalCard } from './today/HabitJournalCard';
 import { WorkoutsCard } from './WorkoutsCard';
 
 interface TodayViewProps {
@@ -29,6 +31,8 @@ interface TodayViewProps {
   onGoToday: () => void;
   onSyncNow: () => void;
   onGoSettings: () => void;
+  /** Enables the habit journal (today only). */
+  api?: PulseApiClient | null;
 }
 
 export function TodayView({
@@ -45,6 +49,7 @@ export function TodayView({
   onGoToday,
   onSyncNow,
   onGoSettings,
+  api,
 }: TodayViewProps) {
   const t = copy[lang];
   const activeDate = selectedDate || data?.date || todayDate;
@@ -231,6 +236,15 @@ export function TodayView({
                   />
                 )}
               </div>
+            )}
+
+            {isToday && api && data && (
+              <HabitJournalCard
+                lang={lang}
+                api={api}
+                todayDate={todayDate}
+                refreshKey={`${data.date}:${data.syncStatus?.lastSyncAt ?? ''}`}
+              />
             )}
 
             {data && <DailyBurnCard lang={lang} data={data} onGoSettings={onGoSettings} />}

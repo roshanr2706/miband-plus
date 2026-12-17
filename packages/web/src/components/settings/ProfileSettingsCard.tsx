@@ -88,8 +88,11 @@ export function ProfileSettingsCard({
       1440,
       Math.max(0, Math.round(syncIntervalDraft.trim() === '' ? 0 : Number(syncIntervalDraft) || 0)),
     );
-    const nextProfile: UserProfileSettings = {
-      ...profile,
+    // Send only the fields this form edits, so a stale copy never overwrites ones edited
+    // elsewhere (the habit list on Today).
+    const { habits: _habits, ...formFields } = profile;
+    const nextProfile: Partial<UserProfileSettings> = {
+      ...formFields,
       age: parsedAge,
       syncIntervalMinutes: parsedInterval,
       language: lang,

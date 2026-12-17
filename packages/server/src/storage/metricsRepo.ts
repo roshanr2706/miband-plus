@@ -41,6 +41,7 @@ const METRIC_TABLES = [
   'steps_hourly',
   'calories_hourly',
   'workouts',
+  'habit_log',
 ] as const;
 
 export class MetricsRepository {
@@ -482,5 +483,39 @@ export class MetricsRepository {
     const map = new Map<string, number>();
     for (const r of rows) map.set(r.date, Number(r.total ?? 0));
     return map;
+  }
+
+  getHabitLogByDateRange(
+    startDate: string,
+    endDate: string,
+    userId = DEFAULT_USER_ID,
+  ): Map<string, Record<string, boolean>> {
+    const rows = this.db
+      .prepare(
+        'SELECT date, habit_id, done FROM habit_log WHERE user_id = ? AND date >= ? AND date <= ? ORDER BY date ASC',
+      )
+      .all(userId, startDate, endDate) as Array<{ date: string; habit_id: string; done: number }>;
+    const map = new Map<string, Record<string, boolean>>();
+    for (const r of rows) {
+      let entry = map.get(r.date);
+      if (!entry) {
+        entry = {};
+        map.set(r.date, entry);
+      }
+      entry[r.habit_id] = Number(r.done) === 1;
+    }
+    return map;
+  }
+
+  /** Replaces the journal entry for `date` (every habit marked done or not). */
+  saveHabitLog(date: string, entry: Record<string, boolean>, userId = DEFAULT_USER_ID): void {
+    this.kv.runInTransaction(() => {
+      this.db.prepare('DELETE FROM habit_log WHERE user_id = ? AND date = ?').run(userId, date);
+      const insert = this.db.prepare(
+        'INSERT INTO habit_log (user_id, date, habit_id, done) VALUES (?, ?, ?, ?)',
+      );
+      for (const [id, done] of Object.entries(entry)) insert.run(userId, date, id, done ? 1 : 0);
+    });
+    this.onMutate(userId);
   }
 }

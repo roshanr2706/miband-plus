@@ -6,6 +6,11 @@ import type {
 
 export type {
   AuthUser,
+  HabitDefinition,
+  HabitImpact,
+  HabitMetricImpact,
+  HabitMetricKey,
+  HabitsResponse,
   BaselineStats,
   BreathStatus,
   CaloriesSource,

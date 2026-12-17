@@ -117,8 +117,8 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     expect(runCalls.some((r) => r.sql.includes("VALUES ('schema_version'"))).toBe(true);
   });
 
-  it('skips DDL statements on cold boot when schema_version is already current (v6)', async () => {
-    const { mockSqlite, executed, runCalls } = createAndroidStrictMockSqlite({ schemaVersion: '6' });
+  it('skips DDL statements on cold boot when schema_version is already current (v7)', async () => {
+    const { mockSqlite, executed, runCalls } = createAndroidStrictMockSqlite({ schemaVersion: '7' });
     const store = new CapacitorSqliteHealthStore(mockSqlite);
 
     await expect(store.init()).resolves.toBeUndefined();
@@ -126,7 +126,7 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     expect(runCalls).toHaveLength(0);
   });
 
-  it('upgrades v3/v4 -> v6 via conn.query(PRAGMA table_info), newline-separated ALTER TABLE, and covering steps index', async () => {
+  it('upgrades v3/v4 -> v7 via conn.query(PRAGMA table_info), newline-separated ALTER TABLE, and covering steps index', async () => {
     const { mockSqlite, executed, queried, runCalls } = createAndroidStrictMockSqlite({
       schemaVersion: '4',
       sleepColumns: [
@@ -161,7 +161,7 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     expect(executed.some((s) => /DROP INDEX IF EXISTS idx_steps_date_val/i.test(s))).toBe(true);
     expect(
       runCalls.some(
-        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('6'),
+        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('7'),
       ),
     ).toBe(true);
   });

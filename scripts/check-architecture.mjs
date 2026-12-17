@@ -27,7 +27,7 @@ const BROWSER_GLOBALS = new Set(['window', 'document', 'localStorage', 'sessionS
 const GLOBAL_OBJECT_IDENTIFIERS = new Set(['globalThis', 'self']);
 const MOBILE_WEB_PKG_RE = /^@miband-pulse\/web(?:\/|$)/;
 const METRIC_TABLE_DDL_RE =
-  /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:(?:"|`|\[)?(?:heart_rate_samples|resting_hr_daily|sleep_sessions|spo2_samples|stress_samples|steps_hourly|calories_hourly|workouts)(?:"|`|\])?)(?![\w$])/i;
+  /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:(?:"|`|\[)?(?:heart_rate_samples|resting_hr_daily|sleep_sessions|spo2_samples|stress_samples|steps_hourly|habit_log|calories_hourly|workouts)(?:"|`|\])?)(?![\w$])/i;
 
 function walkTs(dir) {
   const out = [];
