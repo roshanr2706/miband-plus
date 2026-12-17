@@ -216,6 +216,9 @@ export function buildBodyAge(
   return assemble(profile, today, points, sleepRows, workouts, timeZone);
 }
 
+/**
+ * Async variant of `buildBodyAge` for readers whose queries return promises (the mobile SQLite store).
+ */
 export async function buildBodyAgeAsync(
   db: AsyncPulseDataReader,
   today: string,

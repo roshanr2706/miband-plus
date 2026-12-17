@@ -59,6 +59,12 @@ import {
 } from './trainingLoad.js';
 import { calculateTravelStatus } from './travel.js';
 
+/**
+ * Builds the Trends payload from a `TrendsSnapshot` that already holds every row the range needs
+ * (see `planTrendsQueryWindow`). Pure: no I/O, so the sync and async entry points share it. Each
+ * day gets the same recovery, strain, sleep and stress calculations as the Today screen, with its
+ * own 60-day baseline, plus range-level fitness, training load and period comparisons.
+ */
 export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
   const {
     clampedDays,
@@ -507,6 +513,10 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
   };
 }
 
+/**
+ * Trends for the `days` (clamped to 7–90) ending on `endDate` from a synchronous reader such as the
+ * server's SQLite store. Loads the rows `planTrendsQueryWindow` asks for, then calls `computeTrends`.
+ */
 export function buildTrends(
   db: PulseDataReader,
   days: number,
@@ -617,6 +627,10 @@ export function buildTrends(
   });
 }
 
+/**
+ * Async variant of `buildTrends` for readers whose queries return promises (the mobile SQLite
+ * store). The result is identical for the same data.
+ */
 export async function buildTrendsAsync(
   db: AsyncPulseDataReader,
   days: number,

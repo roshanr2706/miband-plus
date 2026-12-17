@@ -35,6 +35,12 @@ export const SLEEP_REST_HR_RETRY_SEC = 36 * 3600;
 /** HR must reach this close to wake time before a night is scored (avoids half-synced nights). */
 const SLEEP_REST_HR_END_COVERAGE_SEC = 30 * 60;
 
+/**
+ * Resting heart rate (bpm) for one night from its heart-rate samples, as described at the top
+ * of this module: the lowest-mean steady 15-minute window between `startTime` and `endTime` (Unix
+ * seconds). Samples outside 25–220 bpm are ignored. Null when no window qualifies or the result is
+ * outside 30–130 bpm.
+ */
 export function calculateSleepRestingHr(
   hrSamples: HeartRateSample[],
   startTime: number,

@@ -49,6 +49,7 @@ export interface HabitsResponse {
   impact: HabitImpact[];
 }
 
+/** The user's habit list from their profile, or `DEFAULT_HABITS` when they have never edited it. */
 export function resolveHabits(profileHabits: HabitDefinition[] | undefined): HabitDefinition[] {
   return profileHabits ?? DEFAULT_HABITS;
 }
@@ -171,6 +172,9 @@ export function buildHabitsResponse(
   return assemble(habits, logByDate, points, endDate);
 }
 
+/**
+ * Async variant of `buildHabitsResponse` for readers whose queries return promises (the mobile SQLite store).
+ */
 export async function buildHabitsResponseAsync(
   db: AsyncPulseDataReader,
   endDate: string,

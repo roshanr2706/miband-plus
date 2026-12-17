@@ -145,6 +145,9 @@ export function buildWeeklyPlan(
   return assemble(today, targets, points, sleepRows, timeZone);
 }
 
+/**
+ * Async variant of `buildWeeklyPlan` for readers whose queries return promises (the mobile SQLite store).
+ */
 export async function buildWeeklyPlanAsync(
   db: AsyncPulseDataReader,
   today: string,

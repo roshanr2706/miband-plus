@@ -347,6 +347,11 @@ function wrappedDiffMin(a: number, b: number): number {
   return d;
 }
 
+/**
+ * Circular mean and sample standard deviation of clock times given as minutes after midnight, so
+ * 23:50 and 00:10 average to midnight rather than noon. Both are rounded to whole minutes; the
+ * mean is in 0–1439. Fewer than two values give a standard deviation of 0.
+ */
 export function circularStdMin(minutesList: number[]): { meanMin: number; stdMin: number } {
   const meanMin = circularMeanMin(minutesList);
   if (minutesList.length < 2) {
@@ -550,6 +555,11 @@ export function calculateOvernightHrDip(
   };
 }
 
+/**
+ * Total sleep minutes of a set of sessions, never more than the wall-clock time they cover. When
+ * the band reports overlapping or duplicate sessions, their summed durations would count the same
+ * minutes twice; the union of their time spans caps that.
+ */
 export function clipOverlappingDurationMin(rows: StoredSleepRow[]): number {
   const rawSum = rows.reduce((acc, s) => acc + s.durationMin, 0);
   const wallUnionMin = Math.round(

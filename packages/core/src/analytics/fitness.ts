@@ -159,6 +159,11 @@ const SLOW_JOG_THRESHOLD_M_PER_MIN = 134;
 const MIN_RUN_SPEED_M_PER_MIN = 90;
 const MAX_SLOW_JOG_EXTRA_COEF = 0.02;
 
+/**
+ * Horizontal oxygen cost coefficient `c` in the ACSM running equation, mL/kg per metre. 0.200 at
+ * or above 134 m/min (about 8 km/h, the ACSM value), rising linearly to 0.220 at 90 m/min because
+ * slow jogging costs more oxygen per metre. Speeds below 90 m/min use the 90 m/min value.
+ */
 export function runningOxygenCostCoef(speedMPerMin: number): number {
   if (speedMPerMin >= SLOW_JOG_THRESHOLD_M_PER_MIN) return 0.2;
   const clamped = Math.max(MIN_RUN_SPEED_M_PER_MIN, speedMPerMin);
