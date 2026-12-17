@@ -38,6 +38,7 @@ import {
   RawWorkoutSqlRow,
   SCHEMA_VERSION,
   shiftIsoDate,
+  ACTIVITY_LABEL_COLUMN_ADDITIONS,
   SLEEP_COLUMN_ADDITIONS,
   SpO2Sample,
   STANDALONE_SQLITE_SCHEMA_STATEMENTS,
@@ -287,6 +288,13 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
             .filter((n): n is string => typeof n === 'string'),
         );
 
+        const labelInfoRes = await conn.query('PRAGMA table_info(activity_labels);', []);
+        const existingLabelCols = new Set(
+          ((labelInfoRes.values ?? []) as Array<{ name?: string }>)
+            .map((r) => r.name)
+            .filter((n): n is string => typeof n === 'string'),
+        );
+
         const alterStmts = [
           ...(existingSleepCols.size > 0
             ? SLEEP_COLUMN_ADDITIONS
@@ -297,6 +305,11 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
             ? WORKOUT_COLUMN_ADDITIONS
                 .filter(([col]) => !existingWorkoutCols.has(col))
                 .map(([col, type]) => `ALTER TABLE workouts ADD COLUMN ${col} ${type};`)
+            : []),
+          ...(existingLabelCols.size > 0
+            ? ACTIVITY_LABEL_COLUMN_ADDITIONS
+                .filter(([col]) => !existingLabelCols.has(col))
+                .map(([col, type]) => `ALTER TABLE activity_labels ADD COLUMN ${col} ${type};`)
             : []),
         ];
         if (alterStmts.length > 0) {
@@ -730,8 +743,16 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
         },
         {
           statement:
-            'INSERT OR REPLACE INTO activity_labels (start_ts, end_ts, date, kind, dismissed) VALUES (?, ?, ?, ?, ?)',
-          values: [label.startTime, label.endTime, label.date, label.kind, label.dismissed ? 1 : 0],
+            'INSERT OR REPLACE INTO activity_labels (start_ts, end_ts, date, kind, dismissed, effort, note) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          values: [
+            label.startTime,
+            label.endTime,
+            label.date,
+            label.kind,
+            label.dismissed ? 1 : 0,
+            label.effort ?? null,
+            label.note ?? null,
+          ],
         },
       ],
       true,
@@ -741,7 +762,7 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
   async getActivityLabelsByDateRange(startDate: string, endDate: string): Promise<ActivityLabel[]> {
     const db = await this.ensureDb();
     const res = await db.query(
-      'SELECT start_ts, end_ts, date, kind, dismissed FROM activity_labels WHERE date >= ? AND date <= ? ORDER BY start_ts ASC',
+      'SELECT start_ts, end_ts, date, kind, dismissed, effort, note FROM activity_labels WHERE date >= ? AND date <= ? ORDER BY start_ts ASC',
       [startDate, endDate],
     );
     return (
@@ -751,6 +772,8 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
         date: string;
         kind: string | null;
         dismissed: number;
+        effort?: number | null;
+        note?: string | null;
       }>
     ).map((r) => ({
       startTime: Number(r.start_ts),
@@ -758,6 +781,8 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
       date: r.date,
       kind: isActivityKind(r.kind) ? r.kind : null,
       dismissed: Number(r.dismissed) === 1,
+      effort: r.effort == null ? null : Number(r.effort),
+      note: r.note ?? null,
     }));
   }
 

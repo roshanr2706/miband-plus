@@ -46,6 +46,10 @@ export interface DetectedActivity {
   kind: DetectedActivityKind;
   /** True once the user confirmed or picked a type. */
   confirmed: boolean;
+  /** How hard it felt to the user, 1–10 (absent or `null`: not rated). */
+  effort?: number | null;
+  /** The user's own note (absent or `null`: none). */
+  note?: string | null;
   /** Minutes inside the activity that the band itself rated as active (`null`: no such data that day). */
   bandActiveMinutes: number | null;
   /** True when the band rated at least half of the activity's minutes as active. */
@@ -232,7 +236,13 @@ export function applyActivityLabels(
       continue;
     }
     if (best.dismissed) continue;
-    out.push({ ...a, kind: best.kind ?? a.kind, confirmed: true });
+    out.push({
+      ...a,
+      kind: best.kind ?? a.kind,
+      confirmed: true,
+      effort: best.effort ?? null,
+      note: best.note ?? null,
+    });
   }
   return out;
 }
@@ -245,7 +255,8 @@ export function isActivityKind(value: unknown): value is DetectedActivityKind {
 }
 
 /**
- * Validates a `PUT /api/activities/label` body (`{ startTime, endTime, kind?, dismissed? }`) and
+ * Validates a `PUT /api/activities/label` body
+ * (`{ startTime, endTime, kind?, dismissed?, effort?, note? }`) and
  * dates it by `startTime` in `timeZone`. Returns `null` for anything malformed.
  */
 export function parseActivityLabelPayload(
@@ -261,11 +272,24 @@ export function parseActivityLabelPayload(
   if (startTime <= 946684800 || endTime <= startTime || endTime - startTime > 86400) return null;
   if (b.kind != null && !isActivityKind(b.kind)) return null;
   if (b.dismissed != null && typeof b.dismissed !== 'boolean') return null;
+  if (
+    b.effort != null &&
+    (typeof b.effort !== 'number' || !Number.isInteger(b.effort) || b.effort < 1 || b.effort > 10)
+  ) {
+    return null;
+  }
+  if (b.note != null && typeof b.note !== 'string') return null;
+  const note = typeof b.note === 'string' ? b.note.trim().slice(0, ACTIVITY_NOTE_MAX) : '';
   return {
     startTime,
     endTime,
     date: formatDateInTz(startTime, timeZone),
     kind: (b.kind as DetectedActivityKind | null | undefined) ?? null,
     dismissed: b.dismissed === true,
+    effort: (b.effort as number | null | undefined) ?? null,
+    note: note.length > 0 ? note : null,
   };
 }
+
+/** Longest note kept for an activity, in characters. */
+export const ACTIVITY_NOTE_MAX = 500;

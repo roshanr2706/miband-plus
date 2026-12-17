@@ -119,6 +119,8 @@ describe('activity labels', () => {
     // Confirm without a type keeps the guess.
     const confirmed = applyActivityLabels(found, [label(at(10), at(10, 20), {})]);
     expect([confirmed[0].kind, confirmed[0].confirmed]).toEqual([found[0].kind, true]);
+    const noted = applyActivityLabels(found, [label(at(10), at(10, 20), { effort: 8, note: 'felt strong' })]);
+    expect([noted[0].effort, noted[0].note]).toEqual([8, 'felt strong']);
     // A label touching only a sliver does not apply.
     expect(applyActivityLabels(found, [label(at(10, 15), at(10, 40), { dismissed: true })])).toHaveLength(2);
   });
@@ -130,8 +132,19 @@ describe('activity labels', () => {
       date: DAY,
       kind: 'running',
       dismissed: false,
+      effort: null,
+      note: null,
     });
     expect(parseActivityLabelPayload({ startTime: at(1), endTime: at(1, 20), dismissed: true }, TZ)?.dismissed).toBe(true);
+    const rated = parseActivityLabelPayload(
+      { startTime: at(1), endTime: at(1, 20), kind: 'cycling', effort: 7, note: '  hill repeats  ' },
+      TZ,
+    );
+    expect([rated?.effort, rated?.note]).toEqual([7, 'hill repeats']);
+    expect(
+      parseActivityLabelPayload({ startTime: at(1), endTime: at(1, 20), note: 'x'.repeat(900) }, TZ)?.note,
+    ).toHaveLength(500);
+    expect(parseActivityLabelPayload({ startTime: at(1), endTime: at(1, 20), note: '   ' }, TZ)?.note).toBeNull();
     for (const bad of [
       null,
       'x',
@@ -139,6 +152,10 @@ describe('activity labels', () => {
       { startTime: at(1), endTime: at(1) + 2 * 86400 },
       { startTime: at(1), endTime: at(2), kind: 'swimming' },
       { startTime: at(1), endTime: at(2), dismissed: 'yes' },
+      { startTime: at(1), endTime: at(2), effort: 0 },
+      { startTime: at(1), endTime: at(2), effort: 11 },
+      { startTime: at(1), endTime: at(2), effort: 6.5 },
+      { startTime: at(1), endTime: at(2), note: 42 },
       { startTime: 1.5, endTime: at(2) },
     ]) {
       expect(parseActivityLabelPayload(bad, TZ)).toBeNull();

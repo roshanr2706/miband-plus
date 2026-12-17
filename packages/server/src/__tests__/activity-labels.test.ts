@@ -50,6 +50,25 @@ describe('Server detected-activity labels (schema v9)', () => {
     expect(ver?.value).toBe(String(SCHEMA_VERSION));
   });
 
+  it('upgrades a v11 database by adding effort and note to activity_labels', () => {
+    const dbPath = path.join(os.tmpdir(), `miband-labels-${Date.now()}-${Math.random().toString(36).slice(2)}.db`);
+    tempFiles.push(dbPath);
+    const key = crypto.randomBytes(32);
+    new PulseDatabase(dbPath, key).close();
+    const raw = new DatabaseSync(dbPath);
+    raw.exec(
+      `ALTER TABLE activity_labels DROP COLUMN note; ALTER TABLE activity_labels DROP COLUMN effort; UPDATE kv_store SET value = '11' WHERE key = 'schema_version';`,
+    );
+    raw.close();
+    new PulseDatabase(dbPath, key).close();
+    const inspect = new DatabaseSync(dbPath);
+    const cols = (inspect.prepare('PRAGMA table_info(activity_labels)').all() as Array<{ name: string }>).map(
+      (c) => c.name,
+    );
+    inspect.close();
+    expect(cols).toEqual(expect.arrayContaining(['effort', 'note']));
+  });
+
   it('saves, replaces overlapping labels, keeps users apart, prunes and clears', () => {
     const db = new PulseDatabase(':memory:', crypto.randomBytes(32));
     try {
@@ -84,6 +103,8 @@ describe('Server detected-activity labels (schema v9)', () => {
           date: '2026-12-12',
           kind: null,
           dismissed: true,
+          effort: null,
+          note: null,
         },
       ]);
       expect(db.getActivityLabelsByDateRange('2026-12-01', '2026-12-31', 'someone-else')).toEqual([]);
@@ -130,11 +151,26 @@ describe('Server detected-activity labels (schema v9)', () => {
       expect((await put({ startTime: at('2026-12-12', 10), endTime: at('2026-12-12', 10, 20) }, 'wrong')).status).toBe(401);
       expect((await put({ startTime: at('2026-12-12', 10), endTime: at('2026-12-12', 10), kind: 'walking' })).status).toBe(400);
       expect((await put({ startTime: at('2026-12-12', 10), endTime: at('2026-12-12', 10, 20), kind: 'swim' })).status).toBe(400);
-      const ok = await put({ startTime: at('2026-12-12', 0, 30), endTime: at('2026-12-12', 1), kind: 'running' });
+      expect((await put({ startTime: at('2026-12-12', 10), endTime: at('2026-12-12', 10, 20), effort: 12 })).status).toBe(400);
+      const ok = await put({
+        startTime: at('2026-12-12', 0, 30),
+        endTime: at('2026-12-12', 1),
+        kind: 'running',
+        effort: 6,
+        note: 'tempo',
+      });
       expect(ok.status).toBe(200);
       // Dated in the server's time zone: 00:30 local is still 2026-12-12.
       expect(db.getActivityLabelsByDateRange('2026-12-12', '2026-12-12')).toEqual([
-        { startTime: at('2026-12-12', 0, 30), endTime: at('2026-12-12', 1), date: '2026-12-12', kind: 'running', dismissed: false },
+        {
+          startTime: at('2026-12-12', 0, 30),
+          endTime: at('2026-12-12', 1),
+          date: '2026-12-12',
+          kind: 'running',
+          dismissed: false,
+          effort: 6,
+          note: 'tempo',
+        },
       ]);
     } finally {
       db.close();

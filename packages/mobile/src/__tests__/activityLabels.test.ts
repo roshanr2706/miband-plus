@@ -34,7 +34,7 @@ describe('Mobile detected-activity labels', () => {
     expect((await put({ startTime: at(10), endTime: at(10, 20), kind: 'walking' })).ok).toBe(true);
     await put({ startTime: at(10, 2), endTime: at(10, 22), dismissed: true });
     expect(await store.getActivityLabelsByDateRange('2026-12-12', '2026-12-12')).toEqual([
-      { startTime: at(10, 2), endTime: at(10, 22), date: '2026-12-12', kind: null, dismissed: true },
+      { startTime: at(10, 2), endTime: at(10, 22), date: '2026-12-12', kind: null, dismissed: true, effort: null, note: null },
     ]);
 
     await store.clearHealthMetrics();

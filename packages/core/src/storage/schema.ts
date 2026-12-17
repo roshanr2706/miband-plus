@@ -13,7 +13,8 @@
 // v9: adds `sleep_sessions.rest_hr` (resting HR from sleeping heart rate).
 // v10: adds `activity_labels` (user choices for automatically detected activities).
 // v11: adds `habit_log` (habit journal).
-export const SCHEMA_VERSION = 11;
+// v12: adds `activity_labels.effort` and `activity_labels.note` (how hard it felt, own note).
+export const SCHEMA_VERSION = 12;
 
 export const SLEEP_COLUMN_ADDITIONS: ReadonlyArray<readonly [column: string, sqlType: string]> = [
   ['in_bed_start_ts', 'INTEGER'],
@@ -33,6 +34,13 @@ export const WORKOUT_COLUMN_ADDITIONS: ReadonlyArray<readonly [column: string, s
   ['avg_stride_cm', 'INTEGER'],
   ['avg_ground_contact_ms', 'INTEGER'],
   ['tz_offset_min', 'INTEGER'],
+];
+
+export const ACTIVITY_LABEL_COLUMN_ADDITIONS: ReadonlyArray<
+  readonly [column: string, sqlType: string]
+> = [
+  ['effort', 'INTEGER'],
+  ['note', 'TEXT'],
 ];
 
 export interface MetricSchemaOptions {
@@ -148,6 +156,8 @@ ${uidCol}    start_ts INTEGER NOT NULL,
     date TEXT NOT NULL,
     kind TEXT,
     dismissed INTEGER NOT NULL DEFAULT 0,
+    effort INTEGER,
+    note TEXT,
     ${pk('start_ts')}${fk}
   );`,
     idx('idx_activity_labels_date', 'idx_activity_labels_user_date', 'activity_labels', 'date, start_ts'),

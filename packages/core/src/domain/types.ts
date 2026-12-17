@@ -114,6 +114,10 @@ export interface ActivityLabel {
   /** Chosen type; `null` = confirmed with the guessed type. */
   kind: DetectedActivityKind | null;
   dismissed: boolean;
+  /** How hard it felt, 1 (very easy) to 10 (max effort); `null` = not rated. */
+  effort?: number | null;
+  /** The user's own note on the activity; `null` = none. */
+  note?: string | null;
 }
 
 export interface MinuteStepsRecord {

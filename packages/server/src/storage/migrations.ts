@@ -4,6 +4,7 @@ import {
   buildMetricSchemaStatements,
   DEFAULT_USER_ID,
   SCHEMA_VERSION,
+  ACTIVITY_LABEL_COLUMN_ADDITIONS,
   SLEEP_COLUMN_ADDITIONS,
   WORKOUT_COLUMN_ADDITIONS,
 } from '@miband-pulse/core';
@@ -190,6 +191,17 @@ export function runServerMigrations(
   for (const [col, type] of WORKOUT_COLUMN_ADDITIONS) {
     if (!workoutCols.has(col)) {
       db.exec(`ALTER TABLE workouts ADD COLUMN ${col} ${type};`);
+    }
+  }
+
+  const labelCols = new Set(
+    (db.prepare('PRAGMA table_info(activity_labels)').all() as Array<{ name: string }>).map(
+      (c) => c.name,
+    ),
+  );
+  for (const [col, type] of ACTIVITY_LABEL_COLUMN_ADDITIONS) {
+    if (!labelCols.has(col)) {
+      db.exec(`ALTER TABLE activity_labels ADD COLUMN ${col} ${type};`);
     }
   }
 

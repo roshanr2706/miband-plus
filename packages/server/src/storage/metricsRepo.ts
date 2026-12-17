@@ -503,7 +503,7 @@ export class MetricsRepository {
   ): ActivityLabel[] {
     const rows = this.db
       .prepare(
-        'SELECT start_ts, end_ts, date, kind, dismissed FROM activity_labels WHERE user_id = ? AND date >= ? AND date <= ? ORDER BY start_ts ASC',
+        'SELECT start_ts, end_ts, date, kind, dismissed, effort, note FROM activity_labels WHERE user_id = ? AND date >= ? AND date <= ? ORDER BY start_ts ASC',
       )
       .all(userId, startDate, endDate) as Array<{
       start_ts: number;
@@ -511,6 +511,8 @@ export class MetricsRepository {
       date: string;
       kind: string | null;
       dismissed: number;
+      effort: number | null;
+      note: string | null;
     }>;
     return rows.map((r) => ({
       startTime: Number(r.start_ts),
@@ -518,6 +520,8 @@ export class MetricsRepository {
       date: r.date,
       kind: isActivityKind(r.kind) ? r.kind : null,
       dismissed: Number(r.dismissed) === 1,
+      effort: r.effort == null ? null : Number(r.effort),
+      note: r.note ?? null,
     }));
   }
 
@@ -532,9 +536,18 @@ export class MetricsRepository {
         .run(userId, label.endTime, label.startTime);
       this.db
         .prepare(
-          'INSERT OR REPLACE INTO activity_labels (user_id, start_ts, end_ts, date, kind, dismissed) VALUES (?, ?, ?, ?, ?, ?)',
+          'INSERT OR REPLACE INTO activity_labels (user_id, start_ts, end_ts, date, kind, dismissed, effort, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         )
-        .run(userId, label.startTime, label.endTime, label.date, label.kind, label.dismissed ? 1 : 0);
+        .run(
+          userId,
+          label.startTime,
+          label.endTime,
+          label.date,
+          label.kind,
+          label.dismissed ? 1 : 0,
+          label.effort ?? null,
+          label.note ?? null,
+        );
     });
     this.onMutate(userId);
   }
