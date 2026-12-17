@@ -152,11 +152,16 @@ export function resolveEffectiveMaxHrForDate(
 
 /**
  * Computes daily cardiovascular strain using Banister's exponential TRIMP model:
- *   %HRR = clamp((HR - RHR) / (HRmax - RHR), 0, 1.05)
- *   dTRIMP = dt_min * %HRR * 0.64 * exp(k * %HRR)
+ *   %HRR = clamp((HR - RHR) / max(40, HRmax - RHR), 0, 1.05)
+ *   dTRIMP = dt_min * weight * %HRR * a * exp(k * %HRR)
+ * with sex-specific `a`/`k` (male 0.64/1.92, female 0.86/1.67, other 0.75/1.80).
  *
- * Only integrates samples above the resting activity threshold (%HRR > 0.25)
- * and ignores gaps > 15 minutes to avoid inflating strain when band is off-wrist.
+ * Only samples above 25% HRR count; `weight` ramps quadratically from 0.12 at 25% HRR to 1.0
+ * at 50% HRR so light movement adds a little without a step. A sample covers the gap since the
+ * previous one (at most 10 min, midpoint HR for gaps over 1 min); a gap over 15 minutes is
+ * treated as off-wrist and credits one minute. The day's TRIMP is log-compressed to a 0–100%
+ * strain (`ln(1 + T/14) / ln(1 + 240/14)`) and a 0–21 index. Also returns Karvonen %HRR zone
+ * minutes (50/60/70/80/90%). See docs/algorithms.md.
  */
 export function calculateDailyStrain(
   samples: HeartRateSample[],
