@@ -235,7 +235,7 @@ Options:
 function findExecutable(candidates) {
   for (const cand of candidates) {
     if (!cand) continue;
-    if (cand.includes('/')) {
+    if (cand.includes('/') || cand.includes('\\')) {
       if (existsSync(cand)) return cand;
       continue;
     }
@@ -244,6 +244,9 @@ function findExecutable(candidates) {
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'ignore'],
       }).trim();
+      // Git Bash on Windows reports `/c/...`; native Windows processes need `C:/...`.
+      const winDrive = process.platform === 'win32' ? /^\/([a-zA-Z])\//.exec(resolved) : null;
+      if (winDrive) return `${winDrive[1].toUpperCase()}:/${resolved.slice(3)}`;
       if (resolved) return resolved;
     } catch {
       // keep trying
@@ -450,6 +453,7 @@ async function sleep(ms) {
 
 async function waitForAppReady(cdp, shot) {
   const deadline = Date.now() + 15000;
+  let lastReason = '';
   while (Date.now() < deadline) {
     const evalRes = await cdp.send('Runtime.evaluate', {
       awaitPromise: true,
@@ -468,13 +472,14 @@ async function waitForAppReady(cdp, shot) {
         return { ready: true };
       })()`,
     });
+    lastReason = evalRes?.result?.value?.reason ?? JSON.stringify(evalRes?.result ?? evalRes).slice(0, 200);
     if (evalRes?.result?.value?.ready) {
       await sleep(750);
       return;
     }
     await sleep(150);
   }
-  throw new Error(`App did not finish rendering for shot "${shot.name}" within 15s`);
+  throw new Error(`App did not finish rendering for shot "${shot.name}" within 15s (last check: ${lastReason})`);
 }
 
 function buildHeroCompositeHtml(lang, desktopImg, phoneImg) {
@@ -866,8 +871,10 @@ async function main() {
 
   if (!opts.skipBuild) {
     console.log('\n[1/4] Building latest Demo app (@miband-pulse/core + @miband-pulse/web)...');
-    execFileSync('npm', ['run', 'build', '-w', '@miband-pulse/core'], { cwd: REPO_ROOT, stdio: 'inherit' });
-    execFileSync('npm', ['run', 'build:demo', '-w', '@miband-pulse/web'], { cwd: REPO_ROOT, stdio: 'inherit' });
+    // `shell` lets Windows resolve npm.cmd; build:demo itself uses POSIX env syntax (Git Bash/WSL).
+    const shell = process.platform === 'win32';
+    execFileSync('npm', ['run', 'build', '-w', '@miband-pulse/core'], { cwd: REPO_ROOT, stdio: 'inherit', shell });
+    execFileSync('npm', ['run', 'build:demo', '-w', '@miband-pulse/web'], { cwd: REPO_ROOT, stdio: 'inherit', shell });
   } else if (!existsSync(join(DEMO_DIST, 'index.html'))) {
     console.error('Demo build missing at packages/web/dist. Re-run without --skip-build.');
     process.exit(1);
