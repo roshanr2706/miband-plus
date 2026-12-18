@@ -25,7 +25,7 @@ describe('appUpdate semver & GitHub Release parsing', () => {
   it('extracts APK and iOS IPA download metadata from trusted GitHub release payload', () => {
     const info = parseGitHubRelease({
       tag_name: 'v0.1.3',
-      html_url: 'https://github.com/roshanr2706/miband-pulse/releases/tag/v0.1.3',
+      html_url: 'https://github.com/roshanr2706/miband-plus/releases/tag/v0.1.3',
       published_at: '2026-12-10T12:00:00Z',
       body: 'Unsigned iOS IPA & Android APK',
       assets: [
@@ -33,13 +33,13 @@ describe('appUpdate semver & GitHub Release parsing', () => {
           name: 'miband-pulse-0.1.3-android.apk',
           size: 26_100_000,
           browser_download_url:
-            'https://github.com/roshanr2706/miband-pulse/releases/download/v0.1.3/miband-pulse-0.1.3-android.apk',
+            'https://github.com/roshanr2706/miband-plus/releases/download/v0.1.3/miband-pulse-0.1.3-android.apk',
         },
         {
           name: 'miband-pulse-0.1.3-ios-unsigned.ipa',
           size: 14_680_064,
           browser_download_url:
-            'https://github.com/roshanr2706/miband-pulse/releases/download/v0.1.3/miband-pulse-0.1.3-ios-unsigned.ipa',
+            'https://github.com/roshanr2706/miband-plus/releases/download/v0.1.3/miband-pulse-0.1.3-ios-unsigned.ipa',
         },
       ],
     });
@@ -61,13 +61,13 @@ describe('appUpdate semver & GitHub Release parsing', () => {
   it('falls back to releaseUrl on iOS when release has no IPA asset', () => {
     const info = parseGitHubRelease({
       tag_name: 'v0.1.2',
-      html_url: 'https://github.com/roshanr2706/miband-pulse/releases/tag/v0.1.2',
+      html_url: 'https://github.com/roshanr2706/miband-plus/releases/tag/v0.1.2',
       assets: [
         {
           name: 'miband-pulse-0.1.2-android.apk',
           size: 26_100_000,
           browser_download_url:
-            'https://github.com/roshanr2706/miband-pulse/releases/download/v0.1.2/miband-pulse-0.1.2-android.apk',
+            'https://github.com/roshanr2706/miband-plus/releases/download/v0.1.2/miband-pulse-0.1.2-android.apk',
         },
       ],
     });
@@ -98,7 +98,7 @@ describe('appUpdate semver & GitHub Release parsing', () => {
     expect(info).not.toBeNull();
     expect(info?.apkUrl).toBeNull();
     expect(info?.ipaUrl).toBeNull();
-    expect(info?.releaseUrl).toBe('https://github.com/roshanr2706/miband-pulse/releases/tag/v0.2.0');
+    expect(info?.releaseUrl).toBe('https://github.com/roshanr2706/miband-plus/releases/tag/v0.2.0');
   });
 
   it('detects available updates via injected fetch implementation', async () => {
@@ -106,7 +106,7 @@ describe('appUpdate semver & GitHub Release parsing', () => {
       new Response(
         JSON.stringify({
           tag_name: 'v0.1.3',
-          html_url: 'https://github.com/roshanr2706/miband-pulse/releases/tag/v0.1.3',
+          html_url: 'https://github.com/roshanr2706/miband-plus/releases/tag/v0.1.3',
           published_at: '2026-12-12T00:00:00Z',
           body: 'Bug fixes',
           assets: [
@@ -114,7 +114,7 @@ describe('appUpdate semver & GitHub Release parsing', () => {
               name: 'miband-pulse-0.1.3-android.apk',
               size: 25_000_000,
               browser_download_url:
-                'https://github.com/roshanr2706/miband-pulse/releases/download/v0.1.3/miband-pulse-0.1.3-android.apk',
+                'https://github.com/roshanr2706/miband-plus/releases/download/v0.1.3/miband-pulse-0.1.3-android.apk',
             },
           ],
         }),
@@ -156,7 +156,7 @@ describe('appUpdate semver & GitHub Release parsing', () => {
       new Response(
         JSON.stringify({
           tag_name: 'v0.2.1',
-          html_url: 'https://github.com/roshanr2706/miband-pulse/releases/tag/v0.2.1',
+          html_url: 'https://github.com/roshanr2706/miband-plus/releases/tag/v0.2.1',
           assets: [],
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
@@ -193,7 +193,7 @@ describe('appUpdate semver & GitHub Release parsing', () => {
       return new Response(
         JSON.stringify({
           tag_name: 'v0.2.2',
-          html_url: 'https://github.com/roshanr2706/miband-pulse/releases/tag/v0.2.2',
+          html_url: 'https://github.com/roshanr2706/miband-plus/releases/tag/v0.2.2',
           assets: [],
         }),
         { status: 200, headers: { 'Content-Type': 'application/json', etag: '"rel-022"' } },
@@ -261,7 +261,7 @@ describe('appUpdate semver & GitHub Release parsing', () => {
       return new Response(
         JSON.stringify({
           tag_name: ver,
-          html_url: `https://github.com/roshanr2706/miband-pulse/releases/tag/${ver}`,
+          html_url: `https://github.com/roshanr2706/miband-plus/releases/tag/${ver}`,
           assets: [],
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },

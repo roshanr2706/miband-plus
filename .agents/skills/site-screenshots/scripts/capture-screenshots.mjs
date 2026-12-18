@@ -105,8 +105,8 @@ const DESKTOP_TRENDS_SHOT = {
 
 const README_COPY = {
   en: {
-    heroBar: 'cmwang.dev/miband-pulse/demo/',
-    trendsBar: 'cmwang.dev/miband-pulse/demo/ · Trends',
+    heroBar: 'roshanr.tech/miband-plus/demo/',
+    trendsBar: 'roshanr.tech/miband-plus/demo/ · Trends',
     mobileCaptions: [
       { dot: '#34d399', title: 'Today', sub: 'Recovery, Stress & Sleep' },
       { dot: '#22d3ee', title: 'Trends', sub: '7D/30D Compare & HRV' },

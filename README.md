@@ -1,19 +1,18 @@
 <div align="center">
 
-<img src="packages/web/public/icon.svg" alt="MiBand Pulse Logo" width="88" height="88" />
+<img src="packages/web/public/icon.svg" alt="MiBand+ logo" width="88" height="88" />
 
-# MiBand Pulse
+# MiBand+
 
-**Unlock the full physiology potential of your Xiaomi Mi Band — a free, open-source Android & iOS mobile app powered by transparent sports science, with zero subscriptions.**
+**Recovery, strain, sleep and training insights for your Xiaomi band, on your phone. Free, open source, no subscription.**
 
-[English](README.md) · [繁體中文](README.zh-TW.md)
+*Forked from [MiBand Pulse](https://github.com/chiehmin/miband-pulse) by [Chieh-Min Wang (chiehmin)](https://github.com/chiehmin). The engine, Xiaomi sync and most of the science are theirs; MiBand+ adds a redesigned app and the features listed below.*
 
-**[Website](https://cmwang.dev/miband-pulse/)** · **[Live Demo](https://cmwang.dev/miband-pulse/demo/)** · **[Download APK / IPA](https://github.com/chiehmin/miband-pulse/releases/latest)** · **[Metrics & Formulas Wiki](https://github.com/chiehmin/miband-pulse/wiki/Metrics-and-Algorithms)** · **[Algorithms (in repo)](docs/algorithms.md)** · **[iOS Sideload Guide](docs/ios-sideload.md#english-guide)**
+**[Website](https://roshanr.tech/miband-plus)** · **[Live demo](https://roshanr.tech/miband-plus/demo/)** · **[Download](https://github.com/roshanr2706/miband-plus/releases)** · **[How the numbers work](docs/algorithms.md)** · **[iOS sideload guide](docs/ios-sideload.md#english-guide)**
 
-[![Latest Release](https://img.shields.io/github/v/release/chiehmin/miband-pulse?style=flat&label=Release&color=10b981)](https://github.com/chiehmin/miband-pulse/releases/latest)
-[![CI & Docker](https://img.shields.io/github/actions/workflow/status/chiehmin/miband-pulse/ci.yml?style=flat&label=CI%20%26%20Docker)](https://github.com/chiehmin/miband-pulse/actions)
+[![Release](https://img.shields.io/github/v/release/roshanr2706/miband-plus?include_prereleases&style=flat&label=Release&color=16e040)](https://github.com/roshanr2706/miband-plus/releases)
+[![Mobile build](https://img.shields.io/github/actions/workflow/status/roshanr2706/miband-plus/mobile.yml?branch=main&style=flat&label=Mobile%20build)](https://github.com/roshanr2706/miband-plus/actions/workflows/mobile.yml)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-6b7280?style=flat)](LICENSE)
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-PayPal-f59e0b?style=flat&logo=paypal&logoColor=white)](https://www.paypal.com/ncp/payment/9DTDTDPS7HE38)
 
 </div>
 
@@ -22,35 +21,49 @@
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/readme-hero.png" alt="MiBand Pulse — Desktop &amp; Mobile Today Dashboard (Dark Theme)" width="100%" />
-  <br />
-  <sub><b>Today Dashboard (Dark)</b> · Recovery, Strain &amp; Sleep rings, Overnight HRV, Resting HR, SpO₂, Health Monitor Radar, Sleep Depth &amp; HR + Steps Curve</sub>
+  <img src="docs/screenshots/readme-hero.png" alt="MiBand+ Today screen on desktop and phone (dark theme)" width="100%" />
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/readme-mobile.png" alt="MiBand Pulse — Mobile App 4-Tab Overview (Today, Trends, Activity &amp; Settings)" width="100%" />
-  <br />
-  <sub><b>Standalone Mobile App (4 Tabs · Android / iOS)</b> · Today (Dark), Trends &amp; 7D/30D Compare (Light), Activity &amp; VO₂ max (Dark), and Mi Cloud Settings (Dark)</sub>
+  <img src="docs/screenshots/readme-mobile.png" alt="MiBand+ phone screens: Today, Trends, Activity and Settings" width="100%" />
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/readme-trends.png" alt="MiBand Pulse — Desktop 30-Day Baseline Trends &amp; Comparison (Light Theme)" width="100%" />
-  <br />
-  <sub><b>Long-Term Trends (Light)</b> · Today vs. 7D vs. 30D Baseline Table, 30-Day Recovery vs. Strain, Overnight HRV, Resting HR &amp; Stress × HRV Correlation</sub>
+  <img src="docs/screenshots/readme-trends.png" alt="MiBand+ 30-day trends on desktop (light theme)" width="100%" />
 </p>
+
+Screenshots use the built-in demo data, not a real person's.
 
 ---
 
-## Why MiBand Pulse?
+## What MiBand+ adds
 
-Modern Xiaomi wearables (like **Mi Band 11** / **Mi Band 10 Pro** and Xiaomi watches) already capture rich raw signals — continuous heart rate, resting HR, daytime stress, sleep stages, SpO₂, workouts, and overnight **HRV** — yet the default companion app leaves two gaps:
+Everything in MiBand Pulse 0.2.7, plus:
 
-1. **Missing readiness, stress & training load insights:** Official Mi Fitness lacks baseline-driven HRV Recovery, Health Monitor anomaly alerts, Stress × HRV correlation, Banister TRIMP Strain, ACWR weekly load balance, Today vs. 7D/30D baseline tables, and elevation-aware VO₂ max / Fitness Age.
-2. **Restricted Apple Health bridge on iOS:** Overnight HRV and complete readiness data are not exported to Apple Health, preventing iPhone users from feeding band metrics into third-party analytics apps.
+- **Redesigned app.** New Today, Activity and Trends layout, with Overview, Health, Recovery and Strain sub-tabs and swipeable card stacks.
+- **More accurate numbers.**
+  - Max heart rate uses your own workouts when they beat the age formula.
+  - Yesterday's strain no longer lowers today's recovery twice.
+  - Resting heart rate comes from your lowest steady heart rate while asleep.
+- **Bands without HRV** (for example the Smart Band 10). They get their own recovery formula, and HRV tiles, rows and charts are hidden instead of left blank.
+- **New data.** Minute-level steps, Xiaomi active minutes and stand hours.
+- **Detected activities.** Exercise you didn't log is found from heart rate and listed with your other activities. You can set its type, how hard it felt (1–10) and a note.
+- **Sleep.** Bedtime and wake-time consistency count toward the sleep score, and a bedtime planner suggests when to go to bed tonight.
+- **Habits and planning.**
+  - A habit journal shows how each habit affects the next day.
+  - A weekly plan ends with a Sunday recap.
+  - Today opens with a plain-words summary.
+- **On your phone.**
+  - Optional notifications for recovery, bedtime, strain and warning signs.
+  - An Android home screen widget.
+- **Body age.** A weekly estimate.
+- **No analytics.** The usage stats MiBand Pulse sends are turned off in MiBand+ builds.
 
-### What MiBand Pulse Calculates
+Most of these are also offered back to MiBand Pulse as pull requests.
 
-Every metric is implemented transparently in [`packages/core/src/analytics/`](packages/core/src/analytics) and organized across **4 clean tabs** (`Today`, `Trends`, `Activity`, `Settings`):
+## What it calculates
+
+Every metric is implemented in [`packages/core/src/analytics/`](packages/core/src/analytics) and explained in [docs/algorithms.md](docs/algorithms.md).
 
 | Metric | What It Measures |
 |---|---|
@@ -70,94 +83,50 @@ Every metric is implemented transparently in [`packages/core/src/analytics/`](pa
 | **Automatic Activity Detection** | Finds exercise you didn't log: 10+ minutes at or above 50% of heart rate reserve (dips under 3 min don't break it; sleep & logged workouts skipped), with strain, zones, average HR, a walk/run/cardio guess from step cadence and the band's own active-minute check; confirm, change type or dismiss each one |
 | **Training Load (ACWR) & Workouts** | 7-day acute vs. 28-day chronic balance, weekly Z2+ cardio goal, sport-filterable workout logs with expandable HR zones/pace/elevation/SpO₂ & Flex-HR calorie burn |
 
-### Spotlight: Health Monitor (Body Anomaly Radar)
-
-Multi-vital autonomic shifts often appear **1–2 days before** you feel feverish or overtrained. Every morning, [`calculateHealthMonitor`](packages/core/src/analytics/healthMonitor.ts) screens four overnight signals against your personal 60-day MAD-Winsorized baseline (requiring `≥ 7` baseline days to avoid first-week false alarms):
-
-- **4 Tracked Overnight Signals:** Resting HR (`z ≥ +1.5 / +2.0` & `+3 / +4 bpm`), overnight `ln(HRV)` (`z ≤ -1.0 / -1.5`), overnight median SpO₂ (`< 95% / < 94%` or `≥ 2.5%` personal drop), and respiratory rate (`≥ 20 / ≥ 21 br/min` or personal spike).
-- **Tiered Alerts & Auto Strain Cap:** Escalates cleanly across `Normal` → `Watch Closely` → `Rest Advised` (`alert`). When `Rest Advised` triggers, today's **Target Strain automatically caps at `0–25%` (`0.0–5.3`)**.
-- **Cross-Timezone Jet-Lag Protection:** During flights crossing `≥ 3 hours` of timezone offset, marginal RHR/HRV-only `Watch` alerts are suppressed while all `Alert`, SpO₂, and respiratory-rate alerts remain active.
-- 👉 **[Preview an Alert Day in the Live Demo](https://cmwang.dev/miband-pulse/demo/nightly/?lang=en&preview=alert)** · 📖 **[Full Radar Thresholds & Rules (Wiki)](https://github.com/chiehmin/miband-pulse/wiki/Metrics-and-Algorithms#8-health-monitor-body-anomaly-radar)**
-
-> 📖 **Full Equations & Thresholds:** Read the **[GitHub Wiki — Metrics & Algorithms](https://github.com/chiehmin/miband-pulse/wiki/Metrics-and-Algorithms)**.
-
-> **Disclaimer:** MiBand Pulse is an open-source wellness and training analytics tool, **not a medical device**.
+> **Not a medical device.** MiBand+ is a wellness and training tool. Its numbers are estimates.
 
 ---
 
-## Quick Start (Android & iOS App)
+## Install
 
-Install MiBand Pulse directly on your phone. Your 155-day HR/SpO₂/stress history and 1-year sleep/workout history stay locally on your device in SQLite, with Xiaomi credentials secured in **Android Keystore (AES-256-GCM) / iOS device-only Keychain**.
+MiBand+ is in beta. Builds come from GitHub Actions on this repo.
 
-### Android (`.apk`)
-- 👉 **[Download Latest Signed Android APK](https://github.com/chiehmin/miband-pulse/releases/latest)** · ✨ **[Add Stable Channel to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522dev.cmwang.mibandpulse%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fchiehmin%252Fmiband-pulse%2522%252C%2522author%2522%253A%2522chiehmin%2522%252C%2522name%2522%253A%2522MiBand%2520Pulse%2522%252C%2522additionalSettings%2522%253A%2522%257B%255C%2522includePrereleases%255C%2522%253Afalse%252C%255C%2522fallbackToOlderReleases%255C%2522%253Atrue%252C%255C%2522apkFilterRegEx%255C%2522%253A%255C%2522miband-pulse-%255B0-9%255D%252B%255C%255C%255C%255C.%255B0-9%255D%252B%255C%255C%255C%255C.%255B0-9%255D%252B-android%255C%255C%255C%255C.apk%2524%255C%2522%257D%2522%257D)**
-- Signed with a persistent release key — future versions notify you in-app and upgrade cleanly in place without losing history or login.
+### Android
 
-### iOS (`.ipa` via AltStore)
-- ✨ **[One-Tap Add to AltStore](https://cmwang.dev/miband-pulse/#altstore-source)** (`https://cmwang.dev/miband-pulse/altstore-source.json`)
-- 👉 **[Download Latest Unsigned iOS IPA](https://github.com/chiehmin/miband-pulse/releases/latest)** · 📖 **[Full iOS Sideloading Guide](docs/ios-sideload.md#english-guide)**
-- Uses a free Apple ID (no paid Developer account required) via **AltStore** or **Sideloadly**, with Wi-Fi auto-refresh via AltServer.
+1. Download the `.apk` from the **[latest release](https://github.com/roshanr2706/miband-plus/releases)**. For the newest build, use the **[nightly](https://github.com/roshanr2706/miband-plus/releases/tag/nightly)** (`miband-pulse-nightly-android.apk`).
+2. Open it and allow installs from your browser or file manager.
 
-### First-Time Mi Account Setup
+MiBand+ has its own app ID, so it installs next to MiBand Pulse instead of replacing it. Releases and nightlies are signed with the same key, so updates install over each other and keep your data.
+
+To get updates automatically, add `https://github.com/roshanr2706/miband-plus` in [Obtainium](https://github.com/ImranR98/Obtainium) and turn on **Include prereleases**.
+
+### iOS
+
+Download the unsigned `.ipa` from the [releases](https://github.com/roshanr2706/miband-plus/releases) and sideload it with AltStore or Sideloadly, using a free Apple ID. See the [iOS sideload guide](docs/ios-sideload.md#english-guide).
+
+### First-time Mi account setup
+
 1. Open **Settings → Mi Fitness Account**, enter your Xiaomi Email/Phone/ID and Password, and tap **Sign In to Mi Account**.
 2. Complete **Email or SMS OTP (2FA)** or **Captcha** inline if Xiaomi prompts for verification.
-3. MiBand Pulse auto-detects your regional Mi Health shard (e.g. `sg`, `cn`, `us`, `de`, `ru`, `i2`), pulls today's metrics in seconds, and finishes a **60-day background backfill** for your personal baselines.
+3. MiBand+ auto-detects your regional Mi Health shard (e.g. `sg`, `cn`, `us`, `de`, `ru`, `i2`), pulls today's metrics in seconds, and finishes a **60-day background backfill** for your personal baselines.
 
-<details>
-<summary><b>🧪 Nightly Builds (Pre-release Testing)</b> — Rolling preview APK (Obtainium), iOS AltStore &amp; Web Demo Nightly</summary>
+### Self-hosting
 
-Nightly builds are published automatically after passing CI + Android Emulator smoke tests, display `vX.Y.Z-nightly+<sha>` in Settings, and never affect stable updates:
-- **Web Demo Nightly** *(live preview of `main`)*: https://cmwang.dev/miband-pulse/demo/nightly/
-- **Nightly Pre-release:** https://github.com/chiehmin/miband-pulse/releases/tag/nightly
-- **Android Nightly (Obtainium One-Tap):** [Add Nightly to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522dev.cmwang.mibandpulse%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fchiehmin%252Fmiband-pulse%2522%252C%2522author%2522%253A%2522chiehmin%2522%252C%2522name%2522%253A%2522MiBand%2520Pulse%2520Nightly%2522%252C%2522additionalSettings%2522%253A%2522%257B%255C%2522includePrereleases%255C%2522%253Atrue%252C%255C%2522fallbackToOlderReleases%255C%2522%253Atrue%252C%255C%2522filterReleaseTitlesByRegEx%255C%2522%253A%255C%2522%255ENightly%2520Preview%255C%2522%252C%255C%2522releaseTitleAsVersion%255C%2522%253Atrue%252C%255C%2522versionExtractionRegEx%255C%2522%253A%255C%2522%255B0-9%255D%252B%255C%255C%255C%255C.%255B0-9%255D%252B%255C%255C%255C%255C.%255B0-9%255D%252B-nightly%255C%255C%255C%255C%252B%255B0-9%255D%252B%255C%2522%252C%255C%2522versionDetection%255C%2522%253Atrue%252C%255C%2522refreshBeforeDownload%255C%2522%253Atrue%252C%255C%2522apkFilterRegEx%255C%2522%253A%255C%2522miband-pulse-nightly-android%255C%255C%255C%255C.apk%2524%255C%2522%257D%2522%257D) · Direct APK: [`miband-pulse-nightly-android.apk`](https://github.com/chiehmin/miband-pulse/releases/download/nightly/miband-pulse-nightly-android.apk)
-- **iOS Nightly (AltStore):** [One-Tap Nightly Channel on Website](https://cmwang.dev/miband-pulse/#nightly-channel) · Direct IPA: [`miband-pulse-nightly-ios-unsigned.ipa`](https://github.com/chiehmin/miband-pulse/releases/download/nightly/miband-pulse-nightly-ios-unsigned.ipa)
-- **iOS Nightly AltStore Source URL** *(AltStore → Sources → `+`)*:
-  ```text
-  https://cmwang.dev/miband-pulse/altstore-nightly-source.json
-  ```
-- **Docker Nightly** *(`linux/amd64` &amp; `linux/arm64`, also aliased as `:main`)*: `ghcr.io/chiehmin/miband-pulse:nightly`
-
-</details>
-
-### Optional: Self-Hosted Web App (Docker / Node.js)
-
-Need 24/7 background sync, multi-user accounts, a browser Web App (add to home screen in Chrome or Safari without 7-day refreshes), or Apple Health HRV export via iOS Shortcuts? You can optionally self-host via Docker or Node.js (`linux/amd64` & `linux/arm64`) — see the **[Self-Hosting Guide (Wiki)](https://github.com/chiehmin/miband-pulse/wiki/Architecture-and-Self-Hosting)** or expand the quick snippet below:
-
-<details>
-<summary><b>Quick Docker Compose snippet</b></summary>
-
-```yaml
-services:
-  miband-pulse:
-    image: ghcr.io/chiehmin/miband-pulse:latest
-    pull_policy: always
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:3000:3000"
-    environment:
-      - TZ=Asia/Taipei
-      - API_AUTH_PASSWORD=
-    volumes:
-      - ./data:/app/data
-```
-
-Start with `docker compose up -d` and open `http://localhost:3000`.
-
-</details>
+MiBand+ is focused on the phone app. To run the web app on your own server (Docker or Node.js), follow MiBand Pulse's [self-hosting guide](https://github.com/chiehmin/miband-pulse/wiki/Architecture-and-Self-Hosting).
 
 ---
 
-## Privacy & Security
+## Privacy
 
-- **Zero third-party health servers:** Your Mi credentials and health data connect **only** to official Xiaomi endpoints (`account.xiaomi.com`, `sts-hlth.io.mi.com`, `hlth.io.mi.com`, `*.hlth.io.mi.com`). Mobile `MiHttpPlugin` enforces HTTPS + domain allowlisting and strips auth headers across redirects.
-- **Encrypted credentials at rest:** Xiaomi session tokens are encrypted using **Android Keystore (AES-256-GCM) / iOS device-only Keychain** (excluded from backups) on mobile, or **AES-256-GCM** encrypted credential storage inside SQLite on self-hosted servers (using a local `0600` secret key). Your Xiaomi password is never saved to disk.
-- **Optional cookieless usage stats:** To count active installs and upgrades, the app sends anonymous heartbeats to [Umami](https://umami.is/) — `install` once on first open, `app_updated` once per version upgrade (`from_version` → `version`), and (once Xiaomi setup & sync finish) at most one `daily_active` per day and one `monthly_active` per month — tagged with a **random install ID** generated locally (self-hosted servers use one random instance ID). `daily_active` includes platform, normalized app version (e.g. `0.2.3` or `0.2.3-nightly`), UI language/theme, screen resolution, Mi cloud region, resolved public wearable model name (e.g. `Xiaomi Smart Band 11 NFC`, or whitelisted `miwear.watch.*` slug fallback — never serial/MAC/nickname), 7-day workout count, whether overnight HRV is available, and a coarse install-age bucket. Ad-hoc events report Mi login step outcomes (`success` / `challenge` / coarse error category), deduplicated sync error categories, and manual region switches. Requests go directly to Umami Cloud first and only fall back to an author-hosted Cloudflare Workers relay (`mp-edge.chiehmin18.workers.dev`) forwarding the identical anonymous payload when Umami Cloud is unreachable. No cookies, and never any Xiaomi ID, email, device serial/MAC, or raw health data. The app also checks GitHub Releases for updates. You can toggle off anonymous analytics anytime in **Settings**.
+- Your Xiaomi login and health data go only to Xiaomi's own servers (`account.xiaomi.com`, `*.hlth.io.mi.com`). Your health history stays on your phone in SQLite.
+- Xiaomi session tokens are encrypted with the Android Keystore or the iOS Keychain. Your password is never saved.
+- MiBand+ builds send no analytics. The only other request is the update check against this repo's GitHub releases.
 
 ---
 
-## Support, Acknowledgments & License
+## Credits and license
 
-- ☕ **[Buy Me a Coffee via PayPal](https://www.paypal.com/ncp/payment/9DTDTDPS7HE38)** *(optional — MiBand Pulse is 100% free, open-source, and ad-free)*
-- **Acknowledgments:** Xiaomi Passport crypto (`SkippedRC4`, `MiCloudSigner`, STS `clientSign`) and payload keys were inspired by [better-mi-fitness-sync](https://github.com/ilyasaftr/better-mi-fitness-sync).
-- **Development:** Run `npm test`, `npm run typecheck`, `npm run build`, and `npm run build:mobile` — full build & mobile dev commands are documented on the [Wiki](https://github.com/chiehmin/miband-pulse/wiki/Architecture-and-Self-Hosting#local-development--mobile-builds).
-- **License:** Copyright © 2026 **Chieh-Min Wang (chiehmin)** — licensed under **[CC BY-NC-SA 4.0](LICENSE)** (Attribution-NonCommercial-ShareAlike 4.0 International).
+- **MiBand Pulse** by [Chieh-Min Wang (chiehmin)](https://github.com/chiehmin) is the project MiBand+ is built on: [github.com/chiehmin/miband-pulse](https://github.com/chiehmin/miband-pulse). If you like MiBand+, please star and support the original.
+- Xiaomi sign-in and request signing were inspired by [better-mi-fitness-sync](https://github.com/ilyasaftr/better-mi-fitness-sync).
+- **License:** [CC BY-NC-SA 4.0](LICENSE), the same as MiBand Pulse. The original work is copyright © 2026 Chieh-Min Wang; MiBand+ changes are shared under the same license. No commercial use.
+- **Development:** `npm test`, `npm run typecheck`, `npm run build` and `npm run build:mobile`. Contributor notes are in [AGENTS.md](AGENTS.md).
