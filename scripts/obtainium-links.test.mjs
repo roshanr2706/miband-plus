@@ -95,7 +95,8 @@ describe('Obtainium & AltStore distribution links across landing page and README
     const enLinks = readmeEn.match(OBTAINIUM_REDIRECT_RE) ?? [];
     const zhLinks = readmeZh.match(OBTAINIUM_REDIRECT_RE) ?? [];
 
-    expect(enLinks).toEqual([siteStableLink, siteNightlyLink]);
+    // MiBand+ README.md points at this fork's releases and carries no upstream channel links.
+    expect(enLinks).toEqual([]);
     expect(zhLinks).toEqual([siteStableLink, siteNightlyLink]);
   });
 
@@ -103,7 +104,7 @@ describe('Obtainium & AltStore distribution links across landing page and README
     expect(siteHtml).toContain(`altstore://source?url=${encodeURIComponent(SOURCE_URL)}`);
     expect(siteHtml).toContain(`altstore://source?url=${encodeURIComponent(NIGHTLY_SOURCE_URL)}`);
     expect(siteHtml).not.toContain('releases/download/nightly/altstore-nightly-source.json');
-    expect(readmeEn).toContain(NIGHTLY_SOURCE_URL);
+    expect(readmeEn).not.toContain('apps.obtainium.imranr.dev');
     expect(readmeZh).toContain(NIGHTLY_SOURCE_URL);
     expect(readmeEn).not.toContain('releases/download/nightly/altstore-nightly-source.json');
     expect(readmeZh).not.toContain('releases/download/nightly/altstore-nightly-source.json');
