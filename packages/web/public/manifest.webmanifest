@@ -1,6 +1,6 @@
 {
-  "name": "MiBand Pulse",
-  "short_name": "MiBand Pulse",
+  "name": "MiBand+",
+  "short_name": "MiBand+",
   "description": "Self-hosted Mi Band Recovery, Strain & Sleep analytics dashboard",
   "start_url": "./",
   "display": "standalone",

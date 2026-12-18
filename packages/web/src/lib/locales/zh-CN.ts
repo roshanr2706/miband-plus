@@ -1,13 +1,13 @@
 import type { CopyDict } from './types';
 
 export const zhCN: CopyDict = {
-  appName: 'MiBand Pulse',
+  appName: 'MiBand+',
   tagline: '小米手环恢复度、负荷与睡眠分析',
   tabToday: '今日',
   tabTrends: '趋势',
   tabActivity: '活动',
   tabSettings: '设置',
-  unlockTitle: '解锁 MiBand Pulse',
+  unlockTitle: '解锁 MiBand+',
   unlockSubtitle: '此服务器已启用密码保护，请输入密码或 Access Token 以访问你的健康数据。',
   authModePassword: '密码登录',
   authModeToken: 'Access Token',
@@ -244,7 +244,7 @@ export const zhCN: CopyDict = {
   otpResentGeneric: '已重新发送验证码至你的小米邮箱。',
   otpResentSmsGeneric: '已重新发送短信验证码至你的手机。',
   sessionExpiredError: '登录会话已超时，请重新登录。',
-  serverUnreachableError: '无法连接后端服务器，请确认 MiBand Pulse 正在运行。',
+  serverUnreachableError: '无法连接后端服务器，请确认 MiBand+ 正在运行。',
   backToToday: '回今天',
   selectDate: '选择日期',
   cardioFitnessTitle: '心肺适能与体能年龄',

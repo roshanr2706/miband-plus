@@ -49,7 +49,16 @@ export function AppFooter({ className = '', lang, hideDonate = false }: AppFoote
         )}
       </div>
       <div className="mt-0.5 text-[10px] text-zinc-500 dark:text-zinc-400">
-        MiBand Pulse ·{' '}
+        MiBand+ · forked from{' '}
+        <a
+          href="https://github.com/chiehmin/miband-pulse"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-zinc-600 underline-offset-2 transition hover:text-zinc-900 hover:underline dark:text-zinc-400 dark:hover:text-zinc-200"
+        >
+          MiBand Pulse
+        </a>
+        {' · '}
         <a
           href="https://creativecommons.org/licenses/by-nc-sa/4.0/"
           target="_blank"

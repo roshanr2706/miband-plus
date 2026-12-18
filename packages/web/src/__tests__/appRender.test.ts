@@ -56,7 +56,7 @@ describe('App render smoke check', () => {
 
   it('renders App root without React hook or runtime initialization errors', () => {
     const html = renderToString(createElement(App));
-    expect(html).toContain('MiBand Pulse');
+    expect(html).toContain('MiBand+');
 
     // Enforce React Rules of Hooks in App(): no top-level hook calls after the `if (booting)` early return.
     const appSource = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');

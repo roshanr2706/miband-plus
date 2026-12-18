@@ -1,13 +1,13 @@
 import type { CopyDict } from './types';
 
 export const en: CopyDict = {
-  appName: 'MiBand Pulse',
+  appName: 'MiBand+',
   tagline: 'Mi Band Recovery, Strain & Sleep Analytics',
   tabToday: 'Today',
   tabTrends: 'Trends',
   tabActivity: 'Activity',
   tabSettings: 'Settings',
-  unlockTitle: 'Unlock MiBand Pulse',
+  unlockTitle: 'Unlock MiBand+',
   unlockSubtitle:
     'This server is password-protected. Enter your password or Access Token to continue.',
   authModePassword: 'Password',
@@ -117,7 +117,7 @@ export const en: CopyDict = {
   installBannerIosOtherBrowser:
     'Open this URL in iPhone Safari, then tap Share → "Add to Home Screen" to install.',
   installBannerPrompt:
-    'Add MiBand Pulse to your Home Screen for full-screen, one-tap access.',
+    'Add MiBand+ to your Home Screen for full-screen, one-tap access.',
   installBannerGeneric:
     'Open this URL on your phone in Safari (Share → Add to Home Screen) or Chrome (Install App) to add it to your Home Screen.',
   installBannerBtn: 'Install App',
@@ -252,7 +252,7 @@ export const en: CopyDict = {
   otpResentGeneric: 'Verification code re-sent to your Mi email.',
   otpResentSmsGeneric: 'SMS verification code re-sent to your phone.',
   sessionExpiredError: 'Session expired. Please sign in again.',
-  serverUnreachableError: 'Could not reach backend server. Check that MiBand Pulse is running.',
+  serverUnreachableError: 'Could not reach backend server. Check that MiBand+ is running.',
   backToToday: 'Today',
   selectDate: 'Select date',
   cardioFitnessTitle: 'Cardio Fitness',

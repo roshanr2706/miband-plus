@@ -705,7 +705,7 @@ export function App() {
         <div className="flex h-11 w-11 animate-pulse items-center justify-center rounded-2xl bg-emerald-500/15 ring-1 ring-emerald-500/30 dark:ring-emerald-400/30">
           <Activity className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
         </div>
-        <span className="text-xs font-medium tracking-wide">MiBand Pulse</span>
+        <span className="text-xs font-medium tracking-wide">MiBand+</span>
       </div>
     );
   }
@@ -717,7 +717,7 @@ export function App() {
         <Suspense
           fallback={
             <div className="flex min-h-screen items-center justify-center bg-zinc-100 text-sm text-zinc-500 dark:bg-zinc-950 dark:text-zinc-400">
-              MiBand Pulse...
+              MiBand+...
             </div>
           }
         >

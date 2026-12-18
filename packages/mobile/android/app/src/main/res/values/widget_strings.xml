@@ -4,6 +4,6 @@
     <string name="widget_label_recovery">Recovery</string>
     <string name="widget_label_strain">Strain</string>
     <string name="widget_label_sleep">Sleep</string>
-    <string name="widget_open_app">Open MiBand Pulse to update</string>
+    <string name="widget_open_app">Open MiBand+ to update</string>
     <string name="widget_empty_value">–</string>
 </resources>

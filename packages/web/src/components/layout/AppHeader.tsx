@@ -177,7 +177,7 @@ export function AppHeader({
           {IS_DEMO_MODE && (
             <a
               href={isNightlyDemo ? '../../' : '../'}
-              title={isNightlyDemo ? `MiBand Pulse v${buildEnvVersion}` : 'MiBand Pulse'}
+              title={isNightlyDemo ? `MiBand+ v${buildEnvVersion}` : 'MiBand+'}
               className="font-mono text-mono-sm text-on-variant hover:text-on-surface"
             >
               {isNightlyDemo ? 'nightly' : 'demo'}

@@ -4,5 +4,5 @@
     <string name="widget_label_recovery">恢復度</string>
     <string name="widget_label_strain">負荷</string>
     <string name="widget_label_sleep">睡眠</string>
-    <string name="widget_open_app">開啟 MiBand Pulse 以更新</string>
+    <string name="widget_open_app">開啟 MiBand+ 以更新</string>
 </resources>
