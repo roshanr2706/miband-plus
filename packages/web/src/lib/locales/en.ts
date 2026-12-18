@@ -316,6 +316,7 @@ export const en: CopyDict = {
   upToDateNightlyMsg: 'Nightly preview (stable v{version})',
   regionUpdatedMsg: 'Region updated to {host}',
   syncedSummaryMsg: 'Synced {hr} HR, {sleep} sleep ({hrv} w/ HRV), {rhr} RHR, {spo2} SpO₂',
+  syncedSummaryMsgNoHrv: 'Synced {hr} HR, {sleep} sleep, {rhr} RHR, {spo2} SpO₂',
   syncBannerQuick: 'Signed in · Fetching recent Mi Band data...',
   syncBannerBackfill: 'Backfilling 60-day baseline in background — you can browse freely...',
   syncBannerSyncing: 'Syncing latest data from Mi Cloud...',

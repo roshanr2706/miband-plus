@@ -48,6 +48,7 @@ export function TrendsView({ lang, trends, days, loading = false, onChangeDays }
           lang={lang}
           comparison={trends?.periodComparison ?? null}
           loading={loading && trends === null}
+          hasHrv={trends?.hasHrv !== false}
         />
 
         {/* Recovery vs Strain (Hero full-width chart on desktop) */}

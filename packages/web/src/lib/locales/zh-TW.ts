@@ -306,6 +306,7 @@ export const zhTW = {
   upToDateNightlyMsg: 'Nightly 預覽版（正式版 v{version}）',
   regionUpdatedMsg: '已切換區域節點至 {host}',
   syncedSummaryMsg: '同步完成：{hr} 筆心率、{sleep} 筆睡眠（{hrv} 筆含 HRV）、{rhr} 筆靜息心率、{spo2} 筆血氧',
+  syncedSummaryMsgNoHrv: '同步完成：{hr} 筆心率、{sleep} 筆睡眠、{rhr} 筆靜息心率、{spo2} 筆血氧',
   syncBannerQuick: '已登入小米帳號 · 正在快速同步近期數據...',
   syncBannerBackfill: '正在背景補齊 60 天個人基準線，可正常瀏覽頁面...',
   syncBannerSyncing: '正在從小米雲端同步最新資料...',

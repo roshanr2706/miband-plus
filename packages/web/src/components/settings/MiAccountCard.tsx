@@ -324,7 +324,7 @@ export function MiAccountCard({
       if (!mountedRef.current || apiRef.current !== activeApi) return;
       const r = res.result;
       setMessage(
-        t.syncedSummaryMsg
+        (r.hrvSessionsFound ? t.syncedSummaryMsg : t.syncedSummaryMsgNoHrv)
           .replace('{hr}', String(r.heartRate ?? 0))
           .replace('{sleep}', String(r.sleep ?? 0))
           .replace('{hrv}', String(r.hrvSessionsFound ?? 0))

@@ -165,7 +165,9 @@ export const RecoveryBreakdownCard = memo(function RecoveryBreakdownCard({
         ) : null,
     },
   ];
-  const rawRows = noHrvBand ? noHrvRows : hrvRows;
+  // A night without HRV (sync gap or a band that skipped it) drops the HRV row instead of a blank.
+  const hasHrvTonight = data.hrvMs != null || data.recovery.hrvComponent != null;
+  const rawRows = noHrvBand ? noHrvRows : hrvRows.filter((r) => r.key !== 'hrv' || hasHrvTonight);
   const activeWeightSum = rawRows.reduce(
     (sum, r) => sum + (r.includedInScore ? r.rawWeight : 0),
     0,

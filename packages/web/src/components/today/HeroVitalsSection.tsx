@@ -18,7 +18,15 @@ export const HeroVitalsSection = memo(function HeroVitalsSection({
   loading,
 }: HeroVitalsSectionProps) {
   const t = useCopy(lang);
-  const noHrvBand = data?.recovery.mode === 'no_hrv';
+  // Second vital tile: HRV when the night has it, else overnight breathing rate (a no-HRV
+  // Recovery input), else no tile at all rather than a blank one. Loading keeps the HRV tile.
+  const secondVital: 'hrv' | 'breath' | null = !data
+    ? 'hrv'
+    : data.hrvMs != null
+      ? 'hrv'
+      : data.sleep.breathRate != null
+        ? 'breath'
+        : null;
   const stepGoal = data?.stepGoal && data.stepGoal > 0 ? data.stepGoal : 8000;
 
   const recoveryColor = data ? recoveryZoneHex(data.recovery.zone) : '#71717a';
@@ -83,9 +91,11 @@ export const HeroVitalsSection = memo(function HeroVitalsSection({
       {/* Vitals Grid: 2x2 on phones & desktop sidebar, 4-across on foldable/tablet (equal height cards) */}
       <div
         data-vitals-grid="true"
-        className="grid grid-cols-2 auto-rows-fr gap-3 md:grid-cols-4 lg:col-span-5 lg:grid-cols-2"
+        className={`grid grid-cols-2 auto-rows-fr gap-3 lg:col-span-5 lg:grid-cols-2 ${
+          secondVital ? 'md:grid-cols-4' : 'md:grid-cols-3'
+        }`}
       >
-        {noHrvBand ? (
+        {secondVital === 'breath' ? (
           // Bands without HRV: show overnight breathing rate (a no-HRV Recovery input) in
           // place of an HRV tile that would never fill in.
           <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none">
@@ -119,7 +129,7 @@ export const HeroVitalsSection = memo(function HeroVitalsSection({
               )}
             </div>
           </div>
-        ) : (
+        ) : secondVital === 'hrv' ? (
           <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none">
             <div>
               <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
@@ -156,7 +166,7 @@ export const HeroVitalsSection = memo(function HeroVitalsSection({
               )}
             </div>
           </div>
-        )}
+        ) : null}
 
         <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none">
           <div>
@@ -221,7 +231,11 @@ export const HeroVitalsSection = memo(function HeroVitalsSection({
           </div>
         </div>
 
-        <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none">
+        <div
+          className={`flex h-full flex-col justify-between rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-zinc-900/70 dark:shadow-none ${
+            secondVital ? '' : 'col-span-2 md:col-span-1 lg:col-span-2'
+          }`}
+        >
           <div>
             <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
               <span>{t.steps}</span>

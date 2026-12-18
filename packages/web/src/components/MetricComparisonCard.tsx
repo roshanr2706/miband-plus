@@ -25,6 +25,8 @@ interface MetricComparisonCardProps {
   lang: Lang;
   comparison: PeriodComparisonResult | null | undefined;
   loading?: boolean;
+  /** False when the range has no HRV at all (bands that do not record it): HRV is left out. */
+  hasHrv?: boolean;
 }
 
 const RECOVERY_GROUP_KEYS = new Set<ComparisonMetricKey>([
@@ -155,6 +157,7 @@ export const MetricComparisonCard = memo(function MetricComparisonCard({
   lang,
   comparison,
   loading = false,
+  hasHrv = true,
 }: MetricComparisonCardProps) {
   const t = useCopy(lang);
 
@@ -178,12 +181,17 @@ export const MetricComparisonCard = memo(function MetricComparisonCard({
     );
   }
 
-  if (!comparison || (comparison.rows.length === 0 && comparison.excludedMetrics.length === 0)) {
+  if (!comparison) return null;
+  const rows = hasHrv ? comparison.rows : comparison.rows.filter((r) => r.key !== 'hrv');
+  const excludedMetrics = hasHrv
+    ? comparison.excludedMetrics
+    : comparison.excludedMetrics.filter((k) => k !== 'hrv');
+  if (rows.length === 0 && excludedMetrics.length === 0) {
     return null;
   }
 
-  const recoveryRows = comparison.rows.filter((r) => RECOVERY_GROUP_KEYS.has(r.key));
-  const activityRows = comparison.rows.filter((r) => !RECOVERY_GROUP_KEYS.has(r.key));
+  const recoveryRows = rows.filter((r) => RECOVERY_GROUP_KEYS.has(r.key));
+  const activityRows = rows.filter((r) => !RECOVERY_GROUP_KEYS.has(r.key));
   const groups: Array<{ id: string; title: string; rows: ComparisonMetricRow[] }> = [];
   if (recoveryRows.length > 0) {
     groups.push({ id: 'recovery', title: t.comparisonGroupRecovery, rows: recoveryRows });
@@ -192,7 +200,7 @@ export const MetricComparisonCard = memo(function MetricComparisonCard({
     groups.push({ id: 'activity', title: t.comparisonGroupActivity, rows: activityRows });
   }
 
-  const excludedNames = comparison.excludedMetrics.map((k) => metricLabelMap[k]).join(
+  const excludedNames = excludedMetrics.map((k) => metricLabelMap[k]).join(
     lang === 'en' ? ', ' : '、',
   );
 
@@ -280,7 +288,7 @@ export const MetricComparisonCard = memo(function MetricComparisonCard({
         </div>
       )}
 
-      {comparison.excludedMetrics.length > 0 && (
+      {excludedMetrics.length > 0 && (
         <p className="mt-2.5 border-t border-zinc-200/70 pt-2 text-[11px] leading-relaxed text-zinc-500 dark:border-white/8 dark:text-zinc-400">
           {t.comparisonExcludedFooter.replace('{metrics}', excludedNames)}
         </p>
