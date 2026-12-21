@@ -40,7 +40,7 @@ export type TargetAdviceCode =
   | 'in_zone_done'
   | 'above_target'
   | 'calibrating_moderate'
-  | 'awaiting_sleep';
+;
 
 export interface TargetStrainGuidance {
   minPct: number;
@@ -275,9 +275,7 @@ export function calculateTargetStrain(input: {
     currentStrainPct < minPct ? 'below' : currentStrainPct > maxPct ? 'above' : 'in_zone';
 
   let adviceCode: TargetAdviceCode;
-  if (recoveryZone === 'pending') {
-    adviceCode = 'awaiting_sleep';
-  } else if (progressStatus === 'above') {
+  if (progressStatus === 'above') {
     adviceCode = 'above_target';
   } else if (healthAlert) {
     adviceCode = 'health_alert_rest';

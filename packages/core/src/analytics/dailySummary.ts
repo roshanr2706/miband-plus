@@ -11,7 +11,6 @@ export const SUMMARY_GOOD_SLEEP_SCORE = 85;
 export const SUMMARY_MAX_REASONS = 2;
 
 export type SummaryCode =
-  | 'waiting_sleep'
   | 'calibrating'
   | 'recovery_green'
   | 'recovery_yellow'
@@ -34,7 +33,7 @@ export interface SummaryLine {
 }
 
 export interface DailySummary {
-  headline: SummaryLine;
+  headline: SummaryLine | null;
   /** At most two reasons, biggest first. */
   reasons: SummaryLine[];
   advice: SummaryLine | null;
@@ -55,9 +54,10 @@ export interface SummaryInput {
  */
 export function buildDailySummary(o: SummaryInput): DailySummary {
   const r = o.recovery;
-  let headline: SummaryLine;
-  if (!o.sleep.hasOvernight || r.zone === 'pending' || r.score == null) {
-    headline = { code: 'waiting_sleep', values: {} };
+  // No headline until there is a Recovery score; the reasons and advice below don't wait for it.
+  let headline: SummaryLine | null = null;
+  if (r.zone === 'pending' || r.score == null) {
+    headline = null;
   } else if (r.calibrating || r.zone === 'calibrating') {
     headline = { code: 'calibrating', values: { score: Math.round(r.score) } };
   } else {
@@ -93,9 +93,7 @@ export function buildDailySummary(o: SummaryInput): DailySummary {
       candidates.push({ code: 'sleep_good', values: { score: Math.round(o.sleep.score) }, weight: 0.9 });
     }
   }
-  const reasons = headline.code === 'waiting_sleep'
-    ? []
-    : candidates
+  const reasons = candidates
         .sort((a, b) => b.weight - a.weight)
         .slice(0, SUMMARY_MAX_REASONS)
         .map(({ code, values }) => ({ code, values }));
@@ -104,10 +102,10 @@ export function buildDailySummary(o: SummaryInput): DailySummary {
   const t = o.targetStrain;
   if (o.healthMonitor.recommendRest) {
     advice = { code: 'advice_rest', values: {} };
-  } else if (headline.code !== 'waiting_sleep') {
+  } else {
     if (t.progressStatus !== 'below') {
       advice = { code: 'advice_done', values: { strain: Math.round(t.currentPct) } };
-    } else if (headline.code === 'recovery_red') {
+    } else if (headline?.code === 'recovery_red') {
       advice = { code: 'advice_easy', values: { max: Math.round(t.maxPct) } };
     } else {
       advice = { code: 'advice_train', values: { min: Math.round(t.minPct), max: Math.round(t.maxPct) } };

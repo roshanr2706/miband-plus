@@ -50,6 +50,7 @@ export function BodyAgeCard({ lang, api, refreshKey }: { lang: Lang; api: PulseA
 
   if (!data) return null;
   const cur = data.current;
+  if (!cur || cur.factorsAvailable < 2) return null;
   const values = data.weeks.map((w) => w.bodyAge);
   const lo = Math.min(...values, data.actualAge) - 1;
   const hi = Math.max(...values, data.actualAge) + 1;
@@ -62,50 +63,44 @@ export function BodyAgeCard({ lang, api, refreshKey }: { lang: Lang; api: PulseA
           {t.bodyAgeEstimate}
         </span>
       </div>
-      {!cur || cur.factorsAvailable < 2 ? (
-        <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{t.bodyAgeCalibrating}</p>
-      ) : (
-        <>
-          <div className="mt-2 flex items-baseline gap-2" data-body-age={cur.bodyAge}>
-            <span className="text-3xl font-bold tabular-nums text-zinc-900 dark:text-zinc-50">
-              {cur.bodyAge.toFixed(1)}
+      <div className="mt-2 flex items-baseline gap-2" data-body-age={cur.bodyAge}>
+        <span className="text-3xl font-bold tabular-nums text-zinc-900 dark:text-zinc-50">
+          {cur.bodyAge.toFixed(1)}
+        </span>
+        <span className="text-xs text-zinc-600 dark:text-zinc-300">{bodyAgeDeltaText(t, cur, data.actualAge)}</span>
+      </div>
+      <ul className="mt-2 space-y-1 text-xs">
+        {cur.contributions.map((c) => (
+          <li key={c.factor} className="flex justify-between gap-2">
+            <span className="text-zinc-700 dark:text-zinc-200">{factorText(t, c)}</span>
+            <span
+              className={`tabular-nums ${
+                c.years < 0
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : c.years > 0
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : 'text-zinc-500 dark:text-zinc-400'
+              }`}
+            >
+              {c.value == null ? '–' : yearsText(c.years)}
             </span>
-            <span className="text-xs text-zinc-600 dark:text-zinc-300">{bodyAgeDeltaText(t, cur, data.actualAge)}</span>
-          </div>
-          <ul className="mt-2 space-y-1 text-xs">
-            {cur.contributions.map((c) => (
-              <li key={c.factor} className="flex justify-between gap-2">
-                <span className="text-zinc-700 dark:text-zinc-200">{factorText(t, c)}</span>
-                <span
-                  className={`tabular-nums ${
-                    c.years < 0
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : c.years > 0
-                        ? 'text-amber-600 dark:text-amber-400'
-                        : 'text-zinc-500 dark:text-zinc-400'
-                  }`}
-                >
-                  {c.value == null ? '–' : yearsText(c.years)}
-                </span>
-              </li>
+          </li>
+        ))}
+      </ul>
+      {data.weeks.length >= 2 && (
+        <div className="mt-3">
+          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t.bodyAgeTrend}</p>
+          <div className="mt-1 flex h-12 items-end gap-1" aria-hidden="true">
+            {data.weeks.map((w) => (
+              <div
+                key={w.date}
+                title={`${w.date}: ${w.bodyAge.toFixed(1)}`}
+                className="flex-1 rounded-sm bg-zinc-400/70 dark:bg-zinc-500/70"
+                style={{ height: `${Math.max(8, ((w.bodyAge - lo) / Math.max(1, hi - lo)) * 100)}%` }}
+              />
             ))}
-          </ul>
-          {data.weeks.length >= 2 && (
-            <div className="mt-3">
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t.bodyAgeTrend}</p>
-              <div className="mt-1 flex h-12 items-end gap-1" aria-hidden="true">
-                {data.weeks.map((w) => (
-                  <div
-                    key={w.date}
-                    title={`${w.date}: ${w.bodyAge.toFixed(1)}`}
-                    className="flex-1 rounded-sm bg-zinc-400/70 dark:bg-zinc-500/70"
-                    style={{ height: `${Math.max(8, ((w.bodyAge - lo) / Math.max(1, hi - lo)) * 100)}%` }}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-        </>
+          </div>
+        </div>
       )}
     </Card>
   );

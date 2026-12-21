@@ -27,7 +27,7 @@ describe('Body age card helpers', () => {
 
   it('labels it as an estimate in every language with matching placeholders', () => {
     const keys = Object.keys(copy.en).filter((k) => k.startsWith('bodyAge'));
-    expect(keys.length).toBe(11);
+    expect(keys.length).toBe(10);
     const ph = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();
     for (const { code } of SUPPORTED_LANGUAGES) {
       for (const k of keys) {

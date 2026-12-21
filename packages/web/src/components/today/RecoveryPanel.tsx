@@ -34,7 +34,7 @@ export const RecoveryPanel = memo(function RecoveryPanel({
         : rec.zone === 'red'
           ? t.zoneRed
           : rec.zone === 'pending'
-            ? t.zonePending
+            ? null
             : t.zoneCalibrating;
 
   const s = data.sleep;
@@ -72,9 +72,11 @@ export const RecoveryPanel = memo(function RecoveryPanel({
                   )}
                 </Ring>
                 <div className="flex w-full flex-col gap-1 rounded-xl bg-surface-mid p-3">
-                  <h2 className="font-title text-title-md text-on-surface">
-                    {loading ? '…' : zoneText}
-                  </h2>
+                  {(loading || zoneText) && (
+                    <h2 className="font-title text-title-md text-on-surface">
+                      {loading ? '…' : zoneText}
+                    </h2>
+                  )}
                   <p className="font-body text-body-sm text-on-variant">
                     {data.hrvMs != null && (
                       <>
@@ -206,16 +208,15 @@ export const RecoveryPanel = memo(function RecoveryPanel({
         {
           id: 'stages',
           label: t.sleepStages,
-          node: (
-            <>
+          node:
+            data.sleep.durationMin > 0 ? (
               <SleepStagesCard
                 lang={lang}
                 sleep={data.sleep}
                 sleepWindow={data.sleepWindow}
                 onGoSettings={onGoSettings}
               />
-            </>
-          ),
+            ) : null,
         },
       ]}
     />

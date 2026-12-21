@@ -4,7 +4,6 @@ import { copy, SUPPORTED_LANGUAGES } from '../lib/i18n';
 import type { SummaryLine } from '../lib/types';
 
 const ALL: SummaryLine[] = [
-  { code: 'waiting_sleep', values: {} },
   { code: 'calibrating', values: { score: 60 } },
   { code: 'recovery_green', values: { score: 78 } },
   { code: 'recovery_yellow', values: { score: 55 } },
@@ -25,9 +24,9 @@ describe('Daily summary text', () => {
   it('reads as plain sentences in English', () => {
     expect(
       summaryText(copy.en, {
-        headline: ALL[4],
-        reasons: [ALL[5], ALL[9]],
-        advice: ALL[13],
+        headline: ALL[3],
+        reasons: [ALL[4], ALL[8]],
+        advice: ALL[12],
       }),
     ).toEqual([
       'Recovery is 31%: your body is still under strain.',
@@ -47,9 +46,9 @@ describe('Daily summary text', () => {
     }
   });
 
-  it('has all 16 strings in every language', () => {
+  it('has all 15 strings in every language', () => {
     const keys = Object.keys(copy.en).filter((k) => k.startsWith('summary'));
-    expect(keys.length).toBe(16);
+    expect(keys.length).toBe(15);
     for (const { code } of SUPPORTED_LANGUAGES) for (const k of keys) expect(copy[code][k as keyof typeof copy.en]).toBeTruthy();
   });
 });

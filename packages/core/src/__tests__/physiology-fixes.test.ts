@@ -592,7 +592,7 @@ describe('Core physiology & data-correctness fixes (#17)', () => {
       }).adviceCode,
     ).toBe('calibrating_moderate');
 
-    // Pending recovery must stay 'awaiting_sleep' even if morning strain already hit 45% or 65%
+    // Before Recovery is ready the default 35–55% band still grades the strain done so far
     expect(
       calculateTargetStrain({
         recoveryScore: null,
@@ -600,7 +600,7 @@ describe('Core physiology & data-correctness fixes (#17)', () => {
         currentStrainPct: 45,
         trainingLoad: load,
       }).adviceCode,
-    ).toBe('awaiting_sleep');
+    ).toBe('in_zone_done');
     expect(
       calculateTargetStrain({
         recoveryScore: null,
@@ -608,7 +608,7 @@ describe('Core physiology & data-correctness fixes (#17)', () => {
         currentStrainPct: 65,
         trainingLoad: load,
       }).adviceCode,
-    ).toBe('awaiting_sleep');
+    ).toBe('above_target');
 
     // Hourly steps: off-wrist 0 wearable row keeps phone steps; distinct wearable sids do not double-count
     const h = 1765332000;

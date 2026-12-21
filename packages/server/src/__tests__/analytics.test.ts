@@ -226,7 +226,9 @@ describe('Physiology Analytics Engine', () => {
       currentStrainPct: 7,
       trainingLoad: load,
     });
-    expect(guidance.adviceCode).toBe('awaiting_sleep');
+    // The target doesn't wait for sleep: the default band applies until Recovery is ready
+    expect(guidance.adviceCode).toBe('calibrating_moderate');
+    expect([guidance.minPct, guidance.maxPct]).toEqual([35, 55]);
   });
 
   it('prevents sedentary desk HR noise from inflating daily strain and calibrates short vs full sleep', () => {

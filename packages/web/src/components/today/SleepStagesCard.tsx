@@ -282,9 +282,7 @@ export const SleepStagesCard = memo(function SleepStagesCard({
             </div>
           )}
         </>
-      ) : (
-        <p className="mt-3 text-xs text-zinc-500">{t.noDataDay}</p>
-      )}
+      ) : null}
     </Card>
   );
 });

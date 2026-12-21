@@ -32,7 +32,7 @@ describe('buildDailySummary', () => {
         sleep: { debtMin: 95 },
       }),
     );
-    expect(s.headline.code).toBe('recovery_red');
+    expect(s.headline?.code).toBe('recovery_red');
     // weights: HRV 2.4, sleep 1.58, RHR 1.53
     expect(s.reasons).toEqual([
       { code: 'hrv_low', values: { pct: 24 } },
@@ -57,10 +57,14 @@ describe('buildDailySummary', () => {
     ).toEqual({ code: 'advice_done', values: { strain: 50 } });
   });
 
-  it('waits for sleep without reasons or training advice, and flags calibration', () => {
-    const waiting = buildDailySummary(input({ sleep: { hasOvernight: false }, recovery: { score: null, zone: 'pending' } }));
-    expect(waiting).toEqual({ headline: { code: 'waiting_sleep', values: {} }, reasons: [], advice: null });
-    expect(buildDailySummary(input({ recovery: { calibrating: true, zone: 'calibrating' } })).headline.code).toBe('calibrating');
+  it('gives reasons and advice before Recovery is ready, without a headline, and flags calibration', () => {
+    const early = buildDailySummary(
+      input({ sleep: { hasOvernight: false }, recovery: { score: null, zone: 'pending', rhrDeltaBpm: 5 } }),
+    );
+    expect(early.headline).toBeNull();
+    expect(early.reasons).toEqual([{ code: 'rhr_high', values: { bpm: 5 } }]);
+    expect(early.advice).not.toBeNull();
+    expect(buildDailySummary(input({ recovery: { calibrating: true, zone: 'calibrating' } })).headline?.code).toBe('calibrating');
   });
 });
 
@@ -79,6 +83,6 @@ describe('summary on Today', () => {
     };
     const o = buildDailyOverview(reader, '2026-12-12', 'Asia/Taipei');
     expect(o.summary).toEqual(buildDailySummary(o));
-    expect(o.summary?.headline.code).toBe('waiting_sleep');
+    expect(o.summary?.headline).toBeNull();
   });
 });

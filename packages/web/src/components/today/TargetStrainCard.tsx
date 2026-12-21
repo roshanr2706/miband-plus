@@ -23,10 +23,8 @@ export const TargetStrainCard = memo(function TargetStrainCard({
     in_zone_done: t.adviceInZoneDone,
     above_target: t.adviceAboveTarget,
     calibrating_moderate: t.adviceCalibratingModerate,
-    awaiting_sleep: t.adviceAwaitingSleep,
   };
 
-  const isAwaitingSleep = target.adviceCode === 'awaiting_sleep';
   const bandLeft = Math.min(96, Math.max(0, target.minPct));
   const bandWidth = Math.min(100 - bandLeft, Math.max(4, target.maxPct - target.minPct));
 
@@ -38,7 +36,7 @@ export const TargetStrainCard = memo(function TargetStrainCard({
             <Flame className="h-3.5 w-3.5 shrink-0 text-cyan-600 dark:text-cyan-400" />
             <span>{t.targetStrainTitle}</span>
           </h3>
-          {!isAwaitingSleep && (
+          {(
             <span
               className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
                 target.progressStatus === 'in_zone'
@@ -56,7 +54,7 @@ export const TargetStrainCard = memo(function TargetStrainCard({
             </span>
           )}
         </div>
-        {!isAwaitingSleep && (
+        {(
           <div className="text-xs text-zinc-500 dark:text-zinc-400">
             {t.targetRangeLabel}:{' '}
             <strong className="text-zinc-900 dark:text-zinc-100">
@@ -72,7 +70,7 @@ export const TargetStrainCard = memo(function TargetStrainCard({
         )}
       </div>
 
-      {!isAwaitingSleep && (
+      {(
         <div className="relative mt-3.5 h-2.5 w-full rounded-full bg-zinc-200 dark:bg-zinc-800">
           <div
             className="absolute inset-y-0 rounded-full bg-emerald-500/25 ring-1 ring-emerald-500/45 dark:bg-emerald-400/25 dark:ring-emerald-400/40"
