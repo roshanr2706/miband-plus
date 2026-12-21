@@ -87,16 +87,6 @@ export function ActivityView({
     },
   };
 
-  const loadSummaryMap: Record<TrainingLoadStatus, string> = {
-    calibrating: hasFullBaseButLowWeek
-      ? t.loadSummaryWeeklyNeeded
-      : t.loadSummaryCalibrating.replace('{days}', String(Math.min(wornDays, 14))),
-    undertraining: t.loadSummaryUndertraining,
-    maintaining: t.loadSummaryMaintaining,
-    productive: t.loadSummaryProductive,
-    overreaching: t.loadSummaryOverreaching,
-  };
-
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -125,10 +115,6 @@ export function ActivityView({
                     {(loadBadgeMap[load.status] ?? loadBadgeMap.calibrating).label}
                   </span>
                 </div>
-
-                <p className="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-                  {loadSummaryMap[load.status] ?? loadSummaryMap.calibrating}
-                </p>
 
                 <div className="mt-3.5 grid grid-cols-3 gap-2 sm:gap-3">
                   <div className="flex min-w-0 flex-col justify-between rounded-xl bg-zinc-100/90 p-2.5 dark:bg-zinc-950/75 sm:p-3.5">
@@ -270,14 +256,6 @@ export function ActivityView({
                           {fitness.normRange.excellentMin.toFixed(1)} mL/kg/min
                         </p>
                       )}
-                      {(fitness.excludedHillyWorkoutsCount ?? 0) > 0 && (
-                        <p className="pt-0.5 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
-                          {t.cardioFitnessHillyExcludedHint.replace(
-                            '{n}',
-                            String(fitness.excludedHillyWorkoutsCount),
-                          )}
-                        </p>
-                      )}
                     </div>
                   </div>
                 ) : (
@@ -413,14 +391,6 @@ export function ActivityView({
                           </div>
                         );
                       })()}
-                    {(fitness.excludedHillyWorkoutsCount ?? 0) > 0 && (
-                      <p className="mt-3 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
-                        {t.cardioFitnessHillyExcludedHint.replace(
-                          '{n}',
-                          String(fitness.excludedHillyWorkoutsCount),
-                        )}
-                      </p>
-                    )}
                   </>
                 )}
               </div>

@@ -31,7 +31,7 @@ All calculations live in `packages/core/src/analytics/`. They are pure functions
 
 **Z-scores** are `(today − baseline mean) / baseline SD`. HRV is compared in log space (ln RMSSD, the Plews and Buchheit method) because HRV is skewed; its "percent from baseline" uses the geometric mean `exp(mean(ln HRV))` so it always has the same sign as the Z-score.
 
-**Main overnight sleep** (`getPrimaryOvernightEpisode` in `dashboardHelpers.ts`). Sessions less than 2 hours apart are joined into one episode, so a night split by a long awakening counts once. The night's main sleep is the longest episode lasting at least 3 hours; everything else is a nap. Each night belongs to the date you woke up.
+**Main overnight sleep** (`getPrimaryOvernightEpisode` in `dashboardHelpers.ts`). Sessions less than 2 hours apart are joined into one episode, so a night split by a long awakening counts once. The night's main sleep is the longest episode, however short; nothing is classed as a nap. Each night belongs to the date you woke up.
 
 ## Max heart rate
 
@@ -98,7 +98,7 @@ strain extra = min(45, (yesterday's strain % − 40) / 60 × 45), only when stra
 
 ### Sleep score (0–100)
 
-`calculateSleepAnalysis` in `sleep.ts`. Only nights with a main sleep (3 hours or more) get a score; nap-only days have none.
+`calculateSleepAnalysis` in `sleep.ts`. Every day with recorded sleep gets a score, however short the sleep was.
 
 | Component | Weight | Weight with consistency |
 | --- | --- | --- |
@@ -109,7 +109,7 @@ strain extra = min(45, (yesterday's strain % − 40) / 60 × 45), only when stra
 
 The consistency weights apply when there are at least 4 recent nights to judge regularity.
 
-- **Duration**: `(effective sleep / max(180, need))^1.85 × 100`, capped at a ratio of 1. Effective sleep is the main sleep plus 35 % of nap time.
+- **Duration**: `(effective sleep / max(180, need))^1.85 × 100`, capped at a ratio of 1. Effective sleep is all sleep recorded that day: the main sleep plus any other sleep, counted in full.
 - **Stages**: half deep and half REM, each scored against a target share of the night's staged sleep: deep 20 %, REM 23 % (adult polysomnography norms, Ohayon et al. 2004). Without stage data the duration score is used.
 - **Continuity** (Ohayon et al. 2017, National Sleep Foundation): efficiency maps 75 % → 0, 85 % → 50, 95 % → 100. Points are then subtracted for time awake after 20 minutes (1 per minute, up to 20), for falling asleep in more than 30 minutes (0.5 per minute, up to 15), and for each awakening after the first (5 each, up to 15).
 - **Consistency**: the sleep regularity score below.

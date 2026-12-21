@@ -48,11 +48,8 @@ export const en: CopyDict = {
   sleepNeedShort: 'need',
   spo2PenaltyNote: 'Low SpO₂ ({val}%) -{pts} pts',
   baseline: 'Avg',
-  noHrvNote: 'No HRV tonight; scored from Resting HR & Sleep',
   breathContrib: 'Breathing Rate',
   hrDipContrib: 'HR Low Point',
-  noHrvBandNote:
-    'Your band does not record HRV, so Recovery uses Resting HR, Sleep, Breathing Rate and HR Low Point timing',
   hrDipIntoNight: '{pct}% into the night',
   sleepStages: 'Sleep Stages',
   sleepNeed: 'Need',
@@ -143,11 +140,6 @@ export const en: CopyDict = {
   loadStatusMaintaining: 'Maintaining',
   loadStatusProductive: 'Productive',
   loadStatusOverreaching: 'Overreaching',
-  loadSummaryCalibrating: '{days}/14 worn days recorded: early load ratio appears from day 8, full grading at day 14.',
-  loadSummaryUndertraining: 'Lighter than your monthly base — add 1–2 easy cardio sessions.',
-  loadSummaryMaintaining: 'Matching your monthly base — add moderate cardio to build further.',
-  loadSummaryProductive: '1.0–1.35× your monthly base — ideal pace for steady gains.',
-  loadSummaryOverreaching: 'Big jump in weekly load — take 1–2 easy recovery days.',
   acute7dLabel: '7D Load',
   acute7dSub: '7d EWMA',
   chronic28dLabel: '28D Base',
@@ -288,7 +280,6 @@ export const en: CopyDict = {
   tipCardioFitness:
     'Calibrated from real outdoor cardio in the past 60 days using recency-weighted EWMA smoothing: ACSM for flat outdoor runs (≥15 min, ≥1.5 km; with slow-jog economy adjustment below 8 km/h) or Rockport for brisk outdoor walks (≥15 min, ≥1.6 km, ≥5 km/h; requires weight in Settings), filtering hilly terrain and forgotten-timer sessions, and mapping VO₂ max to FRIEND norms for Fitness Age.',
   detectedActivitiesTitle: 'Auto-tracked',
-  detectedActivitiesHint: 'From your heart rate',
   detectedCadence: '{n} steps/min',
   detectedSaveFailed: 'Could not save. Try again.',
   detectedKindWalking: 'Walk',
@@ -334,7 +325,6 @@ export const en: CopyDict = {
   habitsNotEnough: 'not enough days with and without it yet',
   habitsNoEffect: 'no clear effect',
   habitsDays: '{with} days with · {without} without',
-  habitsImpactHint: 'Next-day averages compared with logged days without the habit. A pattern in your data, not proof of cause.',
   habitsMetricRhr: 'Resting HR',
   habitsMetricSleep: 'Sleep',
   habitsMetricRecovery: 'Recovery',
@@ -404,15 +394,12 @@ export const en: CopyDict = {
   bodyAgeYounger: '{years} years younger than your age',
   bodyAgeOlder: '{years} years older than your age',
   bodyAgeSame: 'About your actual age',
-  bodyAgeBaseFitness: 'Starts at {age}, between your age and fitness age',
-  bodyAgeBaseAge: 'Starts from your age ({age}); no fitness age yet',
   bodyAgeFactorRhr: 'Resting HR {value} bpm',
   bodyAgeFactorSleep: 'Sleep regularity {value}',
   bodyAgeFactorSteps: 'Steps {value} a day',
   bodyAgeFactorCardio: 'Cardio {value} min a week',
   bodyAgeTrend: 'Last 8 weeks',
   bodyAgeCalibrating: 'Needs about a week of data from your band.',
-  bodyAgeHint: 'An estimate from fitness age, resting HR, sleep regularity, steps and cardio minutes, for tracking your own trend. Not a medical measure.',
   remoteErrRateLimited: 'Xiaomi is limiting requests right now. Wait a few minutes and try again.',
   remoteErrCaptcha: 'Xiaomi asked for an image check. Sign in again and enter the characters shown.',
   remoteErrOtp: 'The verification code was not accepted. Request a new code and try again.',
@@ -545,8 +532,6 @@ export const en: CopyDict = {
   nextMonth: 'Next month',
   addHeightForBmr: 'Add height for BMR',
   loadStatusWeeklyNeeded: 'Needs 4d/wk',
-  loadSummaryWeeklyNeeded:
-    '14-day baseline ready, but fewer than 4 worn days were recorded this week — wear your band for 4+ days to resume status grading.',
   daysShortUnit: 'd',
   adviceHealthAlertRest:
     'Unusual overnight vitals detected — strain target is capped today. Prioritize rest, hydration, and monitor how you feel.',
@@ -597,13 +582,6 @@ export const en: CopyDict = {
   tipHrDipDetail:
     'Overnight HR reached its lowest point ({bpm} bpm) {pct}% into sleep. Early dips (≤50%) signal strong parasympathetic recovery; late dips (>75%) often follow late meals, alcohol, or evening strain.',
   sleepPrimaryLabel: 'Main sleep',
-  sleepNapLabel: 'Nap',
-  sleepNapCountLabel: 'Naps ({n})',
-  sleepNapOnlyBadge: 'Daytime Nap Only',
-  sleepNapOnlySub:
-    'No overnight sleep (≥3h) recorded; nap trims ~{credit} of sleep debt without forcing a low Recovery score.',
-  tipNapCredit:
-    'Daytime naps help relieve fatigue and trim ~{credit} of sleep debt (35% credit) without diluting overnight Deep/REM stage ratios.',
   daytimeStressTitle: 'Daytime Stress',
   tipDaytimeStress:
     'Tracks awake Mi Band stress (1–100, excluding sleep) across Relaxed (<30), Normal (30–59), Moderate (60–79), and High (80+) zones to gauge daytime stress-recovery balance.',
@@ -647,7 +625,6 @@ export const en: CopyDict = {
   travelDirectionWest: 'Westward',
   travelSummary:
     '{dir} {shift}h shift (Day {day}/{total}): Recovery uses gentle jet-lag damping while your body clock adapts; severe health alerts stay active.',
-  jetLagRecoveryNote: 'Jet-lag damping active while adapting to new timezone',
   workoutDetailsExpand: 'Details',
   workoutDetailsCollapse: 'Hide',
   workoutZoneWarmup: 'Warmup',
@@ -667,10 +644,6 @@ export const en: CopyDict = {
   workoutStepsLabel: 'Steps',
   maxSpeedLabel: 'Max Speed',
   hoursUnitShort: 'h',
-  vo2ExcludedHillyNote:
-    'Excluded from flat-ground VO₂ max calibration due to hilly terrain.',
-  cardioFitnessHillyExcludedHint:
-    'Filtered out {n} hilly outdoor session(s) in the past 60 days to keep flat VO₂ max accurate.',
   activityTitle: 'Activity & Training',
   comparisonTitle: 'Today vs. 7D vs. 30D',
   tipComparison:
@@ -680,7 +653,6 @@ export const en: CopyDict = {
   comparisonCol30d: '30D Avg',
   comparisonGroupRecovery: 'Recovery & Vitals',
   comparisonGroupActivity: 'Activity & Load',
-  comparisonExcludedFooter: 'No data yet, excluded: {metrics}',
   comparisonMetricRecovery: 'Recovery',
   comparisonMetricHrv: 'HRV',
   comparisonMetricRhr: 'Resting HR',

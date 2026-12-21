@@ -29,7 +29,7 @@ describe('Habit journal card helpers', () => {
 
   it('has every habit string in every language', () => {
     const keys = Object.keys(copy.en).filter((k) => k.startsWith('habit'));
-    expect(keys.length).toBe(23);
+    expect(keys.length).toBe(22);
     for (const { code } of SUPPORTED_LANGUAGES) {
       for (const k of keys) expect(copy[code][k as keyof typeof copy.en], `${code}.${k}`).toBeTruthy();
     }

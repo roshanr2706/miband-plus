@@ -126,7 +126,6 @@ export function HabitJournalCard({ lang, api, todayDate, refreshKey }: HabitJour
     setNewLabel('');
   };
 
-  const ready = data.impact.filter((i) => i.status === 'ready');
 
   return (
     <Card>
@@ -211,9 +210,6 @@ export function HabitJournalCard({ lang, api, todayDate, refreshKey }: HabitJour
                     </li>
                   ))}
                 </ul>
-                {ready.length > 0 && (
-                  <p className="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400">{t.habitsImpactHint}</p>
-                )}
               </>
             )}
           </div>

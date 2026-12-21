@@ -294,7 +294,7 @@ describe('Physiology Analytics Engine', () => {
     );
     expect(veryShort.score).toBeLessThan(63);
 
-    // A short 21m nap alongside a 6h57m night should not artificially boost the overnight score to ~98
+    // A separate 21m sleep adds its own minutes to a 6h57m night (7h18m of 7h30m needed), no more
     const nightWithNap = calculateSleepAnalysis(
       [
         {
@@ -334,7 +334,7 @@ describe('Physiology Analytics Engine', () => {
       ],
       450,
     );
-    expect(nightWithNap.score).toBeLessThanOrEqual(94);
+    expect(nightWithNap.score).toBeLessThanOrEqual(97);
     expect(nightWithNap.baseSleepNeedMin).toBe(450);
 
     // Partial today does not drag down 7-day acute load before the user works out
@@ -654,7 +654,7 @@ describe('Physiology Analytics Engine', () => {
     expect(combined.avgBpm!).toBeLessThan(70);
   });
 
-  it('handles zero-restorative staged sleep, nap-only days, split nights, and severe illness Red Recovery', () => {
+  it('handles zero-restorative staged sleep, short sleeps, split nights, and severe illness Red Recovery', () => {
     // Staged night with 0 deep & 0 REM must score low on stages, not receive durationScore=100
     const lightOnly = calculateSleepAnalysis(
       [
@@ -680,8 +680,8 @@ describe('Physiology Analytics Engine', () => {
     );
     expect(lightOnly.score!).toBeLessThanOrEqual(80);
 
-    // Nap-only day must return score: null and hasOvernight: false
-    const napOnly = calculateSleepAnalysis(
+    // A 90-minute sleep is still the day's sleep and gets a (low) score
+    const shortSleep = calculateSleepAnalysis(
       [
         {
           startTime: 50000,
@@ -703,10 +703,10 @@ describe('Physiology Analytics Engine', () => {
       ],
       450,
     );
-    expect(napOnly.hasOvernight).toBe(false);
-    expect(napOnly.score).toBeNull();
+    expect(shortSleep.hasOvernight).toBe(true);
+    expect(shortSleep.score!).toBeLessThan(34);
 
-    // Split night (160m + 30m awake + 270m = 430m) merges as one overnight sleep without 65% nap penalty
+    // Split night (160m + 30m awake + 270m = 430m) merges as one overnight sleep
     const splitNight = calculateSleepAnalysis(
       [
         {

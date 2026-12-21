@@ -68,7 +68,6 @@ describe('Recovery for bands without HRV (web)', () => {
     expect(html).toContain(t.breathContrib);
     expect(html).toContain(t.hrDipContrib);
     for (const w of ['45%', '30%', '15%', '10%']) expect(html).toContain(w);
-    expect(html).toContain(t.noHrvBandNote);
     expect(html).toContain('35% into the night');
   });
 
@@ -105,7 +104,6 @@ describe('Recovery for bands without HRV (web)', () => {
       for (const key of [
         'breathContrib',
         'hrDipContrib',
-        'noHrvBandNote',
         'hrDipIntoNight',
       ] as const) {
         expect(copy[code][key].length).toBeGreaterThan(0);

@@ -165,7 +165,7 @@ describe('Audit Wave 1 + Wave 2 Core Regression Suite', () => {
     expect(dip!.nadirBpm).toBe(49);
   });
 
-  it('M-CORE-4: computePeriodComparison excludes nap-only days (< 180 min) from sleep averages', () => {
+  it('M-CORE-4: computePeriodComparison counts short nights and skips days without sleep in sleep averages', () => {
     const mkPoint = (date: string, sleepDurationMin: number): ComparisonDailyPoint => ({
       date,
       recoveryScore: 75,
@@ -184,13 +184,14 @@ describe('Audit Wave 1 + Wave 2 Core Regression Suite', () => {
       isTargetToday: true,
       dailyPoints: [
         mkPoint('2026-12-08', 450),
-        mkPoint('2026-12-09', 20), // nap-only day
+        mkPoint('2026-12-07', 0), // no sleep recorded
+        mkPoint('2026-12-09', 150), // short night
         mkPoint('2026-12-10', 440),
       ],
     });
     const sleepRow = res.rows.find((r) => r.key === 'sleep');
-    expect(sleepRow?.w7.avg).toBe(450);
-    expect(sleepRow?.w7.count).toBe(1);
+    expect(sleepRow?.w7.avg).toBe(300);
+    expect(sleepRow?.w7.count).toBe(2);
   });
 
   it('M-CORE-2: dedupeStoredSleepRows uses a transitive comparator independent of input permutation', () => {

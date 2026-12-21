@@ -317,13 +317,6 @@ export const WorkoutRow = memo(function WorkoutRow({
               ))}
             </div>
           )}
-
-          {w.vo2ExcludedByElevation && (
-            <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
-              <Mountain className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>{t.vo2ExcludedHillyNote}</span>
-            </p>
-          )}
         </div>
       )}
     </div>

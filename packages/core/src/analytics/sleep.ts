@@ -10,11 +10,11 @@ export type SleepRegularityStatus = 'consistent' | 'moderate' | 'irregular';
 export type OvernightHrDipStatus = 'early' | 'mid' | 'late';
 
 export interface SleepNapSummary {
-  /** Epoch seconds when this daytime/secondary nap began. */
+  /** Epoch seconds when this additional sleep began. */
   startTime: number;
-  /** Epoch seconds when this daytime/secondary nap ended. */
+  /** Epoch seconds when this additional sleep ended. */
   endTime: number;
-  /** Asleep duration of this nap in minutes. */
+  /** Asleep duration of this additional sleep in minutes. */
   durationMin: number;
   /** Recorded UTC offset in minutes when reported by wearable/cloud. */
   tzOffsetMin?: number | null;
@@ -55,13 +55,11 @@ export interface SleepAnalysisResult {
   score: number | null;
   hasOvernight: boolean;
   durationMin: number;
-  /** Primary overnight asleep duration in minutes (0 on nap-only days). */
+  /** Asleep duration of the day's longest sleep in minutes, however short it was. */
   primaryDurationMin?: number;
-  /** Total daytime/secondary nap duration in minutes (0 when none). */
+  /** Minutes slept outside the longest sleep (0 when none). Counts in full toward sleep need. */
   napMin?: number;
-  /** Effective sleep-debt credit contributed by naps (~35% of `napMin`, in minutes). */
-  napCreditMin?: number;
-  /** Chronological list of secondary/daytime nap episodes on this day. */
+  /** The day's other sleeps besides the longest one, in time order. */
   naps?: SleepNapSummary[];
   /** Primary overnight sleep onset timestamp (epoch seconds) when `hasOvernight` is true. */
   bedtimeTs?: number | null;
@@ -115,8 +113,8 @@ export function dedupeStoredSleepRows(sessions: StoredSleepRow[]): StoredSleepRo
 /**
  * Groups consecutive sleep segments separated by <= 2 hours into continuous episodes so a
  * split overnight sleep (e.g. 160m + 30m awake + 270m) is evaluated as one overnight sleep
- * rather than discounting the shorter half as a daytime nap — while guarding against
- * transitive nap chaining and merging short evening/morning naps into complete nights.
+ * — while guarding against transitive chaining and merging short evening/morning sleeps into
+ * complete nights.
  */
 export function groupSleepEpisodes(sessions: StoredSleepRow[]): StoredSleepRow[][] {
   const deduped = dedupeStoredSleepRows(sessions);
@@ -662,7 +660,6 @@ export function calculateSleepAnalysis(
       durationMin: 0,
       primaryDurationMin: 0,
       napMin: 0,
-      napCreditMin: 0,
       naps: [],
       bedtimeTs: null,
       wakeTimeTs: null,
@@ -691,23 +688,18 @@ export function calculateSleepAnalysis(
   const episodes = groupSleepEpisodes(deduped);
   const overnightEpisodes = episodes
     .map((ep) => ({ ep, totalMin: clipOverlappingDurationMin(ep) }))
-    .filter((x) => x.totalMin >= 180)
+    .filter((x) => x.totalMin > 0)
     .sort((a, b) => b.totalMin - a.totalMin);
   const hasOvernight = overnightEpisodes.length > 0;
-  // Align with dashboard's primary overnight episode: treat only the longest >= 3h episode
-  // as primary overnight sleep so any secondary episode on the same day is credited as a nap.
+  // The longest sleep of the day is the main sleep however short it is (same choice as
+  // `getPrimaryOvernightEpisode`): a 2-hour night is a short night, not a nap.
   const primaryEpisode = hasOvernight ? overnightEpisodes[0].ep : null;
   const qualitySessions = primaryEpisode ?? deduped;
 
   const primaryDurationMin = clipOverlappingDurationMin(qualitySessions);
   const napMin = hasOvernight ? Math.max(0, durationMin - primaryDurationMin) : durationMin;
-  const napCreditMin = Math.round(napMin * 0.35);
   const napEpisodes = primaryEpisode ? episodes.filter((ep) => ep !== primaryEpisode) : episodes;
   const naps = summarizeNapEpisodes(napEpisodes);
-  // Naps help trim sleep debt (~35% effective credit) without inflating overnight sleep score to ~98
-  const effectiveDurationMin = hasOvernight
-    ? primaryDurationMin + napCreditMin
-    : durationMin;
 
   const deepMin = qualitySessions.reduce((acc, s) => acc + s.deepMin, 0);
   const lightMin = qualitySessions.reduce((acc, s) => acc + s.lightMin, 0);
@@ -775,7 +767,7 @@ export function calculateSleepAnalysis(
         ? Math.round((restorativeMin / primaryDurationMin) * 100)
         : 0;
 
-  // Nap-only days (no overnight sleep >= 3h) keep `score: null` so they never force a RED Recovery.
+  // Rows with no minutes asleep: nothing to score.
   if (!hasOvernight) {
     return {
       score: null,
@@ -783,7 +775,6 @@ export function calculateSleepAnalysis(
       durationMin,
       primaryDurationMin: 0,
       napMin: durationMin,
-      napCreditMin,
       naps,
       bedtimeTs: null,
       wakeTimeTs: null,
@@ -796,7 +787,7 @@ export function calculateSleepAnalysis(
       remMin,
       awakeMin,
       restorativePct,
-      debtMin: Math.max(0, sleepNeedMin - napCreditMin),
+      debtMin: Math.max(0, sleepNeedMin - durationMin),
       sleepLatencyMin,
       awakeningsCount,
       breathRate,
@@ -807,8 +798,8 @@ export function calculateSleepAnalysis(
     };
   }
 
-  // Component 1 (70%): Effective duration achieved vs Sleep Need
-  const durationRatio = Math.min(1, effectiveDurationMin / Math.max(180, sleepNeedMin));
+  // Component 1 (70%): all sleep of the day vs Sleep Need
+  const durationRatio = Math.min(1, durationMin / Math.max(180, sleepNeedMin));
   const durationScore = Math.pow(durationRatio, 1.85) * 100;
 
   // Component 2 (20%): Restorative Deep (~20%) + REM (~23%) against actual staged sleep
@@ -851,7 +842,6 @@ export function calculateSleepAnalysis(
     durationMin,
     primaryDurationMin,
     napMin,
-    napCreditMin,
     naps,
     bedtimeTs,
     wakeTimeTs,
@@ -864,7 +854,7 @@ export function calculateSleepAnalysis(
     remMin,
     awakeMin,
     restorativePct,
-    debtMin: Math.max(0, sleepNeedMin - effectiveDurationMin),
+    debtMin: Math.max(0, sleepNeedMin - durationMin),
     sleepLatencyMin,
     awakeningsCount,
     breathRate,

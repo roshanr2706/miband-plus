@@ -656,7 +656,7 @@ describe('Dashboard Sync vs Async Parity with Sleep Depth, Health Monitor & Stre
     expect(withNaps.tzOffsetMin).toBe(480);
     expect(withNaps.primaryDurationMin).toBe(398);
     expect(withNaps.napMin).toBe(45);
-    expect(withNaps.napCreditMin).toBe(Math.round(45 * 0.35));
+    expect(withNaps.debtMin).toBe(450 - 443); // every minute slept counts in full
     expect(withNaps.durationMin).toBe(443);
     expect(withNaps.naps).toEqual([
       { startTime: nap1.startTime, endTime: nap1.endTime, durationMin: 25, tzOffsetMin: 480 },
@@ -665,16 +665,15 @@ describe('Dashboard Sync vs Async Parity with Sleep Depth, Health Monitor & Stre
     // Overnight stage breakdown stays strictly anchored to primary overnight episode
     expect(withNaps.lightMin).toBe(206);
 
-    // 2. Nap-only day
-    const napOnly = calculateSleepAnalysis([nap1], 450);
-    expect(napOnly.hasOvernight).toBe(false);
-    expect(napOnly.score).toBeNull();
-    expect(napOnly.bedtimeTs).toBeNull();
-    expect(napOnly.wakeTimeTs).toBeNull();
-    expect(napOnly.primaryDurationMin).toBe(0);
-    expect(napOnly.napMin).toBe(25);
-    expect(napOnly.napCreditMin).toBe(Math.round(25 * 0.35));
-    expect(napOnly.naps).toHaveLength(1);
-    expect(napOnly.tzOffsetMin).toBe(480);
+    // 2. A short sleep on its own is the day's main sleep, never a nap
+    const shortNight = calculateSleepAnalysis([{ ...nap1, startTime: dayMidnight + 6 * 3600 + 6 * 60, endTime: dayMidnight + 8 * 3600 + 55 * 60, durationMin: 169, lightMin: 169 }], 360);
+    expect(shortNight.hasOvernight).toBe(true);
+    expect(shortNight.score).not.toBeNull();
+    expect(shortNight.bedtimeTs).toBe(dayMidnight + 6 * 3600 + 6 * 60);
+    expect(shortNight.wakeTimeTs).toBe(dayMidnight + 8 * 3600 + 55 * 60);
+    expect(shortNight.primaryDurationMin).toBe(169);
+    expect(shortNight.napMin).toBe(0);
+    expect(shortNight.naps).toEqual([]);
+    expect(shortNight.debtMin).toBe(360 - 169);
   });
 });

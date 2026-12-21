@@ -244,29 +244,12 @@ export const RecoveryBreakdownCard = memo(function RecoveryBreakdownCard({
           })}
         </div>
       </div>
-      {(data.recovery.spo2Penalty > 0 ||
-        (data.recovery.score != null &&
-          (data.recovery.notes.includes('no_hrv') ||
-            data.recovery.notes.includes('jet_lag_protected')))) && (
-        <div className="mt-3 space-y-1.5">
-          {data.recovery.spo2Penalty > 0 && (
-            <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
-              {t.spo2PenaltyNote
-                .replace('{val}', String(data.spo2Avg ?? '—'))
-                .replace('{pts}', String(data.recovery.spo2Penalty))}
-            </p>
-          )}
-          {data.recovery.score != null && data.recovery.notes.includes('no_hrv') && (
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              {noHrvBand ? t.noHrvBandNote : t.noHrvNote}
-            </p>
-          )}
-          {data.recovery.score != null && data.recovery.notes.includes('jet_lag_protected') && (
-            <p className="text-[11px] font-medium text-sky-700 dark:text-sky-400">
-              {t.jetLagRecoveryNote}
-            </p>
-          )}
-        </div>
+      {data.recovery.spo2Penalty > 0 && (
+        <p className="mt-3 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+          {t.spo2PenaltyNote
+            .replace('{val}', String(data.spo2Avg ?? '—'))
+            .replace('{pts}', String(data.recovery.spo2Penalty))}
+        </p>
       )}
     </Card>
   );

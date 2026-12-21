@@ -149,12 +149,7 @@ export const MetricComparisonCard = memo(function MetricComparisonCard({
 
   if (!comparison) return null;
   const rows = hasHrv ? comparison.rows : comparison.rows.filter((r) => r.key !== 'hrv');
-  const excludedMetrics = hasHrv
-    ? comparison.excludedMetrics
-    : comparison.excludedMetrics.filter((k) => k !== 'hrv');
-  if (rows.length === 0 && excludedMetrics.length === 0) {
-    return null;
-  }
+  if (rows.length === 0) return null;
 
   const recoveryRows = rows.filter((r) => RECOVERY_GROUP_KEYS.has(r.key));
   const activityRows = rows.filter((r) => !RECOVERY_GROUP_KEYS.has(r.key));
@@ -165,10 +160,6 @@ export const MetricComparisonCard = memo(function MetricComparisonCard({
   if (activityRows.length > 0) {
     groups.push({ id: 'activity', title: t.comparisonGroupActivity, rows: activityRows });
   }
-
-  const excludedNames = excludedMetrics.map((k) => metricLabelMap[k]).join(
-    lang === 'en' ? ', ' : '、',
-  );
 
   return (
     <div className="rounded-2xl border border-transparent bg-surface-low p-4 dark:border-transparent dark:shadow-none md:p-5 lg:col-span-2">
@@ -250,12 +241,6 @@ export const MetricComparisonCard = memo(function MetricComparisonCard({
             </div>
           ))}
         </div>
-      )}
-
-      {excludedMetrics.length > 0 && (
-        <p className="mt-2.5 border-t border-zinc-200/70 pt-2 text-[11px] leading-relaxed text-zinc-500 dark:border-transparent dark:text-zinc-400">
-          {t.comparisonExcludedFooter.replace('{metrics}', excludedNames)}
-        </p>
       )}
     </div>
   );

@@ -14,7 +14,6 @@ import { CJK_RE } from '../lib/remoteError';
 const ALLOWED: Record<string, string> = {
   'packages/web/src/components/DatePickerPopover.tsx': 'weekday and month names, used only when isChineseLang(lang)',
   'packages/web/src/components/ErrorBoundary.tsx': 'error page text for zh-TW / zh-CN, picked by resolveInitialLang()',
-  'packages/web/src/components/MetricComparisonCard.tsx': "list separator '、', used only for Chinese",
   'packages/web/src/components/settings/MiAccountCard.tsx': 'region names for zh-TW / zh-CN, picked by lang',
   'packages/web/src/lib/analytics/errorClassifier.ts': "regexes that recognise Xiaomi's Chinese errors (input, never shown)",
   'packages/web/src/lib/i18n.ts': 'native language names, shown only in Chinese UIs (see languageLabel)',

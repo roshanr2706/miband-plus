@@ -46,10 +46,8 @@ export const zhCN: CopyDict = {
   sleepNeedShort: '需',
   spo2PenaltyNote: '夜间血氧偏低（{val}%）扣 {pts} 分',
   baseline: '平时均值',
-  noHrvNote: '今日无独立 HRV 记录，改由静息心率与睡眠计算',
   breathContrib: '夜间呼吸',
   hrDipContrib: '心率低点时间',
-  noHrvBandNote: '你的手环不记录 HRV，恢复分数改由静息心率、睡眠、夜间呼吸与心率低点时间计算',
   hrDipIntoNight: '入睡后 {pct}%',
   sleepStages: '睡眠结构与需求',
   sleepNeed: '建议睡眠',
@@ -135,11 +133,6 @@ export const zhCN: CopyDict = {
   loadStatusMaintaining: '维持期 · 稳定运动',
   loadStatusProductive: '黄金进步区 · 稳步提升',
   loadStatusOverreaching: '偏高 · 注意减量休息',
-  loadSummaryCalibrating: '已累积 {days}/14 天心率基线：满 8 天起显示早期强度倍数，满 14 天后启用完整疲劳与进步区间判定。',
-  loadSummaryUndertraining: '本周平均运动量低于你近一个月的水平，趁恢复度绿灯或黄灯时补 1–2 次有氧运动吧！',
-  loadSummaryMaintaining: '本周运动量与过去一个月基线相近；若想进一步提升心肺体能，可适当增加中等强度有氧。',
-  loadSummaryProductive: '本周运动量保持在近月基线的 1.0–1.35 倍（0–35% 增长），是兼顾恢复与心肺提升的黄金节奏！',
-  loadSummaryOverreaching: '本周短时间内累积了较多高强度负荷，建议安排 1–2 天轻松恢复日，让肌肉与关节充分修复。',
   acute7dLabel: '本周负荷',
   acute7dSub: '7 天指数加权',
   chronic28dLabel: '近月基线',
@@ -280,7 +273,6 @@ export const zhCN: CopyDict = {
   tipCardioFitness:
     '基于近 60 天真实户外有氧运动估算并采用近因加权 EWMA 平滑：有户外跑步（≥15 分钟、≥1.5 km）采用 ACSM 跑步公式（慢于 7\'30"/km 慢跑区间套用平滑经济性补偿）；否则采用户外快走（≥15 分钟、≥1.6 km、时速 ≥5 km/h，需先填写体重）Rockport 公式，自动排除坡度起伏与忘记停表等异常记录，再对照同龄常模换算体能年龄。',
   detectedActivitiesTitle: '自动记录',
-  detectedActivitiesHint: '根据心率检测',
   detectedCadence: '每分钟 {n} 步',
   detectedSaveFailed: '无法保存，请重试。',
   detectedKindWalking: '步行',
@@ -326,7 +318,6 @@ export const zhCN: CopyDict = {
   habitsNotEnough: '有与没有的天数都还不够',
   habitsNoEffect: '无明显影响',
   habitsDays: '有 {with} 天 · 没有 {without} 天',
-  habitsImpactHint: '与没有该习惯的记录日比较第二天平均值。这是你数据中的关联，并非因果证明。',
   habitsMetricRhr: '静息心率',
   habitsMetricSleep: '睡眠',
   habitsMetricRecovery: '恢复',
@@ -396,15 +387,12 @@ export const zhCN: CopyDict = {
   bodyAgeYounger: '比实际年龄年轻 {years} 岁',
   bodyAgeOlder: '比实际年龄大 {years} 岁',
   bodyAgeSame: '与实际年龄相近',
-  bodyAgeBaseFitness: '起点 {age}，介于实际年龄与体能年龄之间',
-  bodyAgeBaseAge: '以实际年龄（{age}）为基础；尚无体能年龄',
   bodyAgeFactorRhr: '静息心率 {value} bpm',
   bodyAgeFactorSleep: '睡眠规律 {value}',
   bodyAgeFactorSteps: '每日步数 {value}',
   bodyAgeFactorCardio: '每周有氧 {value} 分钟',
   bodyAgeTrend: '近 8 周',
   bodyAgeCalibrating: '需要约一周的手环数据。',
-  bodyAgeHint: '由体能年龄、静息心率、睡眠规律、步数与有氧分钟估算，用于追踪自己的趋势，并非医疗测量。',
   remoteErrRateLimited: '小米服务器目前限制请求次数，请稍等几分钟再试。',
   remoteErrCaptcha: '小米要求图形验证，请重新登录并输入显示的字符。',
   remoteErrOtp: '验证码未被接受，请重新获取验证码后再试。',
@@ -537,8 +525,6 @@ export const zhCN: CopyDict = {
   nextMonth: '下个月',
   addHeightForBmr: '设置身高以估算 BMR',
   loadStatusWeeklyNeeded: '本周数据累积中',
-  loadSummaryWeeklyNeeded:
-    '已建立 14 天个人基线，但近 7 天佩戴不足 4 天；持续佩戴满 4 天后即恢复本周负荷区间判定。',
   daysShortUnit: ' 天',
   adviceHealthAlertRest:
     '身体出现异常生理信号，今日已自动调降负荷目标，建议优先休息、多补水并留意身体变化。',
@@ -584,13 +570,6 @@ export const zhCN: CopyDict = {
   tipHrDipDetail:
     '夜间心率在睡眠第 {pct}% 时降至最低（{bpm} bpm）。前半夜（≤50%）达最低点通常代表副交感神经恢复佳；延后（>75%）常见于夜宵、晚间运动或身体负荷偏高。',
   sleepPrimaryLabel: '主睡眠',
-  sleepNapLabel: '午睡',
-  sleepNapCountLabel: '午睡（{n} 次）',
-  sleepNapOnlyBadge: '仅有日间小睡',
-  sleepNapOnlySub:
-    '本日无夜间主睡眠（≥3 小时）记录；日间小睡约折抵 {credit} 睡眠债，且不会误拉低恢复度。',
-  tipNapCredit:
-    '日间小睡有助于缓解疲劳，以 35% 权重折抵约 {credit} 睡眠债，且不会稀释夜间深睡 / REM 结构比例。',
   daytimeStressTitle: '全天压力与恢复平衡',
   tipDaytimeStress:
     '同步小米手环清醒时段压力（1–100，自动排除睡眠时段），分为放松（<30）、正常（30–59）、中度（60–79）与高压（80+），并评估全天压力与恢复平衡。',
@@ -631,7 +610,6 @@ export const zhCN: CopyDict = {
   travelDirectionWest: '向西跨时区',
   travelSummary:
     '{dir} {shift} 小时（适应期第 {day}/{total} 天）：恢复度已自动启用温和时差缓冲，避免生物钟调整误判为过度疲劳；重度异常警示仍保持开启。',
-  jetLagRecoveryNote: '已启用跨时区时差缓冲（生物钟适应中）',
   workoutDetailsExpand: '展开详情',
   workoutDetailsCollapse: '收起详情',
   workoutZoneWarmup: '热身',
@@ -651,10 +629,6 @@ export const zhCN: CopyDict = {
   workoutStepsLabel: '运动步数',
   maxSpeedLabel: '最高速度',
   hoursUnitShort: '小时',
-  vo2ExcludedHillyNote:
-    '本次坡度起伏较大，已从平地 VO₂ max 估算中排除以保持准确度。',
-  cardioFitnessHillyExcludedHint:
-    '近 60 天有 {n} 次起伏较大的跑步 / 健走已自动排除，以确保平地 VO₂ max 不失真。',
   activityTitle: '活动与训练',
   comparisonTitle: '今日 vs. 7 天 vs. 30 天',
   tipComparison:
@@ -664,7 +638,6 @@ export const zhCN: CopyDict = {
   comparisonCol30d: '30 天均',
   comparisonGroupRecovery: '恢复与生理',
   comparisonGroupActivity: '活动与负荷',
-  comparisonExcludedFooter: '暂无数据、不列入对比：{metrics}',
   comparisonMetricRecovery: '恢复度',
   comparisonMetricHrv: '夜间 HRV',
   comparisonMetricRhr: '静息心率',

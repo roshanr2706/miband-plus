@@ -152,7 +152,7 @@ export const OverviewPanel = memo(function OverviewPanel({
             ? t.stressNormal
             : '—';
 
-  // Today's activities: overnight sleep, naps, workouts
+  // Today's activities: sleep, workouts
   const sleep = data?.sleep;
   const workouts = data?.workouts ?? [];
   const detected = data?.detectedActivities ?? [];
@@ -337,9 +337,9 @@ export const OverviewPanel = memo(function OverviewPanel({
                     <ActivityRow
                       key={`nap-${nap.startTime}`}
                       chipColor={PULSE_HEX.sleepBlue}
-                      icon={<Moon className="h-4 w-4" aria-hidden="true" />}
+                      icon={<Moon className="h-4 w-4" fill="currentColor" aria-hidden="true" />}
                       value={formatHm(nap.durationMin)}
-                      label={t.sleepNapLabel}
+                      label={t.sleep}
                       start={formatClockHmWithOffset(nap.startTime, nap.tzOffsetMin)}
                       end={formatClockHmWithOffset(nap.endTime, nap.tzOffsetMin)}
                     />

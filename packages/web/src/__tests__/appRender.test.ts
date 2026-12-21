@@ -134,7 +134,6 @@ describe('App render smoke check', () => {
         .join('');
       expect(todayHtml).toContain(t.travelTitle);
       expect(todayHtml).toContain('UTC+8 → UTC-8');
-      expect(todayHtml).toContain(t.jetLagRecoveryNote);
       expect(todayHtml).toContain(t.healthMonitorTitle);
       expect(todayHtml).toContain(t.healthStatusAlert);
       expect(todayHtml).toContain(t.sleepLatencyLabel);
@@ -166,7 +165,6 @@ describe('App render smoke check', () => {
       expect(activityHtml.replaceAll('&amp;', '&')).toContain(t.activityTitle);
       expect(activityHtml).toContain(t.trainingLoadTitle);
       expect(activityHtml).toContain(t.cardioFitnessTitle);
-      expect(activityHtml).toContain(t.cardioFitnessHillyExcludedHint.replace('{n}', '1'));
       expect(activityHtml).toContain(t.workoutDetailsExpand);
       expect(activityHtml).toContain(t.workoutFilterAll);
     }
@@ -328,7 +326,7 @@ describe('App render smoke check', () => {
     }
   });
 
-  it('renders bedtime/wake-up times, Nap Strip, and dedicated Nap-Only state on SleepStagesCard (#53)', async () => {
+  it('renders bedtime/wake-up times, additional sleep, and short nights on SleepStagesCard (#53)', async () => {
     const dayMidnightUtc8 = Math.floor(Date.parse('2026-12-14T00:00:00+08:00') / 1000);
     // Offset-aware wall-clock formatting stays accurate regardless of host TZ (UTC+8, UTC-5, UTC+5:30)
     expect(formatClockHmWithOffset(dayMidnightUtc8 + 52 * 60, 480)).toBe('00:52');
@@ -353,49 +351,39 @@ describe('App render smoke check', () => {
       }),
     );
     expect(demoCardHtml).toContain(copy['zh-TW'].sleepPrimaryLabel);
-    expect(demoCardHtml).toContain(copy['zh-TW'].sleepNapLabel);
     expect(demoCardHtml).toContain('13:25–13:55');
     expect(demoCardHtml).toContain('30m');
 
-    // 2. Nap-only day renders dedicated Daytime Nap Only card without empty stage bars
-    const napOnlyHtml = renderToString(
+    // 2. A night under 3 hours renders like any other night
+    const shortNightHtml = renderToString(
       createElement(SleepStagesCard, {
         lang: 'zh-TW',
         sleep: {
-          score: null,
-          hasOvernight: false,
-          durationMin: 35,
-          primaryDurationMin: 0,
-          napMin: 35,
-          napCreditMin: 12,
-          naps: [
-            {
-              startTime: dayMidnightUtc8 + 13 * 3600 + 20 * 60,
-              endTime: dayMidnightUtc8 + 13 * 3600 + 55 * 60,
-              durationMin: 35,
-              tzOffsetMin: 480,
-            },
-          ],
-          bedtimeTs: null,
-          wakeTimeTs: null,
+          score: 25,
+          hasOvernight: true,
+          durationMin: 169,
+          primaryDurationMin: 169,
+          napMin: 0,
+          naps: [],
+          bedtimeTs: dayMidnightUtc8 + 6 * 3600 + 6 * 60,
+          wakeTimeTs: dayMidnightUtc8 + 8 * 3600 + 55 * 60,
           tzOffsetMin: 480,
-          baseSleepNeedMin: 450,
-          sleepNeedMin: 450,
-          efficiency: 100,
-          deepMin: 0,
-          lightMin: 35,
-          remMin: 0,
+          baseSleepNeedMin: 360,
+          sleepNeedMin: 360,
+          efficiency: 97,
+          deepMin: 40,
+          lightMin: 94,
+          remMin: 35,
           awakeMin: 0,
-          restorativePct: 0,
-          debtMin: 438,
+          restorativePct: 44,
+          debtMin: 191,
         },
         onGoSettings: () => {},
       }),
     );
-    expect(napOnlyHtml).toContain(copy['zh-TW'].sleepNapOnlyBadge);
-    expect(napOnlyHtml).toContain('13:20');
-    expect(napOnlyHtml).toContain('13:55');
-    expect(napOnlyHtml).toContain('35m');
-    expect(napOnlyHtml).not.toContain(copy['zh-TW'].deepRemLabel);
+    expect(shortNightHtml).toContain('06:06');
+    expect(shortNightHtml).toContain('08:55');
+    expect(shortNightHtml).toContain('2h 49m');
+    expect(shortNightHtml).toContain(copy['zh-TW'].deepRemLabel);
   });
 });

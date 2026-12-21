@@ -44,10 +44,8 @@ export const zhTW = {
   sleepNeedShort: '需',
   spo2PenaltyNote: '夜間血氧偏低（{val}%）扣 {pts} 分',
   baseline: '平常均值',
-  noHrvNote: '今日無獨立 HRV 紀錄，改由靜息心率與睡眠計算',
   breathContrib: '夜間呼吸',
   hrDipContrib: '心率低點時間',
-  noHrvBandNote: '你的手環不記錄 HRV，恢復分數改由靜息心率、睡眠、夜間呼吸與心率低點時間計算',
   hrDipIntoNight: '入睡後 {pct}%',
   sleepStages: '睡眠結構與需求',
   sleepNeed: '建議睡眠',
@@ -133,11 +131,6 @@ export const zhTW = {
   loadStatusMaintaining: '維持期 · 穩定運動',
   loadStatusProductive: '黃金進步區 · 穩定提升',
   loadStatusOverreaching: '偏高 · 記得減量休息',
-  loadSummaryCalibrating: '已累積 {days}/14 天心率基準：滿 8 天起顯示早期強度倍數，滿 14 天後啟用完整疲勞與進步區間判定。',
-  loadSummaryUndertraining: '這週的平均運動量比你近一個月水準少，趁恢復度綠燈或黃燈時多補 1–2 趟有氧運動吧！',
-  loadSummaryMaintaining: '這週運動量跟過去一個月基準差不多；想進一步提升心肺體能，可以適度增加中強度有氧。',
-  loadSummaryProductive: '本週運動量維持在近月基準的 1.0–1.35 倍（0–35% 成長），是提升心肺耐力又兼顧恢復的黃金節奏！',
-  loadSummaryOverreaching: '這週突然累積了大量高強度運動，建議安排 1–2 天輕鬆恢復日，讓肌肉與關節修復。',
   acute7dLabel: '本週負荷',
   acute7dSub: '7 天指數加權',
   chronic28dLabel: '近月基準',
@@ -278,7 +271,6 @@ export const zhTW = {
   tipCardioFitness:
     '依近 60 天真實戶外有氧運動推算並採近因加權 EWMA 平滑：有戶外跑步（≥15 分、≥1.5 km）採 ACSM 跑步公式（慢於 7\'30"/km 慢跑區間套用平滑經濟性補償）；否則改採戶外快走（≥15 分、≥1.6 km、時速 ≥5 km/h，需先於設定填寫體重）Rockport 公式，自動排除坡度起伏與忘記停錶等異常紀錄，再依同齡常模換算體能年齡。',
   detectedActivitiesTitle: '自動記錄',
-  detectedActivitiesHint: '依心率偵測',
   detectedCadence: '每分鐘 {n} 步',
   detectedSaveFailed: '無法儲存，請再試一次。',
   detectedKindWalking: '步行',
@@ -324,7 +316,6 @@ export const zhTW = {
   habitsNotEnough: '有與沒有的天數都還不夠',
   habitsNoEffect: '無明顯影響',
   habitsDays: '有 {with} 天 · 沒有 {without} 天',
-  habitsImpactHint: '與沒有該習慣的記錄日比較隔天平均值。這是你資料中的關聯，並非因果證明。',
   habitsMetricRhr: '靜止心率',
   habitsMetricSleep: '睡眠',
   habitsMetricRecovery: '恢復',
@@ -394,15 +385,12 @@ export const zhTW = {
   bodyAgeYounger: '比實際年齡年輕 {years} 歲',
   bodyAgeOlder: '比實際年齡大 {years} 歲',
   bodyAgeSame: '與實際年齡相近',
-  bodyAgeBaseFitness: '起點 {age}，介於實際年齡與體能年齡之間',
-  bodyAgeBaseAge: '以實際年齡（{age}）為基礎；尚無體能年齡',
   bodyAgeFactorRhr: '靜止心率 {value} bpm',
   bodyAgeFactorSleep: '睡眠規律 {value}',
   bodyAgeFactorSteps: '每日步數 {value}',
   bodyAgeFactorCardio: '每週有氧 {value} 分鐘',
   bodyAgeTrend: '近 8 週',
   bodyAgeCalibrating: '需要約一週的手環資料。',
-  bodyAgeHint: '由體能年齡、靜止心率、睡眠規律、步數與有氧分鐘估算，用於追蹤自己的趨勢，並非醫療測量。',
   remoteErrRateLimited: '小米伺服器目前限制請求次數，請稍候幾分鐘再試。',
   remoteErrCaptcha: '小米要求圖形驗證，請重新登入並輸入顯示的字元。',
   remoteErrOtp: '驗證碼未被接受，請重新取得驗證碼後再試。',
@@ -535,8 +523,6 @@ export const zhTW = {
   nextMonth: '下個月',
   addHeightForBmr: '設定身高以估計 BMR',
   loadStatusWeeklyNeeded: '本週資料累積中',
-  loadSummaryWeeklyNeeded:
-    '已建立 14 天個人基準，但近 7 天配戴不足 4 天；持續配戴滿 4 天後即恢復本週負荷區間判定。',
   daysShortUnit: ' 天',
   adviceHealthAlertRest:
     '身體出現異常生理訊號，今日已自動調降負荷目標，建議優先休息、多補水並留意身體變化。',
@@ -582,13 +568,6 @@ export const zhTW = {
   tipHrDipDetail:
     '夜間心率於睡眠第 {pct}% 時降至最低（{bpm} bpm）。前半夜（≤50%）達最低點通常代表副交感神經恢復佳；延後（>75%）常見於宵夜、晚間運動或身體負荷偏高。',
   sleepPrimaryLabel: '主睡眠',
-  sleepNapLabel: '午睡',
-  sleepNapCountLabel: '午睡（{n} 次）',
-  sleepNapOnlyBadge: '僅有日間小睡',
-  sleepNapOnlySub:
-    '本日無夜間主睡眠（≥3 小時）紀錄；日間小睡約折抵 {credit} 睡眠債，且不會誤拉低恢復度。',
-  tipNapCredit:
-    '日間小睡有助於緩解疲勞，以 35% 權重折抵約 {credit} 睡眠債，且不會稀釋夜間深睡／REM 結構比例。',
   daytimeStressTitle: '全天壓力與恢復平衡',
   tipDaytimeStress:
     '同步小米手環清醒時段壓力（1–100，自動排除睡眠時段），分為放鬆（<30）、正常（30–59）、中度（60–79）與高壓（80+），並評估全天壓力與恢復平衡。',
@@ -629,7 +608,6 @@ export const zhTW = {
   travelDirectionWest: '向西跨時區',
   travelSummary:
     '{dir} {shift} 小時（適應期第 {day}/{total} 天）：恢復度已自動套用溫和時差緩衝，避免生理時鐘調整誤判為過度疲勞；重度異常警示仍保持開啟。',
-  jetLagRecoveryNote: '已套用跨時區時差緩衝（生理時鐘適應中）',
   workoutDetailsExpand: '展開詳情',
   workoutDetailsCollapse: '收合詳情',
   workoutZoneWarmup: '熱身',
@@ -649,10 +627,6 @@ export const zhTW = {
   workoutStepsLabel: '運動步數',
   maxSpeedLabel: '最高速度',
   hoursUnitShort: '小時',
-  vo2ExcludedHillyNote:
-    '本次坡度起伏較大，已從平地 VO₂ max 推估排除以維持準確度。',
-  cardioFitnessHillyExcludedHint:
-    '近 60 天有 {n} 次起伏較大的跑步／健走已自動排除，以確保平地 VO₂ max 不失真。',
   activityTitle: '活動與訓練',
   comparisonTitle: '今日 vs. 7 天 vs. 30 天',
   tipComparison:
@@ -662,7 +636,6 @@ export const zhTW = {
   comparisonCol30d: '30 天均',
   comparisonGroupRecovery: '恢復與生理',
   comparisonGroupActivity: '活動與負荷',
-  comparisonExcludedFooter: '尚無資料、不列入對比：{metrics}',
   comparisonMetricRecovery: '恢復度',
   comparisonMetricHrv: '夜間 HRV',
   comparisonMetricRhr: '靜息心率',

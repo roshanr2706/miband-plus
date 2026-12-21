@@ -72,9 +72,6 @@ export function BodyAgeCard({ lang, api, refreshKey }: { lang: Lang; api: PulseA
             </span>
             <span className="text-xs text-zinc-600 dark:text-zinc-300">{bodyAgeDeltaText(t, cur, data.actualAge)}</span>
           </div>
-          <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-            {fill(cur.baseSource === 'fitness_age' ? t.bodyAgeBaseFitness : t.bodyAgeBaseAge, { age: cur.base })}
-          </p>
           <ul className="mt-2 space-y-1 text-xs">
             {cur.contributions.map((c) => (
               <li key={c.factor} className="flex justify-between gap-2">
@@ -110,7 +107,6 @@ export function BodyAgeCard({ lang, api, refreshKey }: { lang: Lang; api: PulseA
           )}
         </>
       )}
-      <p className="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400">{t.bodyAgeHint}</p>
     </Card>
   );
 }

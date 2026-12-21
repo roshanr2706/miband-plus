@@ -490,12 +490,7 @@ export const DetectedActivitiesCard = memo(function DetectedActivitiesCard({
   if (activities.length === 0) return null;
   return (
     <Panel>
-      <PanelHeader
-        title={t.detectedActivitiesTitle}
-        right={
-          <span className="font-body text-body-sm text-on-variant">{t.detectedActivitiesHint}</span>
-        }
-      />
+      <PanelHeader title={t.detectedActivitiesTitle} />
       <div className="flex flex-col gap-2" data-detected-activities="true">
         <DetectedActivityList
           lang={lang}

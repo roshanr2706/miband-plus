@@ -235,20 +235,20 @@ export function isPartialDayForHr(
 }
 
 /**
- * The night's main sleep: the longest episode (split-night sessions merged by
- * `groupSleepEpisodes`) lasting at least 3 hours of wall time. Returns null when only naps exist.
+ * The day's main sleep: the longest episode (split-night sessions merged by
+ * `groupSleepEpisodes`), however short. Returns null when no sleep was recorded.
  */
 export function getPrimaryOvernightEpisode(sessions: StoredSleepRow[]): StoredSleepRow[] | null {
   const episodes = groupSleepEpisodes(sessions);
   const overnight = episodes
     .map((ep) => ({ ep, totalMin: clipOverlappingDurationMin(ep) }))
-    .filter((x) => x.totalMin >= 180)
+    .filter((x) => x.totalMin > 0)
     .sort((a, b) => b.totalMin - a.totalMin);
   return overnight[0]?.ep ?? null;
 }
 
 /**
- * `getPrimaryOvernightEpisode` for every date in `sleepByDate`; dates with only naps are left out.
+ * `getPrimaryOvernightEpisode` for every date in `sleepByDate`; dates without sleep are left out.
  */
 export function buildPrimaryOvernightMap(
   sleepByDate: Map<string, StoredSleepRow[]>,
@@ -357,7 +357,7 @@ export function extractHrvFromPrimaryEpisode(primaryEp: StoredSleepRow[] | null 
 function getOvernightEpisodeAvgHr(sessions: StoredSleepRow[]): number | null {
   const episodes = groupSleepEpisodes(sessions)
     .map((ep) => ({ ep, totalMin: clipOverlappingDurationMin(ep) }))
-    .filter((x) => x.totalMin >= 180)
+    .filter((x) => x.totalMin > 0)
     .sort((a, b) => b.totalMin - a.totalMin);
   for (const { ep } of episodes) {
     const withHr = ep.filter((s) => s.avgHr != null && s.avgHr >= 25 && s.avgHr <= 220);
@@ -376,13 +376,13 @@ function getOvernightEpisodeAvgHr(sessions: StoredSleepRow[]): number | null {
 /**
  * Resting HR of the night from the sessions' stored `restHr` (lowest steady 15-minute stretch of
  * sleeping HR, see `calculateSleepRestingHr`). Uses the same episode choice as
- * `getOvernightEpisodeAvgHr` (longest overnight episode of at least 3 hours, split nights
+ * `getOvernightEpisodeAvgHr` (longest sleep episode, split nights
  * included) and takes the lowest valid value among that episode's sessions.
  */
 export function getOvernightEpisodeRestHr(sessions: StoredSleepRow[]): number | null {
   const episodes = groupSleepEpisodes(sessions)
     .map((ep) => ({ ep, totalMin: clipOverlappingDurationMin(ep) }))
-    .filter((x) => x.totalMin >= 180)
+    .filter((x) => x.totalMin > 0)
     .sort((a, b) => b.totalMin - a.totalMin);
   for (const { ep } of episodes) {
     let best: number | null = null;
@@ -668,7 +668,7 @@ export function resolveRestingHr(
   // Band sends no resting HR: lowest steady 15-minute stretch of the night's sleeping HR.
   const sleepRestHr = getOvernightEpisodeRestHr(sessions);
   if (isValidPhysiologicalRhr(sleepRestHr)) return sleepRestHr;
-  // Pick the longest overnight sleep episode (>= 3h total, including split nights) with valid average HR.
+  // Pick the longest sleep episode (including split nights) with valid average HR.
   const overnightHr = getOvernightEpisodeAvgHr(sessions);
   if (isValidPhysiologicalRhr(overnightHr)) {
     return overnightHr;

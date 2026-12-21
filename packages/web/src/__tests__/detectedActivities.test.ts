@@ -105,7 +105,6 @@ describe('DetectedActivitySheet', () => {
   it('has every string in every language', () => {
     const keys = [
       'detectedActivitiesTitle',
-      'detectedActivitiesHint',
       'detectedCadence',
       'detectedSaveFailed',
       'detectedKindWalking',

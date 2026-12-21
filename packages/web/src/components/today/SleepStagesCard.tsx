@@ -1,4 +1,4 @@
-import { Moon, Sun } from 'lucide-react';
+import { Moon } from 'lucide-react';
 import { memo } from 'react';
 import { formatClockHmWithOffset } from '../../lib/format';
 import { formatMinutes, type Lang, useCopy } from '../../lib/i18n';
@@ -39,8 +39,6 @@ export const SleepStagesCard = memo(function SleepStagesCard({
   const totalStageMin = sleep.deepMin + sleep.remMin + sleep.lightMin + sleep.awakeMin;
   const naps = sleep.naps ?? [];
   const napMin = sleep.napMin ?? naps.reduce((sum, n) => sum + n.durationMin, 0);
-  const napCreditMin = sleep.napCreditMin ?? Math.round(napMin * 0.35);
-  const isNapOnly = !sleep.hasOvernight && naps.length > 0 && sleep.durationMin > 0;
 
   const startTs = sleep.bedtimeTs ?? (sleep.hasOvernight ? sleepWindow?.startTime : null) ?? null;
   const endTs = sleep.wakeTimeTs ?? (sleep.hasOvernight ? sleepWindow?.endTime : null) ?? null;
@@ -173,42 +171,7 @@ export const SleepStagesCard = memo(function SleepStagesCard({
         </div>
       </div>
 
-      {isNapOnly ? (
-        <div className="mt-3 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-400/15 dark:text-amber-300">
-              <Sun className="h-3 w-3 shrink-0" />
-              {t.sleepNapOnlyBadge}
-            </span>
-            <span className="text-xs font-semibold tabular-nums text-zinc-800 dark:text-zinc-200">
-              {formatMinutes(napMin)}
-            </span>
-          </div>
-          <div className="space-y-1.5">
-            {naps.map((n) => {
-              const tz = n.tzOffsetMin ?? sleep.tzOffsetMin;
-              return (
-                <div
-                  key={`${n.startTime}-${n.endTime}`}
-                  className="flex items-center justify-between rounded-xl bg-zinc-100/90 px-3 py-2 text-xs tabular-nums dark:bg-zinc-950/70"
-                >
-                  <span className="font-medium text-zinc-700 dark:text-zinc-200">
-                    {formatClockHmWithOffset(n.startTime, tz)}
-                    <span className="mx-1.5 text-zinc-400 dark:text-zinc-500">→</span>
-                    {formatClockHmWithOffset(n.endTime, tz)}
-                  </span>
-                  <span className="font-semibold text-amber-700 dark:text-amber-300">
-                    {formatMinutes(n.durationMin)}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          <p className="text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
-            {t.sleepNapOnlySub.replace('{credit}', formatMinutes(napCreditMin))}
-          </p>
-        </div>
-      ) : sleep.durationMin > 0 ? (
+      {sleep.durationMin > 0 ? (
         <>
           {hasPrimaryTimeWindow && (
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs tabular-nums">
@@ -219,7 +182,7 @@ export const SleepStagesCard = memo(function SleepStagesCard({
               </span>
               {primaryDurationMin > 0 && (
                 <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                  {t.sleepPrimaryLabel}{' '}
+                  {naps.length > 0 && <>{t.sleepPrimaryLabel} </>}
                   <strong className="font-semibold text-zinc-700 dark:text-zinc-200">
                     {formatMinutes(primaryDurationMin)}
                   </strong>
@@ -271,20 +234,18 @@ export const SleepStagesCard = memo(function SleepStagesCard({
           {(naps.length > 0 || tiles.length > 0) && (
             <div className="mt-3 space-y-2 border-t border-zinc-200/70 pt-3 dark:border-transparent">
               {naps.length > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-amber-500/10 px-3 py-2 text-xs tabular-nums dark:bg-amber-400/10">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-zinc-100/80 px-3 py-2 text-xs tabular-nums dark:bg-zinc-950/65">
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-amber-700 dark:text-amber-300">
-                      <Sun className="h-3.5 w-3.5 shrink-0" />
-                      {naps.length > 1
-                        ? t.sleepNapCountLabel.replace('{n}', String(naps.length))
-                        : t.sleepNapLabel}
+                    <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-zinc-700 dark:text-zinc-200">
+                      <Moon className="h-3.5 w-3.5 shrink-0 text-indigo-500 dark:text-indigo-400" />
+                      {t.sleep}
                     </span>
                     <span className="text-[11px] text-zinc-600 dark:text-zinc-300">
                       {napRangeSummary}
                     </span>
                   </div>
-                  <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-amber-700 dark:text-amber-300">
-                    <span>{formatMinutes(napMin)}</span>
+                  <span className="shrink-0 font-semibold text-zinc-700 dark:text-zinc-200">
+                    {formatMinutes(napMin)}
                   </span>
                 </div>
               )}
