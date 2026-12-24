@@ -1,3 +1,4 @@
+import { Watch } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { shiftIsoDate } from '../lib/format';
 import { copy, type Lang } from '../lib/i18n';
@@ -96,6 +97,13 @@ export function TodayView({
     data.sleep.durationMin === 0 &&
     data.heartRateSeries.length === 0,
   );
+  // Nothing recorded at all: the band was off, or its data has not reached Xiaomi's cloud yet.
+  const noBandData = Boolean(
+    data &&
+    data.miConnected !== false &&
+    data.sleep.durationMin === 0 &&
+    data.heartRateSeries.length === 0,
+  );
   const banners = (
     <TravelAndHealthBanners
       lang={lang}
@@ -148,6 +156,12 @@ export function TodayView({
           onNextDay={() => onShiftDate(1)}
         >
           <div className={`transition-opacity duration-200 ${loading && data ? 'opacity-65' : ''}`}>
+            {noBandData && (
+              <p className="mb-4 flex items-center gap-3 rounded-2xl bg-surface-low p-4 font-body text-body-sm text-on-variant">
+                <Watch className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {isToday ? t.noBandDataToday : t.noBandDataPast}
+              </p>
+            )}
             {sub === 'overview' && (
               <OverviewPanel
                 lang={lang}

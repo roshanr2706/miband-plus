@@ -24,10 +24,18 @@ interface RecoveryStrainChartProps {
 }
 
 export const RecoveryStrainChart = memo(function RecoveryStrainChart({
-  points,
+  points: rawPoints,
   recoveryLabel = 'Recovery',
   strainLabel = 'Strain',
 }: RecoveryStrainChartProps) {
+  // A day without heart rate has no strain to plot, so the line breaks instead of dropping to 0.
+  const points = useMemo(
+    () =>
+      rawPoints.map((p) =>
+        p.hasHrData === false ? { ...p, strainPct: Number.NaN, strainIndex: Number.NaN } : p,
+      ),
+    [rawPoints],
+  );
   const containerRef = useRef<HTMLDivElement>(null);
   const suppressedTouchRef = useRef<{ x: number; y: number } | null>(null);
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
@@ -59,8 +67,10 @@ export const RecoveryStrainChart = memo(function RecoveryStrainChart({
     points.forEach((p, idx) => {
       if (!Number.isFinite(p.strainPct)) return;
       const prev = points[idx - 1];
-      const cmd = strainPath === '' || !prev || !Number.isFinite(prev.strainPct) ? 'M' : 'L';
-      strainPath += `${cmd} ${toX(idx).toFixed(1)} ${toY(p.strainPct).toFixed(1)} `;
+      const at = `${toX(idx).toFixed(1)} ${toY(p.strainPct).toFixed(1)}`;
+      // Each stretch also draws to its own first point, so a lone day shows as a dot.
+      strainPath +=
+        strainPath === '' || !prev || !Number.isFinite(prev.strainPct) ? `M ${at} L ${at} ` : `L ${at} `;
     });
     const allIndices = points.map((_, i) => i);
 
@@ -163,7 +173,7 @@ export const RecoveryStrainChart = memo(function RecoveryStrainChart({
           );
         })}
         {strainPath && (
-          <path d={strainPath} fill="none" stroke="#1096ed" strokeWidth="2.2" strokeLinejoin="round" />
+          <path d={strainPath} fill="none" stroke="#1096ed" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
         )}
         {/* Short ranges (collage): node on every strain point, values above nodes and bars. */}
         {points.length > 1 &&
@@ -222,8 +232,12 @@ export const RecoveryStrainChart = memo(function RecoveryStrainChart({
               strokeOpacity="0.45"
               strokeDasharray="3 3"
             />
-            <circle cx={ax} cy={ay} r="8" fill="#1096ed" fillOpacity="0.22" />
-            <circle cx={ax} cy={ay} r="4" fill="#1096ed" stroke="var(--app-bar-bg)" strokeWidth="2" />
+            {Number.isFinite(activePoint.strainPct) && (
+              <>
+                <circle cx={ax} cy={ay} r="8" fill="#1096ed" fillOpacity="0.22" />
+                <circle cx={ax} cy={ay} r="4" fill="#1096ed" stroke="var(--app-bar-bg)" strokeWidth="2" />
+              </>
+            )}
           </g>
         )}
         <text x={padX} y={H + 14} fill="var(--chart-axis)" fontSize="11">

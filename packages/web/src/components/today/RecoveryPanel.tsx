@@ -37,6 +37,17 @@ export const RecoveryPanel = memo(function RecoveryPanel({
             ? null
             : t.zoneCalibrating;
 
+  // Nothing overnight (no sleep, or the band was off) leaves the box and the breakdown blank.
+  const hasInputs =
+    data.hrvMs != null || data.restingHrBpm != null || data.sleep.breathRate != null;
+  const hasBreakdown = [
+    rec.hrvComponent,
+    rec.rhrComponent,
+    rec.sleepComponent,
+    rec.breathComponent,
+    rec.hrDipComponent,
+  ].some((v) => v != null);
+
   const s = data.sleep;
   const stageTotal = s.deepMin + s.lightMin + s.remMin + s.awakeMin;
   const pctOf = (m: number) => (stageTotal > 0 ? (m / stageTotal) * 100 : 0);
@@ -71,59 +82,65 @@ export const RecoveryPanel = memo(function RecoveryPanel({
                     </span>
                   )}
                 </Ring>
-                <div className="flex w-full flex-col gap-1 rounded-xl bg-surface-mid p-3">
-                  {(loading || zoneText) && (
-                    <h2 className="font-title text-title-md text-on-surface">
-                      {loading ? '…' : zoneText}
-                    </h2>
-                  )}
-                  <p className="font-body text-body-sm text-on-variant">
-                    {data.hrvMs != null && (
-                      <>
-                        {t.hrv} {data.hrvMs} ms
-                        {rec.hrvDeltaPct != null && (
-                          <span
-                            className={
-                              rec.hrvDeltaPct >= 0 ? 'text-recovery-green' : 'text-stress-high'
-                            }
-                          >
-                            {' '}
-                            ({rec.hrvDeltaPct >= 0 ? '+' : ''}
-                            {rec.hrvDeltaPct}%)
-                          </span>
-                        )}
-                        {rec.hrvBaseline ? ` · ${t.baselineShort} ${rec.hrvBaseline.mean} ms` : ''}
-                        <br />
-                      </>
+                {(loading || zoneText || hasInputs) && (
+                  <div className="flex w-full flex-col gap-1 rounded-xl bg-surface-mid p-3">
+                    {(loading || zoneText) && (
+                      <h2 className="font-title text-title-md text-on-surface">
+                        {loading ? '…' : zoneText}
+                      </h2>
                     )}
-                    {data.restingHrBpm != null && (
-                      <>
-                        {t.rhr} {data.restingHrBpm} bpm
-                        {rec.rhrDeltaBpm != null && (
-                          <span
-                            className={
-                              rec.rhrDeltaBpm <= 0 ? 'text-recovery-green' : 'text-stress-amber'
-                            }
-                          >
-                            {' '}
-                            ({rec.rhrDeltaBpm > 0 ? '+' : ''}
-                            {rec.rhrDeltaBpm})
-                          </span>
-                        )}
-                        {rec.rhrBaseline ? ` · ${t.baselineShort} ${rec.rhrBaseline.mean} bpm` : ''}
-                      </>
-                    )}
-                    {rec.mode === 'no_hrv' && s.breathRate != null && (
-                      <>
-                        <br />
-                        {t.breathContrib} {s.breathRate} {t.breathUnit}
-                        {rec.breathBaseline != null
-                          ? ` · ${t.baselineShort} ${rec.breathBaseline} ${t.breathUnit}`
-                          : ''}
-                      </>
-                    )}
-                  </p>
-                </div>
+                    <p className="font-body text-body-sm text-on-variant">
+                      {data.hrvMs != null && (
+                        <>
+                          {t.hrv} {data.hrvMs} ms
+                          {rec.hrvDeltaPct != null && (
+                            <span
+                              className={
+                                rec.hrvDeltaPct >= 0 ? 'text-recovery-green' : 'text-stress-high'
+                              }
+                            >
+                              {' '}
+                              ({rec.hrvDeltaPct >= 0 ? '+' : ''}
+                              {rec.hrvDeltaPct}%)
+                            </span>
+                          )}
+                          {rec.hrvBaseline
+                            ? ` · ${t.baselineShort} ${rec.hrvBaseline.mean} ms`
+                            : ''}
+                          <br />
+                        </>
+                      )}
+                      {data.restingHrBpm != null && (
+                        <>
+                          {t.rhr} {data.restingHrBpm} bpm
+                          {rec.rhrDeltaBpm != null && (
+                            <span
+                              className={
+                                rec.rhrDeltaBpm <= 0 ? 'text-recovery-green' : 'text-stress-amber'
+                              }
+                            >
+                              {' '}
+                              ({rec.rhrDeltaBpm > 0 ? '+' : ''}
+                              {rec.rhrDeltaBpm})
+                            </span>
+                          )}
+                          {rec.rhrBaseline
+                            ? ` · ${t.baselineShort} ${rec.rhrBaseline.mean} bpm`
+                            : ''}
+                        </>
+                      )}
+                      {rec.mode === 'no_hrv' && s.breathRate != null && (
+                        <>
+                          <br />
+                          {t.breathContrib} {s.breathRate} {t.breathUnit}
+                          {rec.breathBaseline != null
+                            ? ` · ${t.baselineShort} ${rec.breathBaseline} ${t.breathUnit}`
+                            : ''}
+                        </>
+                      )}
+                    </p>
+                  </div>
+                )}
               </Panel>
             </>
           ),
@@ -191,7 +208,9 @@ export const RecoveryPanel = memo(function RecoveryPanel({
               lang={lang}
               plan={data.bedtimePlan}
               onSetWake={
-                onSetPlannedWake ? (min) => onSetPlannedWake(data.bedtimePlan!.forDate, min) : undefined
+                onSetPlannedWake
+                  ? (min) => onSetPlannedWake(data.bedtimePlan!.forDate, min)
+                  : undefined
               }
             />
           ) : null,
@@ -199,11 +218,7 @@ export const RecoveryPanel = memo(function RecoveryPanel({
         {
           id: 'breakdown',
           label: t.recoveryBreakdown,
-          node: (
-            <>
-              <RecoveryBreakdownCard lang={lang} data={data} />
-            </>
-          ),
+          node: hasBreakdown ? <RecoveryBreakdownCard lang={lang} data={data} /> : null,
         },
         {
           id: 'stages',

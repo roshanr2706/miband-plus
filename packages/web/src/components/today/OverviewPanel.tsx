@@ -89,10 +89,7 @@ function RingLink({
   return (
     <button type="button" onClick={onClick} className="group flex flex-col items-center gap-2">
       {children}
-      <span className="inline-flex items-center gap-1 font-label text-label-sm uppercase text-on-surface">
-        {label}
-        <ChevronRight className="h-3.5 w-3.5 text-on-variant" aria-hidden="true" />
-      </span>
+      <span className="font-label text-label-sm uppercase text-on-surface">{label}</span>
     </button>
   );
 }
@@ -114,12 +111,14 @@ export const OverviewPanel = memo(function OverviewPanel({
 
   const sleepScore = data?.sleep.score ?? null;
   const recScore = data?.recovery.score ?? null;
-  const strainIdx = data ? data.strain.strainIndex : null;
+  // No heart rate means strain is unknown, not 0.
+  const strainIdx = data && data.heartRateSeries.length > 0 ? data.strain.strainIndex : null;
 
   // Health monitor summary
   const hm = data?.healthMonitor;
   const evaluated = hm ? hm.signals.filter((s) => s.severity !== 'no_data') : [];
   const inRange = evaluated.filter((s) => s.severity === 'normal').length;
+  const showHealth = evaluated.length > 0;
   const hmStatus = hm?.status ?? 'calibrating';
   const hmCls =
     hmStatus === 'alert'
@@ -161,6 +160,12 @@ export const OverviewPanel = memo(function OverviewPanel({
     ...workouts.map((w) => ({ at: w.startTime, w, d: null as DatedDetectedActivity | null })),
     ...detected.map((d) => ({ at: d.startTime, w: null, d })),
   ].sort((x, y) => x.at - y.at);
+
+  const sleepRow =
+    sleep && sleep.hasOvernight && sleep.bedtimeTs != null && sleep.wakeTimeTs != null
+      ? { start: sleep.bedtimeTs, end: sleep.wakeTimeTs, sleep }
+      : null;
+  const hasActivities = sleepRow != null || (sleep?.naps?.length ?? 0) > 0 || timeline.length > 0;
 
   return (
     <>
@@ -211,128 +216,128 @@ export const OverviewPanel = memo(function OverviewPanel({
           {
             id: 'monitors',
             label: t.cardMonitors,
-            node: (
-              <section className="grid grid-cols-2 items-stretch gap-3">
-                <button
-                  type="button"
-                  onClick={() => onOpen('health')}
-                  className="flex h-full flex-col justify-between gap-3 rounded-2xl bg-surface-low p-4 text-left transition-colors hover:bg-surface-mid"
+            // A tile appears only once it has something to say.
+            node:
+              showHealth || st ? (
+                <section
+                  className={`grid items-stretch gap-3 ${showHealth && st ? 'grid-cols-2' : 'grid-cols-1'}`}
                 >
-                  <span className="flex w-full items-start justify-between gap-1">
-                    <span className="font-label text-label-sm uppercase text-on-surface">
-                      {t.healthMonitorTitle}
-                    </span>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-on-variant" aria-hidden="true" />
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <span
-                      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-high ${hmCls}`}
+                  {showHealth && (
+                    <button
+                      type="button"
+                      onClick={() => onOpen('health')}
+                      className="flex h-full flex-col justify-between gap-3 rounded-2xl bg-surface-low p-4 text-left transition-colors hover:bg-surface-mid"
                     >
-                      {hmStatus === 'alert' || hmStatus === 'watch' ? (
-                        <TriangleAlert className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />
-                      )}
-                    </span>
-                    <span className="flex min-w-0 flex-col">
-                      <span className={`font-label text-label-sm uppercase ${hmCls}`}>
-                        {hmText}
+                      <span className="font-label text-label-sm uppercase text-on-surface">
+                        {t.healthMonitorTitle}
                       </span>
-                      <span className="font-body text-body-sm tabular-nums text-on-variant">
-                        {evaluated.length > 0
-                          ? t.metricsInRange
+                      <span className="flex items-center gap-2">
+                        <span
+                          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-high ${hmCls}`}
+                        >
+                          {hmStatus === 'alert' || hmStatus === 'watch' ? (
+                            <TriangleAlert className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />
+                          )}
+                        </span>
+                        <span className="flex min-w-0 flex-col">
+                          <span className={`font-label text-label-sm uppercase ${hmCls}`}>
+                            {hmText}
+                          </span>
+                          <span className="font-body text-body-sm tabular-nums text-on-variant">
+                            {t.metricsInRange
                               .replace('{n}', String(inRange))
-                              .replace('{total}', String(evaluated.length))
-                          : '—'}
+                              .replace('{total}', String(evaluated.length))}
+                          </span>
+                        </span>
                       </span>
-                    </span>
-                  </span>
-                </button>
+                    </button>
+                  )}
 
-                <button
-                  type="button"
-                  onClick={() => onOpen('strain')}
-                  className="flex h-full flex-col justify-between gap-3 rounded-2xl bg-surface-low p-4 text-left transition-colors hover:bg-surface-mid"
-                >
-                  <span className="flex w-full items-start justify-between gap-1">
-                    <span className="font-label text-label-sm uppercase text-on-surface">
-                      {t.stressMonitor}
-                    </span>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-on-variant" aria-hidden="true" />
-                  </span>
-                  <span className="flex items-end justify-between gap-2">
-                    <span className="flex min-w-0 flex-col">
-                      <span className="font-headline text-headline-md tabular-nums text-on-surface">
-                        {stressValue != null ? Math.round(stressValue) : '—'}
+                  {st && (
+                    <button
+                      type="button"
+                      onClick={() => onOpen('strain')}
+                      className="flex h-full flex-col justify-between gap-3 rounded-2xl bg-surface-low p-4 text-left transition-colors hover:bg-surface-mid"
+                    >
+                      <span className="font-label text-label-sm uppercase text-on-surface">
+                        {t.stressMonitor}
                       </span>
-                      <span
-                        className={`font-label text-label-sm uppercase ${stressLevelCls(st?.level)}`}
-                      >
-                        {stressLevelText}
+                      <span className="flex items-end justify-between gap-2">
+                        <span className="flex min-w-0 flex-col">
+                          <span className="font-headline text-headline-md tabular-nums text-on-surface">
+                            {stressValue != null ? Math.round(stressValue) : '—'}
+                          </span>
+                          <span
+                            className={`font-label text-label-sm uppercase ${stressLevelCls(st?.level)}`}
+                          >
+                            {stressLevelText}
+                          </span>
+                        </span>
+                        <StressSpark points={data?.stressSeries ?? []} />
                       </span>
-                    </span>
-                    <StressSpark points={data?.stressSeries ?? []} />
-                  </span>
-                  <span className="font-mono text-mono-sm tabular-nums text-on-variant">
-                    {st ? `${t.stressHighTimeLabel} ${formatHm(st.highStressMin)}` : '—'}
-                  </span>
-                </button>
-              </section>
-            ),
+                      <span className="font-mono text-mono-sm tabular-nums text-on-variant">
+                        {`${t.stressHighTimeLabel} ${formatHm(st.highStressMin)}`}
+                      </span>
+                    </button>
+                  )}
+                </section>
+              ) : null,
           },
           { id: 'alerts', label: t.cardAlerts, node: banners ?? null },
           {
             id: 'myDay',
             label: t.myDay,
-            node: (
-              <section aria-label={t.myDay} className="flex flex-col gap-3">
-                <h2 className="font-headline text-headline-md text-on-surface">{t.myDay}</h2>
-                {data?.targetStrain && (
-                  <div className="flex flex-col gap-3">
-                    <button
-                      type="button"
-                      aria-expanded={outlookOpen}
-                      onClick={() => setOutlookOpen((v) => !v)}
-                      className="flex w-full items-center justify-between gap-3 rounded-2xl bg-surface-low px-4 py-3 text-left transition-colors hover:bg-surface-mid"
-                    >
-                      <span className="flex items-center gap-3">
-                        <Sunrise className="h-5 w-5 text-on-variant" aria-hidden="true" />
-                        <span className="font-title text-title-md text-on-surface">
-                          {t.dailyOutlook}
+            node:
+              data?.targetStrain || hasActivities ? (
+                <section aria-label={t.myDay} className="flex flex-col gap-3">
+                  <h2 className="font-headline text-headline-md text-on-surface">{t.myDay}</h2>
+                  {data?.targetStrain && (
+                    <div className="flex flex-col gap-3">
+                      <button
+                        type="button"
+                        aria-expanded={outlookOpen}
+                        onClick={() => setOutlookOpen((v) => !v)}
+                        className="flex w-full items-center justify-between gap-3 rounded-2xl bg-surface-low px-4 py-3 text-left transition-colors hover:bg-surface-mid"
+                      >
+                        <span className="flex items-center gap-3">
+                          <Sunrise className="h-5 w-5 text-on-variant" aria-hidden="true" />
+                          <span className="font-title text-title-md text-on-surface">
+                            {t.dailyOutlook}
+                          </span>
                         </span>
-                      </span>
-                      {outlookOpen ? (
-                        <ChevronDown className="h-5 w-5 text-on-variant" aria-hidden="true" />
-                      ) : (
-                        <ChevronRight className="h-5 w-5 text-on-variant" aria-hidden="true" />
-                      )}
-                    </button>
-                    {outlookOpen && <TargetStrainCard lang={lang} target={data.targetStrain} />}
-                  </div>
-                )}
-              </section>
-            ),
+                        {outlookOpen ? (
+                          <ChevronDown className="h-5 w-5 text-on-variant" aria-hidden="true" />
+                        ) : (
+                          <ChevronRight className="h-5 w-5 text-on-variant" aria-hidden="true" />
+                        )}
+                      </button>
+                      {outlookOpen && <TargetStrainCard lang={lang} target={data.targetStrain} />}
+                    </div>
+                  )}
+                </section>
+              ) : null,
           },
           {
             id: 'activities',
             label: t.todaysActivities,
-            node: (
+            node: hasActivities ? (
               <Panel>
                 <PanelHeader title={t.todaysActivities} />
                 <div className="flex flex-col gap-2">
-                  {sleep &&
-                    sleep.hasOvernight &&
-                    sleep.bedtimeTs != null &&
-                    sleep.wakeTimeTs != null && (
-                      <ActivityRow
-                        chipColor={PULSE_HEX.sleepBlue}
-                        icon={<Moon className="h-4 w-4" fill="currentColor" aria-hidden="true" />}
-                        value={formatHm(sleep.primaryDurationMin ?? sleep.durationMin)}
-                        label={t.sleep}
-                        start={formatClockHmWithOffset(sleep.bedtimeTs, sleep.tzOffsetMin)}
-                        end={formatClockHmWithOffset(sleep.wakeTimeTs, sleep.tzOffsetMin)}
-                      />
-                    )}
+                  {sleepRow && (
+                    <ActivityRow
+                      chipColor={PULSE_HEX.sleepBlue}
+                      icon={<Moon className="h-4 w-4" fill="currentColor" aria-hidden="true" />}
+                      value={formatHm(
+                        sleepRow.sleep.primaryDurationMin ?? sleepRow.sleep.durationMin,
+                      )}
+                      label={t.sleep}
+                      start={formatClockHmWithOffset(sleepRow.start, sleepRow.sleep.tzOffsetMin)}
+                      end={formatClockHmWithOffset(sleepRow.end, sleepRow.sleep.tzOffsetMin)}
+                    />
+                  )}
                   {(sleep?.naps ?? []).map((nap) => (
                     <ActivityRow
                       key={`nap-${nap.startTime}`}
@@ -369,14 +374,9 @@ export const OverviewPanel = memo(function OverviewPanel({
                       />
                     );
                   })}
-                  {!(sleep?.hasOvernight && sleep.bedtimeTs != null) &&
-                    (sleep?.naps?.length ?? 0) === 0 &&
-                    timeline.length === 0 && (
-                      <p className="font-body text-body-sm text-on-variant">—</p>
-                    )}
                 </div>
               </Panel>
-            ),
+            ) : null,
           },
           {
             id: 'habits',

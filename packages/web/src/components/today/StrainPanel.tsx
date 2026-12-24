@@ -18,7 +18,12 @@ interface StrainPanelProps {
   isToday?: boolean;
 }
 
-export const StrainPanel = memo(function StrainPanel({ lang, data, api, isToday }: StrainPanelProps) {
+export const StrainPanel = memo(function StrainPanel({
+  lang,
+  data,
+  api,
+  isToday,
+}: StrainPanelProps) {
   const t = useCopy(lang);
   const st = data.stress && data.stress.sampleCount > 0 ? data.stress : null;
   const stressValue = st ? (st.latest ?? st.avg) : null;
@@ -33,6 +38,8 @@ export const StrainPanel = memo(function StrainPanel({ lang, data, api, isToday 
             ? t.stressNormal
             : '—';
 
+  // No heart rate means strain is unknown, not 0.
+  const hasHr = data.heartRateSeries.length > 0;
   const z = data.strain.zones;
   const zoneTotal = z.zone1 + z.zone2 + z.zone3 + z.zone4 + z.zone5;
   const zoneRows = [
@@ -53,41 +60,45 @@ export const StrainPanel = memo(function StrainPanel({ lang, data, api, isToday 
           label: t.cardRings,
           node: (
             <>
-              <section className="grid grid-cols-2 items-stretch gap-3">
+              <section className={`grid items-stretch gap-3 ${st ? 'grid-cols-2' : 'grid-cols-1'}`}>
                 <div className="flex items-center justify-center rounded-2xl bg-surface-low p-4">
                   <Ring
-                    pct={data.strain.strainIndex / 21}
+                    pct={hasHr ? data.strain.strainIndex / 21 : null}
                     color={PULSE_HEX.strain}
                     stroke={7}
                     className="h-32 w-32"
                     marker
                   >
                     <span className="font-display text-display-lg-mobile tabular-nums text-on-surface">
-                      {data.strain.strainIndex.toFixed(1)}
+                      {hasHr ? data.strain.strainIndex.toFixed(1) : '—'}
                     </span>
                     <span className="font-label text-label-sm uppercase text-on-variant">
                       {t.strain}
                     </span>
-                    <span className="font-mono text-mono-sm tabular-nums text-on-variant">
-                      {Math.round(data.strain.strainPct)}%
-                    </span>
+                    {hasHr && (
+                      <span className="font-mono text-mono-sm tabular-nums text-on-variant">
+                        {Math.round(data.strain.strainPct)}%
+                      </span>
+                    )}
                   </Ring>
                 </div>
-                <div className="flex flex-col items-center gap-1 rounded-2xl bg-surface-low p-4">
-                  <span className="font-label text-label-sm uppercase text-on-surface">
-                    {t.stressMonitor}
-                  </span>
-                  <StressGauge pct={stressValue != null ? stressValue / 100 : null}>
-                    <span className="font-display text-display-lg-mobile tabular-nums text-on-surface">
-                      {stressValue != null ? Math.round(stressValue) : '—'}
+                {st && (
+                  <div className="flex flex-col items-center gap-1 rounded-2xl bg-surface-low p-4">
+                    <span className="font-label text-label-sm uppercase text-on-surface">
+                      {t.stressMonitor}
                     </span>
-                    <span
-                      className={`font-label text-label-sm uppercase ${stressLevelCls(st?.level)}`}
-                    >
-                      {levelText}
-                    </span>
-                  </StressGauge>
-                </div>
+                    <StressGauge pct={stressValue != null ? stressValue / 100 : null}>
+                      <span className="font-display text-display-lg-mobile tabular-nums text-on-surface">
+                        {stressValue != null ? Math.round(stressValue) : '—'}
+                      </span>
+                      <span
+                        className={`font-label text-label-sm uppercase ${stressLevelCls(st?.level)}`}
+                      >
+                        {levelText}
+                      </span>
+                    </StressGauge>
+                  </div>
+                )}
               </section>
             </>
           ),

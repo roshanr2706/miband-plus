@@ -24,6 +24,15 @@ export function shiftIsoDate(isoDate: string, deltaDays: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
+/** "2026-12-22" as a short month and day in the given locale, e.g. "Dec 22". */
+export function formatShortDate(isoDate: string, intlLocale: string): string {
+  return new Date(`${isoDate}T00:00:00Z`).toLocaleDateString(intlLocale, {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
 /** Format a UTC offset in minutes as compact `UTC+8`, `UTC-5`, or `UTC+5:30`. */
 export function formatUtcOffsetShort(offsetMin: number): string {
   const rounded = Math.round(offsetMin);
