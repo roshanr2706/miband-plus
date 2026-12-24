@@ -161,11 +161,11 @@ describe('last resting HR', () => {
 });
 
 describe('weekly plan around skipped nights and days without the band', () => {
-  it('judges bedtime consistency early in the week from the last 3 nights', async () => {
+  it('judges bedtime consistency from the last 7 nights, even on a Monday', async () => {
     // Monday 14th: only one night of the new week exists.
     const { reader, asyncReader } = fixture([]);
     const plan = buildWeeklyPlan(reader, '2026-12-14', USER, TZ);
-    expect(plan.thisWeek).toMatchObject({ nights: 1, bedtimeNights: 3, bedtimeCarried: true, bedtimeSpreadMin: 0 });
+    expect(plan.thisWeek).toMatchObject({ nights: 1, bedtimeNights: 7, bedtimeSpreadMin: 0 });
     expect(plan.thisWeek.met.bedtime).toBe(true);
     expect(await buildWeeklyPlanAsync(asyncReader, '2026-12-14', USER, TZ)).toEqual(plan);
   });
@@ -173,13 +173,22 @@ describe('weekly plan around skipped nights and days without the band', () => {
   it('skips over nights without sleep when it reaches back', () => {
     const { reader } = fixture(['2026-12-13', '2026-12-15', TODAY]);
     const plan = buildWeeklyPlan(reader, TODAY, USER, TZ);
-    expect(plan.thisWeek).toMatchObject({ nights: 1, bedtimeNights: 3, bedtimeCarried: true });
+    expect(plan.thisWeek).toMatchObject({ nights: 1, bedtimeNights: 7 });
     expect(plan.thisWeek.bedtimeSpreadMin).not.toBeNull();
   });
 
-  it('uses only the week\'s own nights once it has 3', () => {
-    const plan = buildWeeklyPlan(fixture([]).reader, TODAY, USER, TZ);
-    expect(plan.thisWeek).toMatchObject({ nights: 3, bedtimeNights: 3, bedtimeCarried: false });
+  it('still uses 7 nights later in the week, and for last week with a skipped night', async () => {
+    const { reader, asyncReader } = fixture(['2026-12-09', '2026-12-10']);
+    const plan = buildWeeklyPlan(reader, TODAY, USER, TZ);
+    expect(plan.thisWeek).toMatchObject({ nights: 3, bedtimeNights: 7 });
+    expect(plan.lastWeek).toMatchObject({ nights: 5, bedtimeNights: 7 });
+    expect(await buildWeeklyPlanAsync(asyncReader, TODAY, USER, TZ)).toEqual(plan);
+  });
+
+  it('looks back 14 days at most', () => {
+    const awake = Array.from({ length: 12 }, (_, i) => shiftIsoDate(TODAY, -i));
+    const plan = buildWeeklyPlan(fixture(awake).reader, TODAY, USER, TZ);
+    expect(plan.thisWeek).toMatchObject({ nights: 0, bedtimeNights: 2, bedtimeSpreadMin: null });
   });
 
   it('leaves days without the band out of the average strain', () => {

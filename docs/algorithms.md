@@ -409,9 +409,9 @@ It shows an association in your own data, not proof of cause.
 | --- | --- | --- |
 | Cardio | 150 minutes | Aerobic minutes (zones 2–5) |
 | Average strain | 35 % | Average over finished days that have heart rate |
-| Bedtime spread | 30 minutes | Circular SD of bedtimes, needs 3 nights |
+| Bedtime spread | 30 minutes | Circular SD of bedtimes over the last 7 nights, needs 3 |
 
-While the week is still in progress and has fewer than 3 nights, the bedtime spread also uses the most recent earlier nights, up to 7 days before Monday, until it has 3. The card then says "last 3 nights". A finished week uses only its own nights.
+The bedtime spread always uses the latest 7 nights with sleep, whichever week they fall in, so it does not restart on Monday. Nights without sleep are passed over, looking back at most 14 days. The card says how many nights it used. A finished week counts back from its Sunday.
 
 ### Notifications
 

@@ -361,7 +361,7 @@ export const zhTW = {
   weeklyBedtime: '就寢規律',
   weeklyBedtimeValue: '±{value} / ±{target} 分鐘',
   weeklyBedtimeWaiting: '已有 {n} / 3 晚資料',
-  weeklyBedtimeCarried: '就寢規律（最近 {n} 晚）',
+  weeklyBedtimeNights: '就寢規律（最近 {n} 晚）',
   weeklyMissed: '未達成',
   weeklyEditTargets: '編輯目標',
   weeklyTargetCardio: '每週有氧分鐘',

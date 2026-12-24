@@ -12,8 +12,10 @@ import { buildTrends, buildTrendsAsync } from './trends.js';
 
 /** Nights needed before bedtime consistency is judged. */
 export const WEEKLY_MIN_BEDTIME_NIGHTS = 3;
-/** How many days before the week a week in progress may reach back for those nights. */
-export const WEEKLY_BEDTIME_LOOKBACK_DAYS = 7;
+/** Bedtime consistency is judged on this many of the latest nights with sleep. */
+export const WEEKLY_BEDTIME_NIGHTS = 7;
+/** How many days back those nights may lie, so skipped nights don't shrink the count. */
+export const WEEKLY_BEDTIME_LOOKBACK_DAYS = 14;
 
 export interface WeekSummary {
   /** Monday and Sunday of the week (local dates). */
@@ -32,10 +34,8 @@ export interface WeekSummary {
   bedtimeSpreadMin: number | null;
   /** Nights with sleep in this week. */
   nights: number;
-  /** Nights the bedtime spread is judged on, including any carried in from before the week. */
+  /** Nights the bedtime spread is judged on: the latest ones up to 7, whichever week they are in. */
   bedtimeNights: number;
-  /** True when the week is in progress and borrowed earlier nights to reach 3. */
-  bedtimeCarried: boolean;
   avgSleepScore: number | null;
   avgRecovery: number | null;
   met: { cardio: boolean; strain: boolean | null; bedtime: boolean | null };
@@ -101,15 +101,14 @@ export function summarizeWeek(
   const finished = pts.filter((p) => p.date < today);
   const strainPts = (finished.length > 0 ? finished : pts).filter((p) => p.hasHrData !== false);
   const avgStrainPct = avg(strainPts.map((p) => p.strainPct));
-  const beds = dates.map((d) => bedtimes.get(d)).filter((v): v is number => v != null);
-  const nights = beds.length;
-  // The count would otherwise restart every Monday, and a skipped night would push it back further,
-  // so a week in progress borrows the most recent earlier nights. A finished week stands alone.
-  if (weekEnd >= today) {
-    for (let i = 1; i <= WEEKLY_BEDTIME_LOOKBACK_DAYS && beds.length < WEEKLY_MIN_BEDTIME_NIGHTS; i++) {
-      const bed = bedtimes.get(shiftIsoDate(weekStart, -i));
-      if (bed != null) beds.push(bed);
-    }
+  const nights = dates.filter((d) => bedtimes.has(d)).length;
+  // Always the latest 7 nights up to today (or the end of a finished week). Counting only the
+  // week's own nights would restart every Monday, and a skipped night would set it back further.
+  const beds: number[] = [];
+  const lastDate = weekEnd < today ? weekEnd : today;
+  for (let i = 0; i < WEEKLY_BEDTIME_LOOKBACK_DAYS && beds.length < WEEKLY_BEDTIME_NIGHTS; i++) {
+    const bed = bedtimes.get(shiftIsoDate(lastDate, -i));
+    if (bed != null) beds.push(bed);
   }
   const bedtimeSpreadMin =
     beds.length >= WEEKLY_MIN_BEDTIME_NIGHTS ? Math.round(circularStdMin(beds).stdMin) : null;
@@ -122,7 +121,6 @@ export function summarizeWeek(
     bedtimeSpreadMin,
     nights,
     bedtimeNights: beds.length,
-    bedtimeCarried: beds.length > nights,
     avgSleepScore: avg(pts.map((p) => p.sleepScore).filter((v): v is number => v != null)),
     avgRecovery: avg(pts.map((p) => p.recoveryScore).filter((v): v is number => v != null)),
     met: {
@@ -152,6 +150,12 @@ function assemble(
   };
 }
 
+/** First sleep date to load: the bedtime look-back before the end of last week, and one day spare. */
+function bedtimeFetchStart(today: string): string {
+  const lastWeekEnd = shiftIsoDate(weekStartOf(today), -1);
+  return shiftIsoDate(lastWeekEnd, -WEEKLY_BEDTIME_LOOKBACK_DAYS);
+}
+
 /** This week's progress and last week's result against the user's weekly targets. */
 export function buildWeeklyPlan(
   db: PulseDataReader,
@@ -160,9 +164,9 @@ export function buildWeeklyPlan(
   timeZone = 'Asia/Taipei',
 ): WeeklyPlanResponse {
   const targets = db.getUserProfile(userId).weeklyTargets ?? DEFAULT_WEEKLY_TARGETS;
-  const lastStart = shiftIsoDate(weekStartOf(today), -7);
+  const sleepStart = bedtimeFetchStart(today);
   const points = buildTrends(db, 14, today, userId, timeZone).points;
-  const sleepRows = db.getSleepSessionsByDateRange(shiftIsoDate(lastStart, -1), today, userId);
+  const sleepRows = db.getSleepSessionsByDateRange(sleepStart, today, userId);
   return assemble(today, targets, points, sleepRows, timeZone);
 }
 
@@ -176,8 +180,8 @@ export async function buildWeeklyPlanAsync(
   timeZone = 'Asia/Taipei',
 ): Promise<WeeklyPlanResponse> {
   const targets = (await db.getUserProfile(userId)).weeklyTargets ?? DEFAULT_WEEKLY_TARGETS;
-  const lastStart = shiftIsoDate(weekStartOf(today), -7);
+  const sleepStart = bedtimeFetchStart(today);
   const points = (await buildTrendsAsync(db, 14, today, userId, timeZone)).points;
-  const sleepRows = await db.getSleepSessionsByDateRange(shiftIsoDate(lastStart, -1), today, userId);
+  const sleepRows = await db.getSleepSessionsByDateRange(sleepStart, today, userId);
   return assemble(today, targets, points, sleepRows, timeZone);
 }

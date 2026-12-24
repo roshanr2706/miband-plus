@@ -370,7 +370,7 @@ export const en: CopyDict = {
   weeklyBedtime: 'Bedtime consistency',
   weeklyBedtimeValue: '±{value} / ±{target} min',
   weeklyBedtimeWaiting: '{n} of 3 nights',
-  weeklyBedtimeCarried: 'Bedtime consistency (last {n} nights)',
+  weeklyBedtimeNights: 'Bedtime consistency (last {n} nights)',
   weeklyMissed: 'missed',
   weeklyEditTargets: 'Edit targets',
   weeklyTargetCardio: 'Cardio minutes per week',

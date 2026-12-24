@@ -363,7 +363,7 @@ export const zhCN: CopyDict = {
   weeklyBedtime: '就寝规律',
   weeklyBedtimeValue: '±{value} / ±{target} 分钟',
   weeklyBedtimeWaiting: '已有 {n} / 3 晚数据',
-  weeklyBedtimeCarried: '就寝规律（最近 {n} 晚）',
+  weeklyBedtimeNights: '就寝规律（最近 {n} 晚）',
   weeklyMissed: '未达成',
   weeklyEditTargets: '编辑目标',
   weeklyTargetCardio: '每周有氧分钟',

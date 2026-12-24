@@ -12,7 +12,6 @@ const week: WeekSummary = {
   avgStrainPct: 38.4,
   bedtimeSpreadMin: 20,
   bedtimeNights: 6,
-  bedtimeCarried: false,
   nights: 6,
   avgSleepScore: 81,
   avgRecovery: 66,
@@ -30,12 +29,12 @@ describe('Weekly plan card helpers', () => {
 
   it('explains when bedtime consistency is not known yet', () => {
     const rows = weekRows(copy.en, { ...week, bedtimeNights: 1, bedtimeSpreadMin: null, met: { ...week.met, bedtime: null } }, targets);
-    expect(rows[2]).toMatchObject({ value: '1 of 3 nights', progress: null, met: null });
+    expect(rows[2]).toMatchObject({ label: 'Bedtime consistency', value: '1 of 3 nights', progress: null, met: null });
   });
 
-  it('says when the spread borrows nights from last week', () => {
-    const rows = weekRows(copy.en, { ...week, bedtimeNights: 3, bedtimeCarried: true }, targets);
-    expect(rows[2]).toMatchObject({ label: 'Bedtime consistency (last 3 nights)', value: '±20 / ±30 min' });
+  it('says how many nights bedtime consistency covers', () => {
+    const rows = weekRows(copy.en, { ...week, bedtimeNights: 7 }, targets);
+    expect(rows[2]).toMatchObject({ label: 'Bedtime consistency (last 7 nights)', value: '±20 / ±30 min' });
   });
 
   it('has every weekly string in every language with the same placeholders', () => {
