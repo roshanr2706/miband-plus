@@ -204,6 +204,15 @@ describe('screens on days with missing data', () => {
     expect(text(todayView(await today()))).not.toContain(t.noBandDataToday);
   });
 
+  it('gives no training advice for a past day the band recorded nothing', async () => {
+    const past = text(todayView(await bandOff(), false));
+    expect(past).not.toContain(t.summaryTitle);
+    expect(past).not.toContain(t.dailyOutlook);
+    // Today can still sync, and a skipped night with the band on keeps its advice.
+    expect(text(todayView(await bandOff()))).toContain(t.dailyOutlook);
+    expect(text(todayView(await skippedNight(), false))).toContain(t.dailyOutlook);
+  });
+
   it('the Trends chart breaks the strain line on days without heart rate', async () => {
     const { points } = await demoApiRequest<TrendsResponse>('/api/dashboard/trends?days=7');
     const chart = (pts: typeof points) =>

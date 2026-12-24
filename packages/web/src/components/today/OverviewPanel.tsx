@@ -114,6 +114,14 @@ export const OverviewPanel = memo(function OverviewPanel({
   // No heart rate means strain is unknown, not 0.
   const strainIdx = data && data.heartRateSeries.length > 0 ? data.strain.strainIndex : null;
 
+  // A past day the band recorded nothing on gets no training advice: there is nothing to base it on.
+  const nothingRecorded =
+    isToday === false &&
+    data != null &&
+    data.heartRateSeries.length === 0 &&
+    data.sleep.durationMin === 0;
+  const targetStrain = nothingRecorded ? null : (data?.targetStrain ?? null);
+
   // Health monitor summary
   const hm = data?.healthMonitor;
   const evaluated = hm ? hm.signals.filter((s) => s.severity !== 'no_data') : [];
@@ -211,7 +219,10 @@ export const OverviewPanel = memo(function OverviewPanel({
           {
             id: 'summary',
             label: t.summaryTitle,
-            node: data?.summary ? <DailySummaryCard lang={lang} summary={data.summary} /> : null,
+            node:
+              data?.summary && !nothingRecorded ? (
+                <DailySummaryCard lang={lang} summary={data.summary} />
+              ) : null,
           },
           {
             id: 'monitors',
@@ -290,10 +301,10 @@ export const OverviewPanel = memo(function OverviewPanel({
             id: 'myDay',
             label: t.myDay,
             node:
-              data?.targetStrain || hasActivities ? (
+              targetStrain || hasActivities ? (
                 <section aria-label={t.myDay} className="flex flex-col gap-3">
                   <h2 className="font-headline text-headline-md text-on-surface">{t.myDay}</h2>
-                  {data?.targetStrain && (
+                  {targetStrain && (
                     <div className="flex flex-col gap-3">
                       <button
                         type="button"
@@ -313,7 +324,7 @@ export const OverviewPanel = memo(function OverviewPanel({
                           <ChevronRight className="h-5 w-5 text-on-variant" aria-hidden="true" />
                         )}
                       </button>
-                      {outlookOpen && <TargetStrainCard lang={lang} target={data.targetStrain} />}
+                      {outlookOpen && <TargetStrainCard lang={lang} target={targetStrain} />}
                     </div>
                   )}
                 </section>
