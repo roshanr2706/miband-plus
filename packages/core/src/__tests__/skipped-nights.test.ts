@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   type AsyncPulseDataReader,
   buildDailyOverview,
@@ -13,6 +13,7 @@ import {
   shiftIsoDate,
   type StoredSleepRow,
 } from '../index.js';
+import { latestBandDataAt } from '../analytics/dashboardHelpers.js';
 
 // Synthetic fixtures only. 2026-12-16 is a Wednesday.
 const TZ = 'Asia/Taipei';
@@ -207,5 +208,29 @@ describe('weekly plan around skipped nights and days without the band', () => {
   it('marks Trends days without heart rate', () => {
     const pts = buildTrends(fixture([], [YESTERDAY]).reader, 7, TODAY, USER, TZ).points;
     expect(pts.map((p) => p.hasHrData)).toEqual([true, true, true, true, true, false, true]);
+  });
+});
+
+describe('when the band last recorded anything', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('is the newest reading for today, the same from both readers', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(ts(TODAY, 20) * 1000));
+    const { reader, asyncReader } = fixture([], [YESTERDAY, TODAY]);
+    const lastWorn = shiftIsoDate(TODAY, -2);
+    const day = buildDailyOverview(reader, TODAY, TZ);
+    expect(day.lastBandDataAt).toBe(ts(lastWorn, 23, 50));
+    expect((await buildDailyOverviewAsync(asyncReader, TODAY, TZ)).lastBandDataAt).toBe(
+      day.lastBandDataAt,
+    );
+    expect(buildDailyOverview(reader, YESTERDAY, TZ).lastBandDataAt).toBeNull();
+  });
+
+  it('counts a sleep that is newer than the last reading, and is null with neither', () => {
+    const hr = new Map([[TODAY, [{ timestamp: ts(TODAY, 1), bpm: 60 }]]]);
+    expect(latestBandDataAt(hr, [{ endTime: ts(TODAY, 7) }])).toBe(ts(TODAY, 7));
+    expect(latestBandDataAt(hr, [{ endTime: ts(TODAY, 0) }])).toBe(ts(TODAY, 1));
+    expect(latestBandDataAt(new Map(), [])).toBeNull();
   });
 });

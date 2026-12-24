@@ -165,6 +165,8 @@ export const zhTW = {
   notRecordedYet: '尚無紀錄',
   noBandDataToday: '今天還沒有手環資料。如果一直有配戴，請開啟小米運動健康 App 同步。',
   noBandDataPast: '這一天沒有手環資料，可能未配戴或尚未同步。',
+  bandGapBanner:
+    '已同步，但手環自 {time} 起沒有新資料。如果一直有配戴，請先開啟小米運動健康 App 同步，再回到這裡同步。',
   lastNDays: '最近 {n} 天',
   weeklyProgress: '每週恢復',
   trendInsightUp: '與此期間初相比，你的恢復提升了 {pct}。',

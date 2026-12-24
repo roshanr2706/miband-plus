@@ -20,6 +20,8 @@ interface TodayViewProps {
   selectedDate: string;
   todayDate: string;
   isToday: boolean;
+  /** The banner above the tabs already says the band has sent nothing, so don't repeat it. */
+  bandGapReported?: boolean;
   onShiftDate: (delta: number) => void;
   onSelectDate: (isoDate: string) => void;
   onGoToday: () => void;
@@ -40,6 +42,7 @@ export function TodayView({
   selectedDate,
   todayDate,
   isToday,
+  bandGapReported = false,
   onShiftDate,
   onSelectDate,
   onGoToday,
@@ -156,7 +159,7 @@ export function TodayView({
           onNextDay={() => onShiftDate(1)}
         >
           <div className={`transition-opacity duration-200 ${loading && data ? 'opacity-65' : ''}`}>
-            {noBandData && (
+            {noBandData && !(isToday && bandGapReported) && (
               <p className="mb-4 flex items-center gap-3 rounded-2xl bg-surface-low p-4 font-body text-body-sm text-on-variant">
                 <Watch className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {isToday ? t.noBandDataToday : t.noBandDataPast}

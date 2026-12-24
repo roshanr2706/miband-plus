@@ -16,6 +16,12 @@ import {
   saveLang,
   saveSession,
 } from './lib/connection';
+import {
+  bandGapKey,
+  bandGapSince,
+  readDismissedBandGap,
+  storeDismissedBandGap,
+} from './lib/bandGap';
 import { IS_DEMO_MODE } from './lib/demoMode';
 import {
   copy,
@@ -471,6 +477,11 @@ export function App() {
   const effectiveSyncing = isAnySyncing || Boolean(dayData?.syncing);
   isAnySyncingRef.current = effectiveSyncing;
 
+  // Reminder after a sync that brought nothing new from the band.
+  const [dismissedGap, setDismissedGap] = useState(readDismissedBandGap);
+  const gapSince = bandGapSince(dayData, effectiveSyncing);
+  const gapKey = gapSince != null ? bandGapKey(gapSince, todayDate) : null;
+
   const prevHeartbeatSignalRef = useRef({
     connected: false,
     syncing: false,
@@ -793,6 +804,13 @@ export function App() {
             updateCheck={updateCheck}
             updateBannerDismissed={updateBannerDismissed}
             onDismissUpdateBanner={handleDismissUpdateBanner}
+            bandGapSince={gapKey !== dismissedGap ? gapSince : null}
+            todayDate={todayDate}
+            onDismissBandGap={() => {
+              if (gapKey == null) return;
+              storeDismissedBandGap(gapKey);
+              setDismissedGap(gapKey);
+            }}
           />
 
           <PullToRefresh
@@ -812,6 +830,7 @@ export function App() {
                   selectedDate={selectedDate || dayData?.date || todayDate}
                   todayDate={todayDate}
                   isToday={!selectedDate || selectedDate === todayDate}
+                  bandGapReported={gapSince != null}
                   onShiftDate={handleShiftDate}
                   onSelectDate={handleSelectDate}
                   onGoToday={handleGoToday}

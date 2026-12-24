@@ -174,6 +174,8 @@ export const en: CopyDict = {
   notRecordedYet: 'Not recorded yet',
   noBandDataToday: 'No band data yet today. If you have been wearing your band, open Mi Fitness to sync it.',
   noBandDataPast: 'No band data for this day. The band was off or has not synced.',
+  bandGapBanner:
+    'Synced, but nothing new from your band since {time}. If you have been wearing it, open Mi Fitness to sync it, then sync here again.',
   lastNDays: 'Last {n} days',
   weeklyProgress: 'Weekly recovery',
   trendInsightUp: 'Your recovery is up {pct} since the start of this period.',

@@ -1,7 +1,8 @@
-import { Download, RefreshCw, X } from 'lucide-react';
+import { Download, RefreshCw, Watch, X } from 'lucide-react';
 import { resolveUpdateDownloadUrl, type UpdateCheckResult } from '../../lib/appUpdate';
+import { formatGapSince } from '../../lib/bandGap';
 import { IS_DEMO_MODE } from '../../lib/demoMode';
-import { copy, type Lang } from '../../lib/i18n';
+import { copy, getLanguageMeta, type Lang } from '../../lib/i18n';
 import {
   getLocalApiAdapter,
   IS_MOBILE_BUILD,
@@ -23,6 +24,10 @@ interface StatusBannersProps {
   updateCheck: UpdateCheckResult | null;
   updateBannerDismissed: boolean;
   onDismissUpdateBanner: () => void;
+  /** When the band last recorded anything, if the last sync brought nothing newer; else null. */
+  bandGapSince: number | null;
+  todayDate: string;
+  onDismissBandGap: () => void;
 }
 
 export function StatusBanners({
@@ -37,6 +42,9 @@ export function StatusBanners({
   updateCheck,
   updateBannerDismissed,
   onDismissUpdateBanner,
+  bandGapSince,
+  todayDate,
+  onDismissBandGap,
 }: StatusBannersProps) {
   const t = copy[lang];
   const showSyncBanner =
@@ -90,6 +98,31 @@ export function StatusBanners({
         >
           <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin text-emerald-600 dark:text-emerald-400" />
           <span className="leading-snug">{syncBannerText}</span>
+        </div>
+      )}
+
+      {bandGapSince != null && (
+        <div
+          role="status"
+          className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-400/25 dark:text-amber-200"
+        >
+          <div className="flex min-w-0 items-start gap-2.5">
+            <Watch className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 leading-snug">
+              {t.bandGapBanner.replace(
+                '{time}',
+                formatGapSince(bandGapSince, todayDate, getLanguageMeta(lang).intlLocale),
+              )}
+            </span>
+          </div>
+          <button
+            type="button"
+            aria-label={t.dismiss}
+            onClick={onDismissBandGap}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-amber-500/15"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
 

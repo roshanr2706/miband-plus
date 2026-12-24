@@ -167,6 +167,8 @@ export const zhCN: CopyDict = {
   notRecordedYet: '暂无记录',
   noBandDataToday: '今天还没有手环数据。如果一直有佩戴，请打开小米运动健康 App 同步。',
   noBandDataPast: '这一天没有手环数据，可能未佩戴或尚未同步。',
+  bandGapBanner:
+    '已同步，但手环自 {time} 起没有新数据。如果一直有佩戴，请先打开小米运动健康 App 同步，再回到这里同步。',
   lastNDays: '最近 {n} 天',
   weeklyProgress: '每周恢复',
   trendInsightUp: '与此期间初相比，你的恢复提升了 {pct}。',

@@ -88,7 +88,7 @@ const health = (d: DailyOverview) =>
   renderToString(
     createElement(HealthPanel, { lang: 'en', data: d, banners: null, onGoSettings: () => {} }),
   );
-const todayView = (d: DailyOverview, isToday = true) =>
+const todayView = (d: DailyOverview, isToday = true, bandGapReported = false) =>
   renderToString(
     createElement(TodayView, {
       lang: 'en',
@@ -97,6 +97,7 @@ const todayView = (d: DailyOverview, isToday = true) =>
       selectedDate: d.date,
       todayDate: d.date,
       isToday,
+      bandGapReported,
       onShiftDate: () => {},
       onSelectDate: () => {},
       onGoToday: () => {},
@@ -197,6 +198,9 @@ describe('screens on days with missing data', () => {
     const off = await bandOff();
     expect(text(todayView(off))).toContain(t.noBandDataToday);
     expect(text(todayView(off, false))).toContain(t.noBandDataPast);
+    // The banner after a sync already says it for today.
+    expect(text(todayView(off, true, true))).not.toContain(t.noBandDataToday);
+    expect(text(todayView(off, false, true))).toContain(t.noBandDataPast);
     const disconnected = text(todayView({ ...off, miConnected: false }));
     expect(disconnected).not.toContain(t.noBandDataToday);
     // Awake all night with the band on is not a band-off day.

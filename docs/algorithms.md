@@ -452,3 +452,5 @@ These ranges are applied everywhere a value is read. Anything outside is treated
 | SpO2 | 70–100 % |
 | Main overnight sleep | 3 hours or more |
 | Band off the wrist | a heart-rate gap over 15 minutes |
+
+**Nothing new from the band.** After a successful sync, the app compares the sync time with the newest heart-rate reading or end of sleep. If that is 6 hours old or more, a banner says since when and asks the user to open Mi Fitness, because a band that was worn but not synced looks the same as one that was off. No value is estimated for the gap. Dismissing it covers that gap for the rest of the day. It is not shown when the band has recorded nothing in the loaded days.

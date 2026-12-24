@@ -85,6 +85,11 @@ export interface DailyOverview {
    * (no sleep, or the band was off). Null when `date` has its own value or there is nothing earlier.
    */
   lastRestingHr?: { bpm: number; date: string } | null;
+  /**
+   * When the band last recorded anything (Unix seconds): the newest heart-rate reading or end of
+   * sleep. Only when the date is today in the user's time zone, and null when nothing is loaded.
+   */
+  lastBandDataAt?: number | null;
   spo2Avg: number | null;
   steps: number;
   /**
@@ -668,6 +673,20 @@ export function latestRestingHr(
   for (const [date, bpm] of rhrByDate) {
     if (bpm != null && (latest == null || date > latest.date)) latest = { bpm, date };
   }
+  return latest;
+}
+
+/** The newest heart-rate reading or end of sleep in Unix seconds; null when there is neither. */
+export function latestBandDataAt(
+  hrByDate: Map<string, HeartRateSample[]>,
+  sleepSessions: Iterable<{ endTime: number }>,
+): number | null {
+  let latest: number | null = null;
+  const consider = (ts: number) => {
+    if (latest == null || ts > latest) latest = ts;
+  };
+  for (const samples of hrByDate.values()) for (const s of samples) consider(s.timestamp);
+  for (const s of sleepSessions) consider(s.endTime);
   return latest;
 }
 
