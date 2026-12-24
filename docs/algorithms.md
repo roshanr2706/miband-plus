@@ -10,6 +10,7 @@ All calculations live in `packages/core/src/analytics/`. They are pure functions
 - [Max heart rate](#max-heart-rate)
 - [Resting heart rate](#resting-heart-rate)
 - [Strain and heart-rate zones](#strain-and-heart-rate-zones)
+- [Running strain](#running-strain)
 - [Sleep](#sleep)
 - [Recovery](#recovery)
 - [Stress](#stress)
@@ -87,6 +88,35 @@ strain index (0–21) = strain % / 100 × 21
 
 A quiet office day (about 5–10 TRIMP) lands around 10–18 %; a 45–60 minute run (about 60–120 TRIMP) lands around 56–75 %.
 
+This is the effort of one calendar day. Training load, calories, sleep need and the weekly plan use it. The strain you see on Today, Trends, the widget and in the strain target is the running strain below.
+
+## Running strain
+
+`createCarryover` in `carryover.ts`. Strain does not restart at midnight. It is a running TRIMP total that effort adds to and sleep clears:
+
+```
+after a sleep:   carried = (total before sleep) × (1 − cleared)
+without a sleep: carried = total so far
+running strain = strain %(carried + effort since)
+```
+
+**How much a sleep clears.** `cleared = min(1, sleep / (0.9 × base need)) × quality`. Quality is 1 for a normal night. It drops by up to 0.3 when deep and REM are under half their target shares, and by up to 0.2 when efficiency is under 85 % (all of it at 75 %). One full, normal night always clears everything.
+
+**When there was no sleep.** The total is carried only if the band was on. The app looks at heart rate from 18:00 the evening before (or your last wake-up, if later) until noon:
+
+| What it finds | Result |
+| --- | --- |
+| No gap of 3 hours or more, and heart rate stayed above sleeping level | Awake: everything is carried |
+| A gap of 3 hours or more, or no heart rate at all on a past day | Band off: nothing is carried |
+| 3 hours or more within 5 bpm of your usual sleeping heart rate | Probably a sleep that did not sync: nothing is carried |
+| Today, no readings for 3 hours or more and less than 24 hours awake | Not synced yet: nothing is carried |
+
+- Your usual sleeping heart rate is the median of up to 7 recent nights. Without one, nothing is carried.
+- Each date is worked out from the 7 days before it, so Today and Trends show the same value.
+- A past day runs until bed, so effort after midnight stays with the day before.
+
+These limits and shares are this app's own choices, not published values.
+
 ## Sleep
 
 ### Sleep need
@@ -97,6 +127,8 @@ A quiet office day (about 5–10 TRIMP) lands around 10–18 %; a 45–60 minute
 need = base need + min(90, 0.4 × prior sleep debt) + strain extra
 strain extra = min(45, (yesterday's strain % − 40) / 60 × 45), only when strain % > 40
 ```
+
+If yesterday had no sleep because you were awake for 24 hours or more, prior sleep debt is your whole base need. If the band was off, it is 0.
 
 ### Sleep score (0–100)
 
@@ -177,8 +209,19 @@ Timing sub-score: 85 when the low point falls in the first 40 % of the night, th
 ### Final score and zone
 
 - **SpO2 penalty**: if the overnight SpO2 average is under 94 %, subtract `min(15, (94 − SpO2) × 5)`.
+- **Lost sleep**: subtract points for sleep still missing from before last night, such as a skipped night. The first 225 minutes cost nothing, because the higher sleep need already covers them. After that it is 20 points per 225 minutes, up to 35. A full night halves what is still missing.
 - **Zone**: 67 or more is green, 34–66 yellow, below 34 red. The zone is "calibrating" until a baseline has 3 nights.
 - **Calibrating label**: shown until 7 nights of history.
+
+### Days without sleep
+
+When you wore the band and did not sleep (see [Running strain](#running-strain)), Recovery is the last scored morning, run down by the hours awake:
+
+```
+recovery = last score × 0.5 ^ ((hours awake − 16) / 16)   (no change up to 16 hours)
+```
+
+It is carried for at most 3 days after the last sleep. If the band was off, there is no score, as before.
 
 ## Stress
 
@@ -235,7 +278,7 @@ Neighbouring bins are lightly smoothed with weights 0.2, 0.6 and 0.2, never acro
 
 **Weekly aerobic minutes** are compared with the WHO goal of 150 minutes.
 
-**Strain target** (percent range for today):
+**Strain target** (percent range for today, compared with the running strain):
 
 | Recovery | Target |
 | --- | --- |
@@ -334,7 +377,7 @@ time in bed = sleep need / efficiency + time to fall asleep
 bedtime = wake time − time in bed, rounded to 5 minutes
 ```
 
-- **Sleep need**: as above, with today's debt and strain.
+- **Sleep need**: as above, with today's debt and strain. After a day without sleep, the debt is your whole base need.
 - **Efficiency**: last night's value, clamped to 75–100 %, default 90 %.
 - **Time to fall asleep**: clamped to 5–45 minutes, default 15.
 - **Wake time**: an override you set, then your usual wake time, then 07:00.
@@ -346,6 +389,7 @@ bedtime = wake time − time in bed, rounded to 5 minutes
 - HRV 10 % or more from baseline.
 - Resting HR 3 bpm or more from baseline.
 - Sleep debt of 60 minutes or more.
+- Awake for 20 hours or more.
 - A sleep score of 85 or more.
 
 ### Habit journal
@@ -374,7 +418,7 @@ While the week is still in progress and has fewer than 3 nights, the bedtime spr
 `planNotifications` in `notifications.ts`, after each sync:
 
 - **Recovery ready**: once a day.
-- **Strain target reached**: once a day.
+- **Strain target reached** (running strain): once a day.
 - **Warning signs** (health monitor at alert): once a day.
 - **Bedtime**: a reminder at the planned bedtime.
 

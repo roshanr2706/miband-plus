@@ -8,6 +8,7 @@ export const SUMMARY_HRV_DELTA_PCT = 10;
 export const SUMMARY_RHR_DELTA_BPM = 3;
 export const SUMMARY_SLEEP_DEBT_MIN = 60;
 export const SUMMARY_GOOD_SLEEP_SCORE = 85;
+export const SUMMARY_AWAKE_HOURS = 20;
 export const SUMMARY_MAX_REASONS = 2;
 
 export type SummaryCode =
@@ -21,6 +22,7 @@ export type SummaryCode =
   | 'rhr_low'
   | 'sleep_short'
   | 'sleep_good'
+  | 'awake_long'
   | 'advice_rest'
   | 'advice_train'
   | 'advice_easy'
@@ -49,8 +51,8 @@ export interface SummaryInput {
 
 /**
  * Rule-based plain-words summary of the day from values the app already shows: a headline from
- * recovery, up to two reasons (HRV or resting HR off baseline, short or good sleep) and one piece
- * of advice from the health monitor and today's strain target. Deterministic and offline.
+ * recovery, up to two reasons (HRV or resting HR off baseline, a long time awake, short or good
+ * sleep) and one piece of advice from the health monitor and today's strain target. Deterministic and offline.
  */
 export function buildDailySummary(o: SummaryInput): DailySummary {
   const r = o.recovery;
@@ -80,6 +82,13 @@ export function buildDailySummary(o: SummaryInput): DailySummary {
       code: r.rhrDeltaBpm > 0 ? 'rhr_high' : 'rhr_low',
       values: { bpm },
       weight: Math.abs(r.rhrDeltaBpm) / SUMMARY_RHR_DELTA_BPM,
+    });
+  }
+  if (r.carried && r.carried.awakeHours >= SUMMARY_AWAKE_HOURS) {
+    candidates.push({
+      code: 'awake_long',
+      values: { hours: Math.round(r.carried.awakeHours) },
+      weight: r.carried.awakeHours / 8,
     });
   }
   if (o.sleep.hasOvernight) {

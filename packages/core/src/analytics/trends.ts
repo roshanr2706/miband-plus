@@ -6,6 +6,7 @@ import {
   type StoredWorkoutRow,
 } from '../storage/types.js';
 import { buildDateList, shiftIsoDate } from '../time/index.js';
+import { createCarryover } from './carryover.js';
 import { computePeriodComparison } from './comparison.js';
 import {
   attachWorkoutVo2Estimates,
@@ -184,10 +185,19 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     customMaxHr: maxHrFor(evalDates[0]),
     restingHr: prev0Rhr,
   });
-  let prevBaseSleep = calculateSleepAnalysis(
-    sleepByDate.get(prev0) ?? [],
-    profile.baseSleepNeedMin,
-  );
+  const carryover = createCarryover({
+    profile,
+    timeZone,
+    todayInTz,
+    nowHourInTz,
+    sleepByDate,
+    primaryEpisodeByDate,
+    rhrMap,
+    hrByDate,
+    workouts: allWorkouts,
+    overnightSpo2For: (date) => overnightSpo2ByDate.get(date) ?? [],
+    maxHrFor,
+  });
 
   const stressSourceByDate = new Map<string, StressSource>();
   const detectedByDate = new Map<string, DatedDetectedActivity[]>();
@@ -224,10 +234,11 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
         restingHr: prevRhr,
       });
     }
+    const priorSleepDebtMin = carryover.priorSleepDebtMin(d);
     const sleep = calculateSleepAnalysis(
       sess,
       profile.baseSleepNeedMin,
-      prevBaseSleep.hasOvernight ? prevBaseSleep.debtMin : 0,
+      priorSleepDebtMin,
       prevStrain.strainPct,
       resolveSleepRegularityForDate(d, primaryEpisodeByDate, timeZone)?.score ?? null,
     );
@@ -240,14 +251,14 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     const overnightSpo2 = overnightSpo2ByDate.get(d) ?? [];
     const recoverySpo2Avg = medianRecoverySpo2(overnightSpo2);
     const dayTravelStatus = calculateTravelStatus(allDailyTzOffsets, d);
-    const recovery = calculateRecovery({
+    const morningRecovery = calculateRecovery({
       hrvMs,
       restingHrBpm,
       // Same strain-free sleep score as buildDailyOverview (see calculateRecoverySleepScore).
       sleepScore: calculateRecoverySleepScore(
         sess,
         profile.baseSleepNeedMin,
-        prevBaseSleep.hasOvernight ? prevBaseSleep.debtMin : 0,
+        priorSleepDebtMin,
         sleep,
       ),
       spo2Avg: recoverySpo2Avg,
@@ -261,7 +272,10 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
         hrByDate.get(shiftIsoDate(d, -1)) ?? [],
         hr,
       ),
+      sleepLossPenalty: carryover.sleepLossPenalty(d),
     });
+    const recovery = carryover.applyToRecovery(d, morningRecovery);
+    const runningStrain = carryover.runningStrain(d);
 
     // Compute per-date rolling calibrated VO2 max (w.date in [d-60, d]) so historical
     // activeCalories match buildDailyOverview(d) without future-workout lookahead.
@@ -332,7 +346,6 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     prevStrain = strain;
     prevHr = hr;
     prevStrainRhr = effectiveRhr;
-    prevBaseSleep = calculateSleepAnalysis(sess, profile.baseSleepNeedMin);
 
     return {
       date: d,
@@ -341,6 +354,8 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       hasHrData: hr.length > 0,
       strainPct: strain.strainPct,
       strainIndex: strain.strainIndex,
+      runningStrainPct: runningStrain.strainPct,
+      runningStrainIndex: runningStrain.strainIndex,
       rawTrimp: strain.rawTrimp,
       aerobicMin:
         strain.zones.zone2 + strain.zones.zone3 + strain.zones.zone4 + strain.zones.zone5,
@@ -523,8 +538,8 @@ export function buildTrends(
   const profile = db.getUserProfile(userId);
 
   const sleepRows = db.getSleepSessionsByDateRange(win.sleepFetchStart, win.sleepFetchEnd, userId);
-  const rhrMap = db.getRestingHrRange(win.fetchStart, endDate, userId);
-  const hrByDate = db.getHeartRateByDateRange(win.hrFetchStart, endDate, userId);
+  const rhrMap = db.getRestingHrRange(win.historyStart, win.hrFetchEnd, userId);
+  const hrByDate = db.getHeartRateByDateRange(win.hrFetchStart, win.hrFetchEnd, userId);
   const spo2Map = db.getSpO2ByDateRange(win.evalDates[0], endDate, userId);
   const stressByDate =
     db.getStressByDateRange?.(win.evalDates[0], endDate, userId) ??
@@ -542,7 +557,7 @@ export function buildTrends(
   const activityLabels =
     db.getActivityLabelsByDateRange?.(shiftIsoDate(win.evalDates[0], -1), endDate, userId) ?? [];
   const caloriesMap = db.getCaloriesByDateRange(win.evalDates[0], endDate, userId);
-  const allWorkouts = dedupeWorkoutRows(db.getWorkoutsByDateRange(win.fetchStart, endDate, userId));
+  const allWorkouts = dedupeWorkoutRows(db.getWorkoutsByDateRange(win.historyStart, endDate, userId));
 
   const sleepByDate = groupSleepRowsByDate(sleepRows);
   const primaryEpisodeByDate = buildPrimaryOvernightMap(sleepByDate);
@@ -559,13 +574,13 @@ export function buildTrends(
     );
     ({ overnightSpo2ByDate, rangeWorkouts } = assembleTrendsSpo2FromBatch(
       batchedSpo2,
-      win.evalDates,
+      win.spo2Dates,
       primaryEpisodeByDate,
       rawRangeWorkouts,
     ));
   } else {
     overnightSpo2ByDate = new Map<string, number[]>();
-    for (const d of win.evalDates) {
+    for (const d of win.spo2Dates) {
       const primaryEp = primaryEpisodeByDate.get(d);
       if (primaryEp) {
         const epWin = getEpisodeWindow(primaryEp);
@@ -641,8 +656,8 @@ export async function buildTrendsAsync(
   ] = await Promise.all([
     db.getUserProfile(userId),
     db.getSleepSessionsByDateRange(win.sleepFetchStart, win.sleepFetchEnd, userId),
-    db.getRestingHrRange(win.fetchStart, endDate, userId),
-    db.getHeartRateByDateRange(win.hrFetchStart, endDate, userId),
+    db.getRestingHrRange(win.historyStart, win.hrFetchEnd, userId),
+    db.getHeartRateByDateRange(win.hrFetchStart, win.hrFetchEnd, userId),
     db.getSpO2ByDateRange(win.evalDates[0], endDate, userId),
     db.getStressByDateRange
       ? db.getStressByDateRange(win.evalDates[0], endDate, userId)
@@ -661,7 +676,7 @@ export async function buildTrendsAsync(
       ? db.getStandHoursByDateRange(xiaomiActivityWindowStart(win.evalDates[0]), endDate, userId)
       : Promise.resolve(undefined),
     db.getCaloriesByDateRange(win.evalDates[0], endDate, userId),
-    db.getWorkoutsByDateRange(win.fetchStart, endDate, userId),
+    db.getWorkoutsByDateRange(win.historyStart, endDate, userId),
     db.getSpO2SamplesWithTimestampsByDateRange
       ? db.getSpO2SamplesWithTimestampsByDateRange(win.spo2BatchStart, win.spo2BatchEnd, userId)
       : Promise.resolve(null),
@@ -681,14 +696,14 @@ export async function buildTrendsAsync(
   if (batchedSpo2 != null) {
     ({ overnightSpo2ByDate, rangeWorkouts } = assembleTrendsSpo2FromBatch(
       batchedSpo2,
-      win.evalDates,
+      win.spo2Dates,
       primaryEpisodeByDate,
       rawRangeWorkouts,
     ));
   } else {
     overnightSpo2ByDate = new Map<string, number[]>();
     const overnightSpo2Entries = await Promise.all(
-      win.evalDates.map(async (d): Promise<[string, number[]] | null> => {
+      win.spo2Dates.map(async (d): Promise<[string, number[]] | null> => {
         const primaryEp = primaryEpisodeByDate.get(d);
         if (!primaryEp) return null;
         const epWin = getEpisodeWindow(primaryEp);

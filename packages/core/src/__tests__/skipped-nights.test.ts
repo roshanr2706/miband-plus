@@ -87,11 +87,14 @@ describe('a night with no sleep', () => {
     const day = buildDailyOverview(reader, TODAY, TZ);
     expect(day.sleep.hasOvernight).toBe(false);
     expect(day.restingHrBpm).toBeNull();
-    // Nothing overnight to score, and no false "resting HR is high" warning.
-    expect(day.recovery.score).toBeNull();
-    expect(day.recovery.zone).toBe('pending');
+    // Nothing overnight to score, so recovery is yesterday's run down by the hours awake.
+    const yesterday = buildDailyOverview(reader, YESTERDAY, TZ);
+    expect(day.recovery.carried?.fromDate).toBe(YESTERDAY);
+    expect(day.recovery.score!).toBeLessThan(yesterday.recovery.score!);
+    expect(day.recovery.rhrDeltaBpm).toBeNull();
+    // No false "resting HR is high" warning.
     expect(day.healthMonitor.status).not.toBe('alert');
-    expect(day.summary?.reasons).toEqual([]);
+    expect(day.summary?.reasons.map((r) => r.code)).toEqual(['awake_long']);
   });
 
   it('still scores the day\'s strain, against the usual resting HR', () => {

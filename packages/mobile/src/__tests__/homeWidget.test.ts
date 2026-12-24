@@ -10,7 +10,8 @@ function overview(over: Record<string, unknown> = {}) {
   return {
     date: '2026-12-12',
     recovery: { score: 71.6, zone: 'green' },
-    strain: { strainPct: 42.4 },
+    strain: { strainPct: 20 },
+    runningStrain: { strainPct: 42.4 },
     sleep: { hasOvernight: true, score: 84.5 },
     ...over,
   } as unknown as Parameters<typeof buildWidgetPayload>[0];
@@ -38,6 +39,18 @@ describe('buildWidgetPayload', () => {
       '06:00',
     );
     expect([p.recovery, p.zone, p.sleep, p.strain]).toEqual([null, '', null, 42]);
+  });
+
+  it('shows a recovery carried through a night without sleep', () => {
+    const p = buildWidgetPayload(
+      overview({
+        sleep: { hasOvernight: false, score: null },
+        recovery: { score: 40, zone: 'yellow', carried: { fromDate: '2026-12-11', awakeHours: 29 } },
+      }),
+      labels,
+      '12:00',
+    );
+    expect([p.recovery, p.zone, p.sleep]).toEqual([40, 'yellow', null]);
   });
 });
 

@@ -32,7 +32,9 @@ export const RecoveryStrainChart = memo(function RecoveryStrainChart({
   const points = useMemo(
     () =>
       rawPoints.map((p) =>
-        p.hasHrData === false ? { ...p, strainPct: Number.NaN, strainIndex: Number.NaN } : p,
+        p.hasHrData === false
+          ? { ...p, runningStrainPct: Number.NaN, runningStrainIndex: Number.NaN }
+          : p,
       ),
     [rawPoints],
   );
@@ -65,12 +67,12 @@ export const RecoveryStrainChart = memo(function RecoveryStrainChart({
 
     let strainPath = '';
     points.forEach((p, idx) => {
-      if (!Number.isFinite(p.strainPct)) return;
+      if (!Number.isFinite(p.runningStrainPct)) return;
       const prev = points[idx - 1];
-      const at = `${toX(idx).toFixed(1)} ${toY(p.strainPct).toFixed(1)}`;
+      const at = `${toX(idx).toFixed(1)} ${toY(p.runningStrainPct).toFixed(1)}`;
       // Each stretch also draws to its own first point, so a lone day shows as a dot.
       strainPath +=
-        strainPath === '' || !prev || !Number.isFinite(prev.strainPct) ? `M ${at} L ${at} ` : `L ${at} `;
+        strainPath === '' || !prev || !Number.isFinite(prev.runningStrainPct) ? `M ${at} L ${at} ` : `L ${at} `;
     });
     const allIndices = points.map((_, i) => i);
 
@@ -86,7 +88,7 @@ export const RecoveryStrainChart = memo(function RecoveryStrainChart({
   const { barW, toX, toY, strainPath, allIndices } = geometry;
   const activePoint = activeIdx != null ? points[activeIdx] : null;
   const ax = activeIdx != null ? toX(activeIdx) : 0;
-  const ay = activePoint ? toY(activePoint.strainPct) : 0;
+  const ay = activePoint ? toY(activePoint.runningStrainPct) : 0;
 
   function handlePointer(e: ReactPointerEvent<SVGSVGElement>, isTap = false) {
     if (!isTap && suppressedTouchRef.current) {
@@ -120,7 +122,7 @@ export const RecoveryStrainChart = memo(function RecoveryStrainChart({
           </span>
           <span className="mx-1.5 text-zinc-300 dark:text-zinc-600">·</span>
           <span className="text-cyan-600 dark:text-cyan-400">
-            {strainLabel} {Number.isFinite(activePoint.strainPct) ? `${activePoint.strainPct}%` : '—'}
+            {strainLabel} {Number.isFinite(activePoint.runningStrainPct) ? `${activePoint.runningStrainPct}%` : '—'}
           </span>
         </div>
       )}
@@ -180,11 +182,11 @@ export const RecoveryStrainChart = memo(function RecoveryStrainChart({
           points.length <= 10 &&
           points.map((p, idx) => (
             <g key={`n-${p.date}`} className="pointer-events-none">
-              {Number.isFinite(p.strainPct) && (
+              {Number.isFinite(p.runningStrainPct) && (
                 <>
                   <circle
                     cx={toX(idx)}
-                    cy={toY(p.strainPct)}
+                    cy={toY(p.runningStrainPct)}
                     r="3.4"
                     fill="var(--s-low)"
                     stroke="#1096ed"
@@ -192,14 +194,14 @@ export const RecoveryStrainChart = memo(function RecoveryStrainChart({
                   />
                   <text
                     x={toX(idx)}
-                    y={toY(p.strainPct) - 7}
+                    y={toY(p.runningStrainPct) - 7}
                     textAnchor="middle"
                     fill="#1096ed"
                     fontSize="10"
                     className="font-mono"
                   >
-                    {p.strainIndex != null && Number.isFinite(p.strainIndex)
-                      ? p.strainIndex.toFixed(1)
+                    {p.runningStrainIndex != null && Number.isFinite(p.runningStrainIndex)
+                      ? p.runningStrainIndex.toFixed(1)
                       : ''}
                   </text>
                 </>
@@ -218,8 +220,8 @@ export const RecoveryStrainChart = memo(function RecoveryStrainChart({
               )}
             </g>
           ))}
-        {points.length === 1 && Number.isFinite(points[0].strainPct) && (
-          <circle cx={toX(0)} cy={toY(points[0].strainPct)} r="3.5" fill="#1096ed" />
+        {points.length === 1 && Number.isFinite(points[0].runningStrainPct) && (
+          <circle cx={toX(0)} cy={toY(points[0].runningStrainPct)} r="3.5" fill="#1096ed" />
         )}
         {activePoint && (
           <g className="pointer-events-none">
@@ -232,7 +234,7 @@ export const RecoveryStrainChart = memo(function RecoveryStrainChart({
               strokeOpacity="0.45"
               strokeDasharray="3 3"
             />
-            {Number.isFinite(activePoint.strainPct) && (
+            {Number.isFinite(activePoint.runningStrainPct) && (
               <>
                 <circle cx={ax} cy={ay} r="8" fill="#1096ed" fillOpacity="0.22" />
                 <circle cx={ax} cy={ay} r="4" fill="#1096ed" stroke="var(--app-bar-bg)" strokeWidth="2" />

@@ -14,6 +14,7 @@ const ALL: SummaryLine[] = [
   { code: 'rhr_low', values: { bpm: 4 } },
   { code: 'sleep_short', values: { debtMin: 95 } },
   { code: 'sleep_good', values: { score: 90 } },
+  { code: 'awake_long', values: { hours: 29 } },
   { code: 'advice_rest', values: {} },
   { code: 'advice_train', values: { min: 45, max: 65 } },
   { code: 'advice_easy', values: { max: 65 } },
@@ -26,7 +27,7 @@ describe('Daily summary text', () => {
       summaryText(copy.en, {
         headline: ALL[3],
         reasons: [ALL[4], ALL[8]],
-        advice: ALL[12],
+        advice: ALL[13],
       }),
     ).toEqual([
       'Recovery is 31%: your body is still under strain.',
@@ -46,9 +47,9 @@ describe('Daily summary text', () => {
     }
   });
 
-  it('has all 15 strings in every language', () => {
+  it('has all 16 strings in every language', () => {
     const keys = Object.keys(copy.en).filter((k) => k.startsWith('summary'));
-    expect(keys.length).toBe(15);
+    expect(keys.length).toBe(16);
     for (const { code } of SUPPORTED_LANGUAGES) for (const k of keys) expect(copy[code][k as keyof typeof copy.en]).toBeTruthy();
   });
 });

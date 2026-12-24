@@ -12,6 +12,7 @@ import {
   summarizeWorkoutSpO2,
   type WorkoutSummary,
 } from './dashboardHelpers.js';
+import { CARRY_EXTRA_DAYS, CARRY_MAX_AWAKE_DATES } from './carryover.js';
 import { TRAINING_LOAD_EWMA_DAYS } from './trainingLoad.js';
 
 export interface DailyQueryWindow {
@@ -20,9 +21,13 @@ export interface DailyQueryWindow {
   effectiveDate: string;
   baselineStart: string;
   baselineDates: string[];
+  /** First day of sleep, resting HR and workouts to load: the baseline plus the carry look-back. */
+  historyStart: string;
   sleepFetchStart: string;
   sleepFetchEnd: string;
   loadStart: string;
+  /** Heart rate runs one day past the date, for effort after midnight and before bed. */
+  hrFetchEnd: string;
   spo2BatchStart: string;
   spo2BatchEnd: string;
 }
@@ -33,11 +38,16 @@ export interface TrendsQueryWindow {
   nowHourInTz: number;
   dates: string[];
   evalDates: string[];
-  fetchStart: string;
+  /** First day of sleep, resting HR and workouts to load: the baselines plus the carry look-back. */
+  historyStart: string;
   sleepFetchStart: string;
   sleepFetchEnd: string;
   loadStart: string;
   hrFetchStart: string;
+  /** Heart rate runs one day past the range, for effort after midnight and before bed. */
+  hrFetchEnd: string;
+  /** Dates to load overnight SpO2 for: the evaluated ones and those a recovery can be carried from. */
+  spo2Dates: string[];
   spo2BatchStart: string;
   spo2BatchEnd: string;
 }
@@ -58,7 +68,8 @@ export function planDailyQueryWindow(
   const effectiveDate = targetDate || todayInTz;
   const baselineStart = shiftIsoDate(effectiveDate, -60);
   const baselineDates = buildDateList(shiftIsoDate(effectiveDate, -1), 60);
-  const sleepFetchStart = shiftIsoDate(baselineStart, -1);
+  const historyStart = shiftIsoDate(baselineStart, -CARRY_EXTRA_DAYS);
+  const sleepFetchStart = shiftIsoDate(historyStart, -1);
   const sleepFetchEnd = shiftIsoDate(effectiveDate, 1);
   const loadStart = shiftIsoDate(effectiveDate, -(TRAINING_LOAD_EWMA_DAYS - 1));
   return {
@@ -67,9 +78,11 @@ export function planDailyQueryWindow(
     effectiveDate,
     baselineStart,
     baselineDates,
+    historyStart,
     sleepFetchStart,
     sleepFetchEnd,
     loadStart,
+    hrFetchEnd: sleepFetchEnd,
     spo2BatchStart: shiftIsoDate(baselineStart, -1),
     spo2BatchEnd: shiftIsoDate(effectiveDate, 1),
   };
@@ -78,7 +91,7 @@ export function planDailyQueryWindow(
 /**
  * Date ranges for a Trends request. `days` is clamped to 7–90 (default 30). Scores are evaluated
  * over at least 31 days so 30-day comparisons have data, each with its own 60-day baseline, so
- * fetches start 60 days before the first evaluated date. `nowSec` is injectable for tests.
+ * fetches start 60 days (and the carry look-back) before the first evaluated date. `nowSec` is injectable for tests.
  */
 export function planTrendsQueryWindow(
   days: number,
@@ -90,12 +103,13 @@ export function planTrendsQueryWindow(
   const clampedDays = Math.min(90, Math.max(7, safeDays));
   const dates = buildDateList(endDate, clampedDays);
   const evalDates = buildDateList(endDate, Math.max(clampedDays, 31));
-  const fetchStart = shiftIsoDate(evalDates[0], -60);
-  const sleepFetchStart = shiftIsoDate(fetchStart, -1);
+  const historyStart = shiftIsoDate(evalDates[0], -(60 + CARRY_EXTRA_DAYS));
+  const sleepFetchStart = shiftIsoDate(historyStart, -1);
   const sleepFetchEnd = shiftIsoDate(endDate, 1);
   const loadStart = shiftIsoDate(endDate, -(TRAINING_LOAD_EWMA_DAYS - 1));
-  const prevStart = shiftIsoDate(evalDates[0], -1);
-  const hrFetchStart = loadStart < prevStart ? loadStart : prevStart;
+  const carryStart = shiftIsoDate(evalDates[0], -CARRY_EXTRA_DAYS);
+  const hrFetchStart = loadStart < carryStart ? loadStart : carryStart;
+  const spo2Dates = buildDateList(endDate, evalDates.length + CARRY_MAX_AWAKE_DATES);
   const todayInTz = formatDateInTz(nowSec, timeZone);
   const nowHourInTz = getLocalHourInTz(nowSec, timeZone);
   return {
@@ -104,12 +118,14 @@ export function planTrendsQueryWindow(
     nowHourInTz,
     dates,
     evalDates,
-    fetchStart,
+    historyStart,
     sleepFetchStart,
     sleepFetchEnd,
     loadStart,
     hrFetchStart,
-    spo2BatchStart: shiftIsoDate(evalDates[0], -1),
+    hrFetchEnd: sleepFetchEnd,
+    spo2Dates,
+    spo2BatchStart: shiftIsoDate(spo2Dates[0], -1),
     spo2BatchEnd: shiftIsoDate(endDate, 1),
   };
 }

@@ -14,6 +14,7 @@ const KEYS: Record<SummaryLine['code'], keyof CopyDict> = {
   rhr_low: 'summaryRhrLow',
   sleep_short: 'summarySleepShort',
   sleep_good: 'summarySleepGood',
+  awake_long: 'summaryAwakeLong',
   advice_rest: 'summaryAdviceRest',
   advice_train: 'summaryAdviceTrain',
   advice_easy: 'summaryAdviceEasy',

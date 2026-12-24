@@ -20,7 +20,7 @@ function overview(over: Record<string, unknown> = {}) {
     date: '2026-12-12',
     recovery: { score: 72 },
     sleep: { hasOvernight: true, score: 85 },
-    strain: { strainPct: 48 },
+    strain: { strainPct: 20 },
     targetStrain: { minPct: 40, maxPct: 60, currentPct: 48, progressStatus: 'in_zone' },
     healthMonitor: { status: 'normal', flaggedCount: 0 },
     bedtimePlan: { forDate: '2026-12-13', bedtimeMin: 22 * 60 + 10, wakeTimeMin: 405, sleepNeedMin: 450 },

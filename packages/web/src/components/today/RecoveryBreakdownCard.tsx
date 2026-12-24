@@ -251,6 +251,11 @@ export const RecoveryBreakdownCard = memo(function RecoveryBreakdownCard({
             .replace('{pts}', String(data.recovery.spo2Penalty))}
         </p>
       )}
+      {(data.recovery.sleepLossPenalty ?? 0) > 0 && (
+        <p className="mt-3 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+          {t.sleepLossNote.replace('{pts}', String(data.recovery.sleepLossPenalty))}
+        </p>
+      )}
     </Card>
   );
 });

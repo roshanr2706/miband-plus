@@ -31,7 +31,7 @@ import {
   type SleepAnalysisResult,
   type SleepRegularityResult,
 } from './sleep.js';
-import { estimateMaxHr, type StrainResult } from './strain.js';
+import { estimateMaxHr, type RunningStrain, type StrainResult } from './strain.js';
 import type { StressAnalysisResult, StressHrvCorrelation, StressSource } from './stress.js';
 import type { TargetStrainGuidance, TrainingLoadSummary } from './trainingLoad.js';
 import type { DailyTimezoneEntry, TravelStatusResult } from './travel.js';
@@ -52,7 +52,10 @@ export interface DailyOverview {
   recovery: RecoveryResult;
   healthMonitor: HealthMonitorResult;
   travelStatus: TravelStatusResult;
+  /** The calendar day's own effort (training load is built from this). */
   strain: StrainResult;
+  /** How strained the body is now: `strain` plus what sleep has not cleared (see `createCarryover`). */
+  runningStrain: RunningStrain;
   sleep: SleepAnalysisResult;
   /** Tonight's recommended bedtime; only when the date is today in the user's time zone. */
   bedtimePlan?: BedtimePlan | null;
@@ -114,8 +117,12 @@ export interface TrendPoint {
    * missing data and not a rest day.
    */
   hasHrData?: boolean;
+  /** The calendar day's own effort. */
   strainPct: number;
   strainIndex: number;
+  /** Same values as `DailyOverview.runningStrain` for this date. */
+  runningStrainPct: number;
+  runningStrainIndex: number;
   rawTrimp: number;
   aerobicMin: number;
   sleepScore: number | null;
@@ -187,6 +194,8 @@ export interface DailySnapshot {
   activityLabels?: ActivityLabel[];
   caloriesMap: Map<string, number>;
   allRecentWorkouts: StoredWorkoutRow[];
+  /** `allRecentWorkouts` plus the earlier days `createCarryover` looks back over. */
+  carryWorkouts?: StoredWorkoutRow[];
   todayWorkouts: WorkoutSummary[];
 }
 
@@ -364,7 +373,7 @@ export function extractHrvFromPrimaryEpisode(primaryEp: StoredSleepRow[] | null 
   };
 }
 
-function getOvernightEpisodeAvgHr(sessions: StoredSleepRow[]): number | null {
+export function getOvernightEpisodeAvgHr(sessions: StoredSleepRow[]): number | null {
   const episodes = groupSleepEpisodes(sessions)
     .map((ep) => ({ ep, totalMin: clipOverlappingDurationMin(ep) }))
     .filter((x) => x.totalMin > 0)

@@ -56,13 +56,13 @@ export function localTimeToEpochSec(date: string, minOfDay: number, timeZone: st
 /**
  * Decides which notifications to send after a sync, from today's overview:
  * - **Recovery ready**: last night's sleep is in and recovery is scored.
- * - **Strain target reached**: today's strain has reached the target range.
+ * - **Strain target reached**: the running strain has reached the target range.
  * - **Warning signs**: the health monitor is at "alert".
  * - **Bedtime**: a reminder at tonight's planned bedtime (rescheduled on every run).
  * Each of the first three is sent at most once per local day. Pure: the app does the sending.
  */
 export function planNotifications(
-  overview: Pick<DailyOverview, 'date' | 'recovery' | 'sleep' | 'strain' | 'targetStrain' | 'healthMonitor' | 'bedtimePlan'>,
+  overview: Pick<DailyOverview, 'date' | 'recovery' | 'sleep' | 'targetStrain' | 'healthMonitor' | 'bedtimePlan'>,
   prefs: NotificationPrefs,
   ledger: NotificationLedger,
   nowSec: number,
@@ -93,7 +93,7 @@ export function planNotifications(
       target.progressStatus !== 'below'
     ) {
       once('strain_target', {
-        strain: Math.round(overview.strain.strainPct),
+        strain: Math.round(target.currentPct),
         min: Math.round(target.minPct),
         max: Math.round(target.maxPct),
       });

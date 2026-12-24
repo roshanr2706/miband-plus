@@ -112,7 +112,7 @@ export const OverviewPanel = memo(function OverviewPanel({
   const sleepScore = data?.sleep.score ?? null;
   const recScore = data?.recovery.score ?? null;
   // No heart rate means strain is unknown, not 0.
-  const strainIdx = data && data.heartRateSeries.length > 0 ? data.strain.strainIndex : null;
+  const strainIdx = data && data.heartRateSeries.length > 0 ? data.runningStrain.strainIndex : null;
 
   // A past day the band recorded nothing on gets no training advice: there is nothing to base it on.
   const nothingRecorded =

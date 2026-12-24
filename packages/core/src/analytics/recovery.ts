@@ -24,6 +24,14 @@ export interface RecoveryInput {
    * 100 = waking; see `calculateOvernightHrDip`). Used only by the no-HRV formula.
    */
   hrDipPct?: number | null;
+  /** Points to take off for sleep lost before last night (see `createCarryover`). */
+  sleepLossPenalty?: number;
+}
+
+/** Set on a recovery score that was carried from an earlier day because there was no sleep. */
+export interface CarriedRecovery {
+  fromDate: string;
+  awakeHours: number;
 }
 
 export interface RecoveryResult {
@@ -38,6 +46,10 @@ export interface RecoveryResult {
   hrvDeltaPct: number | null;
   rhrDeltaBpm: number | null;
   spo2Penalty: number;
+  /** Points taken off for sleep lost before last night, such as a night spent awake. */
+  sleepLossPenalty?: number;
+  /** Set when there was no sleep: the score is an earlier day's, run down by the hours awake. */
+  carried?: CarriedRecovery;
   notes: string[];
   /**
    * `hrv`: the band records overnight HRV (or the HRV baseline has data) and the original
@@ -51,6 +63,10 @@ export interface RecoveryResult {
   hrDipComponent?: number | null;
   /** Mean of the breathing rate baseline (breaths/min), when it has at least 3 nights. */
   breathBaseline?: number | null;
+}
+
+export function recoveryZoneForScore(score: number): 'green' | 'yellow' | 'red' {
+  return score >= 67 ? 'green' : score >= 34 ? 'yellow' : 'red';
 }
 
 /** HRV formula weights (Plews / Buchheit lnRMSSD approach); they renormalize over what is available. */
@@ -352,6 +368,11 @@ export function calculateRecovery(input: RecoveryInput): RecoveryResult {
     score -= spo2Penalty;
     notes.push('low_spo2');
   }
+  const sleepLossPenalty = Math.max(0, input.sleepLossPenalty ?? 0);
+  if (sleepLossPenalty > 0) {
+    score -= sleepLossPenalty;
+    notes.push('sleep_loss');
+  }
 
   const finalScore = Math.round(Math.max(1, Math.min(100, score)));
   const hasBaselineComponent = hrvComponent != null || rhrComponent != null;
@@ -361,11 +382,7 @@ export function calculateRecovery(input: RecoveryInput): RecoveryResult {
     (rhrComponent == null || validRhr.length < 3);
   const zone: RecoveryResult['zone'] = allBaselineUnestablished
     ? 'calibrating'
-    : finalScore >= 67
-      ? 'green'
-      : finalScore >= 34
-        ? 'yellow'
-        : 'red';
+    : recoveryZoneForScore(finalScore);
 
   return {
     score: finalScore,
@@ -391,6 +408,7 @@ export function calculateRecovery(input: RecoveryInput): RecoveryResult {
     hrvDeltaPct,
     rhrDeltaBpm,
     spo2Penalty,
+    sleepLossPenalty,
     notes,
     ...modeFields,
   };

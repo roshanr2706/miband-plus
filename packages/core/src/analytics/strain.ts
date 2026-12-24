@@ -151,6 +151,43 @@ export function resolveEffectiveMaxHrForDate(
 }
 
 /**
+ * How the last night affects what is carried:
+ * - `rested`: slept enough, nothing carried.
+ * - `short_sleep` / `poor_sleep`: slept, but too little or too broken to clear everything.
+ * - `awake`: the band was worn and there was no sleep, so everything is carried.
+ * - `not_worn`: the band was off long enough to have missed a sleep. Nothing is carried.
+ * - `unknown`: the data is not in yet, or it looks like a sleep that did not sync. Nothing is carried.
+ */
+export type CarryStatus =
+  | 'rested'
+  | 'short_sleep'
+  | 'poor_sleep'
+  | 'awake'
+  | 'not_worn'
+  | 'unknown';
+
+/** Strain as a running total: what sleep has not cleared yet, plus the effort since. */
+export interface RunningStrain {
+  strainPct: number;
+  /** 0–21, like `StrainResult.strainIndex`. */
+  strainIndex: number;
+  /** The part brought in from before the last sleep (or from yesterday when still awake), 0–21. */
+  carriedIndex: number;
+  status: CarryStatus;
+  /** Hours since waking, up to the last heart rate reading; `null` when not known. */
+  awakeHours: number | null;
+  /** Minutes slept in the night that ended on this date. */
+  sleptMin: number;
+}
+
+/** Strain percent and 0–21 index for a TRIMP total, on the log scale every strain value uses. */
+export function strainFromTrimp(trimp: number): { strainPct: number; strainIndex: number } {
+  const raw =
+    trimp <= 0 ? 0 : Math.min(100, (Math.log(1 + trimp / 14) / Math.log(1 + 240 / 14)) * 100);
+  return { strainPct: Math.round(raw), strainIndex: Math.round((raw / 100) * 21 * 10) / 10 };
+}
+
+/**
  * Computes daily cardiovascular strain using Banister's exponential TRIMP model:
  *   %HRR = clamp((HR - RHR) / max(40, HRmax - RHR), 0, 1.05)
  *   dTRIMP = dt_min * weight * %HRR * a * exp(k * %HRR)
@@ -314,12 +351,7 @@ export function calculateDailyStrain(
 
   // Logarithmic compression calibrated to physiological daily TRIMP ranges:
   // Quiet office day (~5-10 TRIMP) -> 10-18% (2-4), 45-60m run (~60-120 TRIMP) -> 56-75% (12-16)
-  const strainPctRaw =
-    totalTrimp <= 0
-      ? 0
-      : Math.min(100, (Math.log(1 + totalTrimp / 14) / Math.log(1 + 240 / 14)) * 100);
-  const strainPct = Math.round(strainPctRaw);
-  const strainIndex = Math.round((strainPctRaw / 100) * 21 * 10) / 10;
+  const { strainPct, strainIndex } = strainFromTrimp(totalTrimp);
 
   return {
     strainPct,

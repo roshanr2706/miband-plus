@@ -89,6 +89,14 @@ export const RecoveryPanel = memo(function RecoveryPanel({
                         {loading ? '…' : zoneText}
                       </h2>
                     )}
+                    {rec.carried && (
+                      <p className="font-body text-body-sm text-on-variant">
+                        {t.recoveryCarried.replace(
+                          '{hours}',
+                          String(Math.round(rec.carried.awakeHours)),
+                        )}
+                      </p>
+                    )}
                     <p className="font-body text-body-sm text-on-variant">
                       {data.hrvMs != null && (
                         <>

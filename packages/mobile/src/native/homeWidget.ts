@@ -33,16 +33,18 @@ export interface HomeWidgetBridge {
 
 /** Builds the widget values from today's overview. */
 export function buildWidgetPayload(
-  overview: Pick<DailyOverview, 'date' | 'recovery' | 'strain' | 'sleep'>,
+  overview: Pick<DailyOverview, 'date' | 'recovery' | 'runningStrain' | 'sleep'>,
   labels: WidgetLabels,
   updatedClock: string,
 ): WidgetPayload {
-  const recoveryReady = overview.sleep.hasOvernight && overview.recovery.score != null;
+  const recoveryReady = 
+    (overview.sleep.hasOvernight || overview.recovery.carried != null) &&
+    overview.recovery.score != null;
   return {
     date: overview.date,
     recovery: recoveryReady ? Math.round(overview.recovery.score as number) : null,
     zone: recoveryReady ? overview.recovery.zone : '',
-    strain: Math.round(overview.strain.strainPct),
+    strain: Math.round(overview.runningStrain.strainPct),
     sleep: overview.sleep.hasOvernight && overview.sleep.score != null ? Math.round(overview.sleep.score) : null,
     labelRecovery: labels.recovery,
     labelStrain: labels.strain,

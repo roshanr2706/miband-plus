@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { type Lang, useCopy } from '../../lib/i18n';
+import { type CopyDict, formatMinutes, type Lang, useCopy } from '../../lib/i18n';
 import type { DailyOverview } from '../../lib/types';
 import { formatHm, Panel, PanelHeader, PULSE_HEX, Ring, StressGauge } from '../ui/pulse';
 import { WorkoutsCard } from '../WorkoutsCard';
@@ -16,6 +16,23 @@ interface StrainPanelProps {
   /** Enables the weekly plan (today only). */
   api?: PulseApiClient | null;
   isToday?: boolean;
+}
+
+/** Why part of the strain is left over from before, or `null` when nothing is. */
+function carriedText(t: CopyDict, r: DailyOverview['runningStrain']): string | null {
+  if (r.carriedIndex <= 0) return null;
+  const line =
+    r.status === 'awake'
+      ? r.awakeHours != null
+        ? t.strainCarriedAwake
+        : t.strainCarried
+      : r.status === 'poor_sleep'
+        ? t.strainCarriedPoor
+        : t.strainCarriedShort;
+  return line
+    .replace('{val}', r.carriedIndex.toFixed(1))
+    .replace('{hours}', String(Math.round(r.awakeHours ?? 0)))
+    .replace('{sleep}', formatMinutes(r.sleptMin));
 }
 
 export const StrainPanel = memo(function StrainPanel({
@@ -40,6 +57,7 @@ export const StrainPanel = memo(function StrainPanel({
 
   // No heart rate means strain is unknown, not 0.
   const hasHr = data.heartRateSeries.length > 0;
+  const carriedLine = carriedText(t, data.runningStrain);
   const z = data.strain.zones;
   const zoneTotal = z.zone1 + z.zone2 + z.zone3 + z.zone4 + z.zone5;
   const zoneRows = [
@@ -63,21 +81,21 @@ export const StrainPanel = memo(function StrainPanel({
               <section className={`grid items-stretch gap-3 ${st ? 'grid-cols-2' : 'grid-cols-1'}`}>
                 <div className="flex items-center justify-center rounded-2xl bg-surface-low p-4">
                   <Ring
-                    pct={hasHr ? data.strain.strainIndex / 21 : null}
+                    pct={hasHr ? data.runningStrain.strainIndex / 21 : null}
                     color={PULSE_HEX.strain}
                     stroke={7}
                     className="h-32 w-32"
                     marker
                   >
                     <span className="font-display text-display-lg-mobile tabular-nums text-on-surface">
-                      {hasHr ? data.strain.strainIndex.toFixed(1) : '—'}
+                      {hasHr ? data.runningStrain.strainIndex.toFixed(1) : '—'}
                     </span>
                     <span className="font-label text-label-sm uppercase text-on-variant">
                       {t.strain}
                     </span>
                     {hasHr && (
                       <span className="font-mono text-mono-sm tabular-nums text-on-variant">
-                        {Math.round(data.strain.strainPct)}%
+                        {Math.round(data.runningStrain.strainPct)}%
                       </span>
                     )}
                   </Ring>
@@ -100,6 +118,9 @@ export const StrainPanel = memo(function StrainPanel({
                   </div>
                 )}
               </section>
+              {carriedLine && (
+                <p className="mt-2 text-center font-body text-body-sm text-on-variant">{carriedLine}</p>
+              )}
             </>
           ),
         },

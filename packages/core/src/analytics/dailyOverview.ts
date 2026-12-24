@@ -36,6 +36,7 @@ import {
   type WorkoutSummary,
 } from './dashboardHelpers.js';
 import { planBedtime } from './bedtimePlanner.js';
+import { createCarryover } from './carryover.js';
 import { buildDailySummary } from './dailySummary.js';
 import { calculateBmrKcal } from './energy.js';
 import { calculateCardioFitness } from './fitness.js';
@@ -93,6 +94,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     activityLabels,
     caloriesMap,
     allRecentWorkouts,
+    carryWorkouts = allRecentWorkouts,
     todayWorkouts,
   } = snapshot;
   const yesterday = shiftIsoDate(effectiveDate, -1);
@@ -142,8 +144,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
   }
   const rhrBaselineMean = meanValidRhr(baselineRhrValues);
 
-  // Yesterday strain & sleep deficit for dynamic Sleep Need
-  const ySessions = sleepByDate.get(yesterday) ?? [];
+  // Yesterday strain for dynamic Sleep Need
   const yHr = hrByDate.get(yesterday) ?? [];
   const yRhr = dailyRhrCache.get(yesterday) ?? null;
   const yStrain = calculateDailyStrain(yHr, {
@@ -152,9 +153,24 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     customMaxHr: effectiveMaxHr,
     restingHr: yRhr ?? rhrBaselineMean,
   });
-  const ySleep = calculateSleepAnalysis(ySessions, profile.baseSleepNeedMin);
+  // Strain, sleep debt and recovery left over from short, broken or skipped nights.
+  const carryover = createCarryover({
+    profile,
+    timeZone,
+    todayInTz,
+    nowHourInTz,
+    sleepByDate,
+    primaryEpisodeByDate,
+    rhrMap,
+    hrByDate,
+    workouts: carryWorkouts,
+    overnightSpo2For: (date) => baselineOvernightSpo2ByDate?.get(date) ?? [],
+    maxHrFor: (date) =>
+      resolveEffectiveMaxHrForDate(profile.age, profile.customMaxHr, carryWorkouts, date),
+  });
+  const runningStrain = carryover.runningStrain(effectiveDate);
+  const priorSleepDebtMin = carryover.priorSleepDebtMin(effectiveDate);
 
-  // Today metrics (only carry over sleep debt if yesterday had an actual overnight sleep)
   const todaySessions = sleepByDate.get(effectiveDate) ?? [];
   const todayHr = hrByDate.get(effectiveDate) ?? [];
   const primaryEpisode = primaryEpisodeByDate.get(effectiveDate) ?? null;
@@ -167,7 +183,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
   const baseTodaySleep = calculateSleepAnalysis(
     todaySessions,
     profile.baseSleepNeedMin,
-    ySleep.hasOvernight ? ySleep.debtMin : 0,
+    priorSleepDebtMin,
     yStrain.strainPct,
     sleepRegularity?.score ?? null,
   );
@@ -209,7 +225,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     restingHr: effectiveTodayRhr,
   });
 
-  const todayRecovery = calculateRecovery({
+  const morningRecovery = calculateRecovery({
     hrvMs: todayHrv.avg,
     restingHrBpm: todayRhr,
     // Sleep scored without yesterday's strain bonus (see calculateRecoverySleepScore); the Sleep
@@ -217,7 +233,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     sleepScore: calculateRecoverySleepScore(
       todaySessions,
       profile.baseSleepNeedMin,
-      ySleep.hasOvernight ? ySleep.debtMin : 0,
+      priorSleepDebtMin,
       baseTodaySleep,
     ),
     spo2Avg: recoverySpo2Avg,
@@ -227,7 +243,9 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     breathRate: extractOvernightBreathRate(primaryEpisode),
     baselineBreathRates,
     hrDipPct: resolveRecoveryHrDipPct(primaryEpisode, yHr, todayHr),
+    sleepLossPenalty: carryover.sleepLossPenalty(effectiveDate),
   });
+  const todayRecovery = carryover.applyToRecovery(effectiveDate, morningRecovery);
 
   const healthMonitor = calculateHealthMonitor({
     hrvMs: todayHrv.avg,
@@ -300,7 +318,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
   const targetStrain = calculateTargetStrain({
     recoveryScore: todayRecovery.score,
     recoveryZone: todayRecovery.zone,
-    currentStrainPct: todayStrain.strainPct,
+    currentStrainPct: runningStrain.strainPct,
     trainingLoad,
     healthAlert: healthMonitor.recommendRest,
   });
@@ -384,7 +402,9 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
       ? planBedtime({
           forDate: shiftIsoDate(effectiveDate, 1),
           baseSleepNeedMin: profile.baseSleepNeedMin,
-          debtMin: todaySleep.hasOvernight ? todaySleep.debtMin : 0,
+          debtMin: todaySleep.hasOvernight
+            ? todaySleep.debtMin
+            : carryover.priorSleepDebtMin(shiftIsoDate(effectiveDate, 1)),
           strainPct: todayStrain.strainPct,
           usualWakeMin: sleepRegularity?.avgWakeTimeMin ?? null,
           plannedWake: profile.plannedWake ?? null,
@@ -399,6 +419,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     healthMonitor,
     travelStatus,
     strain: todayStrain,
+    runningStrain,
     sleep: todaySleep,
     bedtimePlan,
     stress: todayStress,
@@ -451,8 +472,8 @@ export function buildDailyOverview(
   const profile = db.getUserProfile(userId);
 
   const sleepRows = db.getSleepSessionsByDateRange(win.sleepFetchStart, win.sleepFetchEnd, userId);
-  const rhrMap = db.getRestingHrRange(win.baselineStart, win.effectiveDate, userId);
-  const hrByDate = db.getHeartRateByDateRange(win.loadStart, win.effectiveDate, userId);
+  const rhrMap = db.getRestingHrRange(win.historyStart, win.hrFetchEnd, userId);
+  const hrByDate = db.getHeartRateByDateRange(win.loadStart, win.hrFetchEnd, userId);
   const hasBatchedSpo2 = typeof db.getSpO2SamplesWithTimestampsByDateRange === 'function';
   const spo2Map = db.getSpO2ByDateRange(
     hasBatchedSpo2 ? win.effectiveDate : win.baselineStart,
@@ -476,9 +497,10 @@ export function buildDailyOverview(
     db.getActivityLabelsByDateRange?.(shiftIsoDate(win.effectiveDate, -1), win.effectiveDate, userId) ??
     [];
   const caloriesMap = db.getCaloriesByDateRange(win.effectiveDate, win.effectiveDate, userId);
-  const allRecentWorkouts = dedupeWorkoutRows(
-    db.getWorkoutsByDateRange(win.baselineStart, win.effectiveDate, userId),
+  const carryWorkouts = dedupeWorkoutRows(
+    db.getWorkoutsByDateRange(win.historyStart, win.effectiveDate, userId),
   );
+  const allRecentWorkouts = carryWorkouts.filter((w) => w.date >= win.baselineStart);
 
   const sleepByDate = groupSleepRowsByDate(sleepRows);
   const primaryEpisodeByDate = buildPrimaryOvernightMap(sleepByDate);
@@ -543,6 +565,7 @@ export function buildDailyOverview(
     activityLabels,
     caloriesMap,
     allRecentWorkouts,
+    carryWorkouts,
     todayWorkouts,
   });
 }
@@ -573,12 +596,12 @@ export async function buildDailyOverviewAsync(
     activeMinutesByDate,
     standHoursByDate,
     caloriesMap,
-    rawAllRecentWorkouts,
+    rawCarryWorkouts,
   ] = await Promise.all([
     db.getUserProfile(userId),
     db.getSleepSessionsByDateRange(win.sleepFetchStart, win.sleepFetchEnd, userId),
-    db.getRestingHrRange(win.baselineStart, win.effectiveDate, userId),
-    db.getHeartRateByDateRange(win.loadStart, win.effectiveDate, userId),
+    db.getRestingHrRange(win.historyStart, win.hrFetchEnd, userId),
+    db.getHeartRateByDateRange(win.loadStart, win.hrFetchEnd, userId),
     db.getSpO2ByDateRange(
       hasBatchedSpo2 ? win.effectiveDate : win.baselineStart,
       win.effectiveDate,
@@ -609,9 +632,10 @@ export async function buildDailyOverviewAsync(
         )
       : Promise.resolve(undefined),
     db.getCaloriesByDateRange(win.effectiveDate, win.effectiveDate, userId),
-    db.getWorkoutsByDateRange(win.baselineStart, win.effectiveDate, userId),
+    db.getWorkoutsByDateRange(win.historyStart, win.effectiveDate, userId),
   ]);
-  const allRecentWorkouts = dedupeWorkoutRows(rawAllRecentWorkouts);
+  const carryWorkouts = dedupeWorkoutRows(rawCarryWorkouts);
+  const allRecentWorkouts = carryWorkouts.filter((w) => w.date >= win.baselineStart);
   const activityLabels = db.getActivityLabelsByDateRange
     ? await db.getActivityLabelsByDateRange(
         shiftIsoDate(win.effectiveDate, -1),
@@ -688,6 +712,7 @@ export async function buildDailyOverviewAsync(
     activityLabels,
     caloriesMap,
     allRecentWorkouts,
+    carryWorkouts,
     todayWorkouts,
   });
 }

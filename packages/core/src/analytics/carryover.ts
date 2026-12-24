@@ -1,0 +1,394 @@
+import type { HeartRateSample } from '../domain/types.js';
+import type { StoredSleepRow, StoredWorkoutRow, UserProfileSettings } from '../storage/types.js';
+import { buildDateList, formatDateInTz, getLocalHourInTz, getLocalMinutesOfDay, shiftIsoDate } from '../time/index.js';
+import {
+  collectDailyTzOffsets,
+  extractHrvFromPrimaryEpisode,
+  extractOvernightBreathRate,
+  getEpisodeWindow,
+  getOvernightEpisodeAvgHr,
+  meanValidRhr,
+  medianRecoverySpo2,
+  resolveRecoveryHrDipPct,
+  resolveRestingHr,
+  resolveSleepRegularityForDate,
+} from './dashboardHelpers.js';
+import { localTimeToEpochSec } from './notifications.js';
+import { calculateRecovery, recoveryZoneForScore, type RecoveryResult } from './recovery.js';
+import {
+  calculateRecoverySleepScore,
+  calculateSleepAnalysis,
+  type SleepAnalysisResult,
+} from './sleep.js';
+import { median } from './stats.js';
+import {
+  calculateDailyStrain,
+  type CarryStatus,
+  type RunningStrain,
+  strainFromTrimp,
+  type StrainResult,
+} from './strain.js';
+import { calculateTravelStatus } from './travel.js';
+
+/** Days of history each date's carried values are worked out from, so Today and Trends agree. */
+export const CARRY_LOOKBACK_DAYS = 7;
+/** The longest run of dates without sleep a recovery score is carried across. */
+export const CARRY_MAX_AWAKE_DATES = 3;
+/** Extra days of history to load for the two limits above. */
+export const CARRY_EXTRA_DAYS = CARRY_LOOKBACK_DAYS + CARRY_MAX_AWAKE_DATES + 2;
+
+/** A break in heart rate this long could hide a sleep, so the night counts as not worn. */
+const NOT_WORN_GAP_SEC = 3 * 3600;
+/** Heart rate at sleeping level for this long is probably a sleep that has not synced. */
+const LOOKS_ASLEEP_SEC = 3 * 3600;
+const LOOKS_ASLEEP_MARGIN_BPM = 5;
+const BUCKET_SEC = 1800;
+
+/** Sleep covering this share of base need clears the whole load (when it was good sleep). */
+const FULL_PAYDOWN_NEED_SHARE = 0.9;
+
+/** Lost sleep up to here is already covered by the higher sleep need (40 % of debt, at most 90 min). */
+const SLEEP_LOSS_FREE_MIN = 225;
+const SLEEP_LOSS_POINTS = 20;
+const SLEEP_LOSS_MAX_PENALTY = 35;
+
+/** Recovery starts to fall after this many hours awake and halves for every further 16. */
+const AWAKE_FREE_HOURS = 16;
+const AWAKE_HALVING_HOURS = 16;
+
+export interface CarryoverData {
+  profile: UserProfileSettings;
+  timeZone: string;
+  todayInTz: string;
+  nowHourInTz: number;
+  sleepByDate: Map<string, StoredSleepRow[]>;
+  primaryEpisodeByDate: Map<string, StoredSleepRow[]>;
+  rhrMap: Map<string, number>;
+  hrByDate: Map<string, HeartRateSample[]>;
+  workouts: StoredWorkoutRow[];
+  overnightSpo2For: (date: string) => number[];
+  maxHrFor: (date: string) => number;
+}
+
+export interface Carryover {
+  runningStrain(date: string): RunningStrain;
+  /** Yesterday's sleep debt for tonight's sleep need; a night spent awake counts in full. */
+  priorSleepDebtMin(date: string): number;
+  /** Points taken off `date`'s recovery for sleep lost before that night. */
+  sleepLossPenalty(date: string): number;
+  /** `result` unchanged, or the last scored recovery run down by the hours awake. */
+  applyToRecovery(date: string, result: RecoveryResult): RecoveryResult;
+}
+
+/**
+ * Share of the running load (0–1) that a sleep clears: how long it was against 90 % of base need,
+ * lowered by up to half when it held very little deep and REM sleep or was badly broken. Base need
+ * is used, not the raised need, so one full night always clears everything.
+ */
+export function sleepPaydown(sleep: SleepAnalysisResult): { share: number; duration: number } {
+  const duration = Math.min(
+    1,
+    sleep.durationMin / Math.max(180, sleep.baseSleepNeedMin * FULL_PAYDOWN_NEED_SHARE),
+  );
+  const staged = sleep.deepMin + sleep.lightMin + sleep.remMin;
+  const stages =
+    staged > 0
+      ? 0.5 * Math.min(1, sleep.deepMin / (staged * 0.2)) +
+        0.5 * Math.min(1, sleep.remMin / (staged * 0.23))
+      : 1;
+  const continuity =
+    sleep.efficiency > 0 ? Math.max(0, Math.min(1, (sleep.efficiency - 75) / 20)) : 1;
+  const quality =
+    1 - 0.3 * (1 - Math.min(1, stages / 0.5)) - 0.2 * (1 - Math.min(1, continuity / 0.5));
+  return { share: duration * quality, duration };
+}
+
+/** Points off recovery for `lostMin` minutes of sleep still missing from before last night. */
+export function sleepLossPenaltyPoints(lostMin: number): number {
+  const points = ((lostMin - SLEEP_LOSS_FREE_MIN) / SLEEP_LOSS_FREE_MIN) * SLEEP_LOSS_POINTS;
+  return Math.round(Math.max(0, Math.min(SLEEP_LOSS_MAX_PENALTY, points)));
+}
+
+/** Share of the last recovery score that is left after `awakeHours` without sleep. */
+export function awakeRecoveryShare(awakeHours: number): number {
+  return Math.pow(0.5, Math.max(0, awakeHours - AWAKE_FREE_HOURS) / AWAKE_HALVING_HOURS);
+}
+
+interface CarryState {
+  running: RunningStrain;
+  /** The date whose sleep ended the last known night. */
+  lastSleepDate: string | null;
+  lostMin: number;
+}
+
+/**
+ * Running strain and recovery across nights that were short, broken or skipped. Every date is
+ * worked out from the `CARRY_LOOKBACK_DAYS` before it, one day at a time, so a date gives the same
+ * values on Today and in Trends.
+ */
+export function createCarryover(data: CarryoverData): Carryover {
+  const { profile, timeZone, sleepByDate, primaryEpisodeByDate, hrByDate } = data;
+  const baseNeed = profile.baseSleepNeedMin;
+  const memo = <T>(fn: (key: string) => T) => {
+    const cache = new Map<string, T>();
+    return (key: string): T => {
+      if (!cache.has(key)) cache.set(key, fn(key));
+      return cache.get(key) as T;
+    };
+  };
+
+  const hrOf = (date: string) => hrByDate.get(date) ?? [];
+  const sleepOf = memo((date) => calculateSleepAnalysis(sleepByDate.get(date) ?? [], baseNeed));
+  const windowOf = memo((date) => {
+    const ep = primaryEpisodeByDate.get(date);
+    return ep ? getEpisodeWindow(ep) : null;
+  });
+  const lastWakeOf = memo((date) => Math.max(...(sleepByDate.get(date) ?? []).map((s) => s.endTime)));
+  const midnightOf = memo((date) => localTimeToEpochSec(date, 0, timeZone));
+  const lastHrOf = memo((date) => hrOf(date).reduce((t, s) => Math.max(t, s.timestamp), 0));
+  const dailyRhr = memo((date) =>
+    resolveRestingHr(date, data.rhrMap, sleepByDate.get(date) ?? []),
+  );
+  const rhrBaselineValues = (date: string) =>
+    buildDateList(shiftIsoDate(date, -1), 60)
+      .map(dailyRhr)
+      .filter((v): v is number => v != null);
+  const strainRhr = memo((date) => dailyRhr(date) ?? meanValidRhr(rhrBaselineValues(date)));
+
+  const strainCache = new Map<string, StrainResult>();
+  const strainOf = (date: string, maxHr: number): StrainResult => {
+    const key = `${date}|${maxHr}`;
+    let v = strainCache.get(key);
+    if (!v) {
+      v = scoreHr(hrOf(date), maxHr, date);
+      strainCache.set(key, v);
+    }
+    return v;
+  };
+  const scoreHr = (samples: HeartRateSample[], maxHr: number, rhrDate: string) =>
+    calculateDailyStrain(samples, {
+      age: profile.age,
+      sex: profile.sex,
+      customMaxHr: maxHr,
+      restingHr: strainRhr(rhrDate),
+    });
+  /** Load from `date`'s readings before its main sleep started (a late night). */
+  const trimpBeforeSleep = (date: string, maxHr: number): number => {
+    const win = windowOf(date);
+    if (!win || win.startTime <= midnightOf(date)) return 0;
+    return scoreHr(hrOf(date).filter((s) => s.timestamp < win.startTime), maxHr, date).rawTrimp;
+  };
+
+  /** What this person's heart rate averages asleep, from up to 7 recent nights. */
+  const sleepingHrBefore = memo((date) => {
+    const nights: number[] = [];
+    for (let i = 1; i <= 14 && nights.length < 7; i++) {
+      const v = getOvernightEpisodeAvgHr(sleepByDate.get(shiftIsoDate(date, -i)) ?? []);
+      if (v != null) nights.push(v);
+    }
+    return nights.length > 0 ? median(nights) : null;
+  });
+
+  /** Why `date` has no sleep. Only `awake` carries anything. */
+  const statusWithoutSleep = (date: string, lastWakeTs: number | null): CarryStatus => {
+    const isToday = date === data.todayInTz;
+    const lastHr = lastHrOf(date);
+    if (lastHr === 0) return isToday ? 'unknown' : 'not_worn';
+    if (isToday && data.nowHourInTz - getLocalHourInTz(lastHr, timeZone) >= 3) {
+      // Hours without new data: they may have gone to bed since, unless a full day had passed.
+      if (lastWakeTs == null || lastHr - lastWakeTs < 86400) return 'unknown';
+    }
+    const midnight = midnightOf(date);
+    const from = Math.max(midnight - 6 * 3600, lastWakeTs ?? 0);
+    const to = isToday ? Math.min(lastHr, midnight + 12 * 3600) : midnight + 12 * 3600;
+    const samples = [...hrOf(shiftIsoDate(date, -1)), ...hrOf(date)]
+      .filter((s) => s.timestamp >= from && s.timestamp <= to)
+      .sort((a, b) => a.timestamp - b.timestamp);
+    let prev = from;
+    for (const t of [...samples.map((s) => s.timestamp), to]) {
+      if (t - prev >= NOT_WORN_GAP_SEC) return 'not_worn';
+      prev = t;
+    }
+
+    const sleepingHr = sleepingHrBefore(date);
+    if (sleepingHr == null) return 'unknown';
+    const buckets = new Map<number, number[]>();
+    for (const s of samples) {
+      const b = Math.floor((s.timestamp - from) / BUCKET_SEC);
+      const list = buckets.get(b);
+      if (list) list.push(s.bpm);
+      else buckets.set(b, [s.bpm]);
+    }
+    let runStart: number | null = null;
+    for (const [b, bpms] of buckets) {
+      if ((median(bpms) as number) > sleepingHr + LOOKS_ASLEEP_MARGIN_BPM) {
+        runStart = null;
+        continue;
+      }
+      runStart ??= b;
+      if ((b - runStart + 1) * BUCKET_SEC >= LOOKS_ASLEEP_SEC) return 'unknown';
+    }
+    return 'awake';
+  };
+
+  const stateOf = memo((target): CarryState & { penalty: number } => {
+    const maxHr = data.maxHrFor(target);
+    let load = 0;
+    let lostMin = 0;
+    let penalty = 0;
+    let lastWakeTs: number | null = null;
+    let lastSleepDate: string | null = null;
+    let running!: RunningStrain;
+
+    for (const date of buildDateList(target, CARRY_LOOKBACK_DAYS + 1)) {
+      const sleep = sleepOf(date);
+      let status: CarryStatus;
+      let carried: number;
+      let day: StrainResult;
+      let sinceWaking: number;
+      if (sleep.hasOvernight) {
+        day = strainOf(date, maxHr);
+        const late = Math.min(day.rawTrimp, trimpBeforeSleep(date, maxHr));
+        const paid = sleepPaydown(sleep);
+        carried = (load + late) * (1 - paid.share);
+        sinceWaking = day.rawTrimp - late;
+        status =
+          paid.share >= 0.995 ? 'rested' : paid.duration < 1 ? 'short_sleep' : 'poor_sleep';
+
+        // Sleep needed for the hours since the last waking, less what was already lost or slept.
+        const wakeTs = lastWakeOf(date);
+        const cycleDays: number = lastWakeTs == null ? 1 : (wakeTs - lastWakeTs) / 86400;
+        const lostBefore = Math.max(
+          0,
+          lostMin + (cycleDays - 1) * baseNeed - Math.max(0, sleep.durationMin - baseNeed),
+        );
+        penalty = sleepLossPenaltyPoints(lostBefore);
+        // A full night halves what is left; tonight's own shortfall is added for the next one.
+        lostMin =
+          lostBefore * (1 - 0.5 * Math.min(1, sleep.durationMin / baseNeed)) +
+          Math.max(0, baseNeed - sleep.durationMin);
+        lastWakeTs = wakeTs;
+        lastSleepDate = date;
+      } else {
+        status = statusWithoutSleep(date, lastWakeTs);
+        penalty = 0;
+        day = strainOf(date, maxHr);
+        if (status === 'awake') {
+          carried = load;
+        } else {
+          carried = 0;
+          lostMin = 0;
+          lastWakeTs = null;
+          lastSleepDate = null;
+        }
+        sinceWaking = day.rawTrimp;
+      }
+      load = carried + sinceWaking;
+
+      if (date === target) {
+        // The day lasts until bed, so effort after midnight stays with the day it belongs to.
+        const next = shiftIsoDate(date, 1);
+        const bed = windowOf(next)?.startTime;
+        const tail =
+          bed != null &&
+          formatDateInTz(bed, timeZone) === next &&
+          getLocalMinutesOfDay(bed, timeZone) < 720
+            ? trimpBeforeSleep(next, maxHr)
+            : 0;
+        const { strainPct, strainIndex } =
+          carried === 0 && tail === 0 && sinceWaking === day.rawTrimp
+            ? day
+            : strainFromTrimp(load + tail);
+        const lastHr = lastHrOf(date);
+        running = {
+          strainPct,
+          strainIndex,
+          carriedIndex: strainFromTrimp(carried).strainIndex,
+          status,
+          awakeHours:
+            lastWakeTs != null && lastHr > lastWakeTs
+              ? Math.round(((lastHr - lastWakeTs) / 3600) * 10) / 10
+              : null,
+          sleptMin: sleep.durationMin,
+        };
+      }
+    }
+    return { running, lastSleepDate, lostMin, penalty };
+  });
+
+  const priorSleepDebtMin = (date: string): number => {
+    const y = shiftIsoDate(date, -1);
+    const sleep = sleepOf(y);
+    if (sleep.hasOvernight) return sleep.debtMin;
+    // Before 24 hours awake the night is not over yet, so it is not lost.
+    const { status, awakeHours } = stateOf(y).running;
+    return status === 'awake' && (awakeHours == null || awakeHours >= 24) ? baseNeed : 0;
+  };
+
+  /** The morning score for a date with sleep, built from the same inputs as Today and Trends. */
+  const morningRecovery = memo((date): RecoveryResult => {
+    const sessions = sleepByDate.get(date) ?? [];
+    const baselineDates = buildDateList(shiftIsoDate(date, -1), 60);
+    const nights = baselineDates.map((d) => primaryEpisodeByDate.get(d));
+    const present = (v: number | null | undefined): v is number => v != null;
+    const debt = priorSleepDebtMin(date);
+    const regularity = resolveSleepRegularityForDate(date, primaryEpisodeByDate, timeZone);
+    const episode = primaryEpisodeByDate.get(date);
+    const travel = calculateTravelStatus(
+      collectDailyTzOffsets([...baselineDates, date], sleepByDate, primaryEpisodeByDate, data.workouts),
+      date,
+    );
+    return calculateRecovery({
+      hrvMs: extractHrvFromPrimaryEpisode(episode).avg,
+      restingHrBpm: dailyRhr(date),
+      sleepScore: calculateRecoverySleepScore(
+        sessions,
+        baseNeed,
+        debt,
+        calculateSleepAnalysis(sessions, baseNeed, debt, 0, regularity?.score ?? null),
+      ),
+      spo2Avg: medianRecoverySpo2(data.overnightSpo2For(date)),
+      baselineHrvValues: nights.map((ep) => extractHrvFromPrimaryEpisode(ep).avg).filter(present),
+      baselineRhrValues: rhrBaselineValues(date),
+      jetLagProtection: travel.active,
+      breathRate: extractOvernightBreathRate(episode),
+      baselineBreathRates: nights.map((ep) => extractOvernightBreathRate(ep)).filter(present),
+      hrDipPct: resolveRecoveryHrDipPct(episode, hrOf(shiftIsoDate(date, -1)), hrOf(date)),
+      sleepLossPenalty: stateOf(date).penalty,
+    });
+  });
+
+  return {
+    runningStrain: (date) => stateOf(date).running,
+    priorSleepDebtMin,
+    sleepLossPenalty: (date) => stateOf(date).penalty,
+    applyToRecovery(date, result) {
+      const { running, lastSleepDate } = stateOf(date);
+      if (running.status !== 'awake' || running.awakeHours == null || lastSleepDate == null) {
+        return result;
+      }
+      if (lastSleepDate < shiftIsoDate(date, -CARRY_MAX_AWAKE_DATES)) return result;
+      const base = morningRecovery(lastSleepDate);
+      if (base.score == null) return result;
+      const score = Math.max(1, Math.round(base.score * awakeRecoveryShare(running.awakeHours)));
+      return {
+        ...result,
+        score,
+        zone: base.zone === 'calibrating' ? base.zone : recoveryZoneForScore(score),
+        calibrating: base.calibrating,
+        // There was no night to compare with the baselines.
+        hrvComponent: null,
+        rhrComponent: null,
+        sleepComponent: null,
+        breathComponent: null,
+        hrDipComponent: null,
+        hrvDeltaPct: null,
+        rhrDeltaBpm: null,
+        spo2Penalty: 0,
+        sleepLossPenalty: 0,
+        notes: ['no_sleep'],
+        carried: { fromDate: lastSleepDate, awakeHours: running.awakeHours },
+      };
+    },
+  };
+}

@@ -41,6 +41,18 @@ describe('buildDailySummary', () => {
     expect(s.advice).toEqual({ code: 'advice_easy', values: { max: 65 } });
   });
 
+  it('leads with the hours awake when recovery is carried through a night without sleep', () => {
+    const awake = (awakeHours: number) =>
+      buildDailySummary(
+        input({
+          recovery: { score: 45, zone: 'yellow', carried: { fromDate: '2026-06-14', awakeHours } },
+          sleep: { hasOvernight: false, score: null },
+        }),
+      ).reasons;
+    expect(awake(29.2)).toEqual([{ code: 'awake_long', values: { hours: 29 } }]);
+    expect(awake(17.5)).toEqual([]);
+  });
+
   it('ignores small changes and mentions good sleep', () => {
     const s = buildDailySummary(
       input({ recovery: { hrvDeltaPct: 9, rhrDeltaBpm: -2.9 }, sleep: { score: 90, debtMin: 10 } }),
