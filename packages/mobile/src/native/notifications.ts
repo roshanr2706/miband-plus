@@ -130,7 +130,7 @@ export class MobileNotifier {
     const { store, driver, ledger, text, getTimeZone } = this.opts;
     const profile = await store.getUserProfile();
     const prefs: NotificationPrefs = profile.notifications ?? DEFAULT_NOTIFICATION_PREFS;
-    const anyOn = prefs.recoveryReady || prefs.bedtime || prefs.strainTarget || prefs.warningSigns;
+    const anyOn = Object.values(prefs).some(Boolean);
     if (!anyOn) {
       await driver.cancel(NOTIFICATION_IDS.bedtime).catch(() => undefined);
       return;

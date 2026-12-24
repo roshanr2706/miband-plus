@@ -11,7 +11,7 @@ import {
 } from '../index.js';
 
 const TZ = 'Asia/Taipei';
-const ALL_ON = { recoveryReady: true, bedtime: true, strainTarget: true, warningSigns: true };
+const ALL_ON = { recoveryReady: true, bedtime: true, strainTarget: true, warningSigns: true, sleepCheckIn: false };
 const at = (iso: string) => Math.floor(Date.parse(iso) / 1000);
 
 // Synthetic overview with only the fields the planner reads.

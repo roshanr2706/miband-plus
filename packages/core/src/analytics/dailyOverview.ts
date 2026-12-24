@@ -92,6 +92,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     todayMinuteSteps,
     activeMinutesByDate,
     standHoursByDate,
+    sleepRatings,
     activityLabels,
     caloriesMap,
     allRecentWorkouts,
@@ -448,6 +449,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     stepGoal: profile.stepGoal,
     sleepStages,
     sleepWindow,
+    sleepRating: sleepRatings?.get(effectiveDate) ?? null,
     heartRateSeries: downsampleHr(todayHr),
     hourlyStepsSeries: todayHourlySteps,
     stressSeries,
@@ -496,6 +498,11 @@ export function buildDailyOverview(
   const activityStart = xiaomiActivityWindowStart(win.effectiveDate);
   const activeMinutesByDate = db.getActiveMinutesByDateRange?.(activityStart, win.effectiveDate, userId);
   const standHoursByDate = db.getStandHoursByDateRange?.(activityStart, win.effectiveDate, userId);
+  const sleepRatings = db.getSleepRatingsByDateRange?.(
+    win.baselineStart,
+    win.effectiveDate,
+    userId,
+  );
   const activityLabels =
     db.getActivityLabelsByDateRange?.(shiftIsoDate(win.effectiveDate, -1), win.effectiveDate, userId) ??
     [];
@@ -565,6 +572,7 @@ export function buildDailyOverview(
     todayMinuteSteps: minuteStepsMap.get(win.effectiveDate) ?? [],
     activeMinutesByDate,
     standHoursByDate,
+    sleepRatings,
     activityLabels,
     caloriesMap,
     allRecentWorkouts,
@@ -646,6 +654,11 @@ export async function buildDailyOverviewAsync(
         userId,
       )
     : [];
+  const sleepRatings = await db.getSleepRatingsByDateRange?.(
+    win.baselineStart,
+    win.effectiveDate,
+    userId,
+  );
 
   const sleepByDate = groupSleepRowsByDate(sleepRows);
   const primaryEpisodeByDate = buildPrimaryOvernightMap(sleepByDate);
@@ -712,6 +725,7 @@ export async function buildDailyOverviewAsync(
     todayMinuteSteps: minuteStepsMap.get(win.effectiveDate) ?? [],
     activeMinutesByDate,
     standHoursByDate,
+    sleepRatings,
     activityLabels,
     caloriesMap,
     allRecentWorkouts,

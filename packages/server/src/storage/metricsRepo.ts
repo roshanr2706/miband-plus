@@ -55,6 +55,7 @@ const METRIC_TABLES = [
   'calories_hourly',
   'workouts',
   'habit_log',
+  'sleep_rating',
 ] as const;
 
 function groupStepRowsByDate(
@@ -700,6 +701,30 @@ export class MetricsRepository {
       );
       for (const [id, done] of Object.entries(entry)) insert.run(userId, date, id, done ? 1 : 0);
     });
+    this.onMutate(userId);
+  }
+
+  getSleepRatingsByDateRange(
+    startDate: string,
+    endDate: string,
+    userId = DEFAULT_USER_ID,
+  ): Map<string, number> {
+    const rows = this.db
+      .prepare(
+        'SELECT date, rating FROM sleep_rating WHERE user_id = ? AND date >= ? AND date <= ? ORDER BY date ASC',
+      )
+      .all(userId, startDate, endDate) as Array<{ date: string; rating: number }>;
+    return new Map(rows.map((r) => [r.date, Number(r.rating)]));
+  }
+
+  /** Saves how the user rated the night that ended on `date`, replacing an earlier answer. */
+  saveSleepRating(date: string, rating: number, userId = DEFAULT_USER_ID): void {
+    this.db
+      .prepare(
+        `INSERT INTO sleep_rating (user_id, date, rating) VALUES (?, ?, ?)
+         ON CONFLICT(user_id, date) DO UPDATE SET rating = excluded.rating`,
+      )
+      .run(userId, date, rating);
     this.onMutate(userId);
   }
 }

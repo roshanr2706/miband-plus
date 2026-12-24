@@ -2,7 +2,12 @@ import type { NotificationPrefs } from '../storage/types.js';
 import { formatDateInTz, getLocalMinutesOfDay } from '../time/index.js';
 import type { DailyOverview } from './dashboardHelpers.js';
 
-export type NotificationKind = 'recovery_ready' | 'strain_target' | 'warning_signs' | 'bedtime';
+export type NotificationKind =
+  | 'recovery_ready'
+  | 'strain_target'
+  | 'warning_signs'
+  | 'bedtime'
+  | 'sleep_check_in';
 
 /** Stable ids so a re-plan replaces (never duplicates) a pending notification. */
 export const NOTIFICATION_IDS: Record<NotificationKind, number> = {
@@ -10,6 +15,7 @@ export const NOTIFICATION_IDS: Record<NotificationKind, number> = {
   strain_target: 7102,
   warning_signs: 7103,
   bedtime: 7104,
+  sleep_check_in: 7105,
 };
 
 /** Local date each kind was last sent, so the once-a-day kinds fire at most once per day. */
@@ -56,13 +62,23 @@ export function localTimeToEpochSec(date: string, minOfDay: number, timeZone: st
 /**
  * Decides which notifications to send after a sync, from today's overview:
  * - **Recovery ready**: last night's sleep is in and recovery is scored.
+ * - **How did you sleep**: last night's sleep is in and the user has not rated it yet.
  * - **Strain target reached**: the running strain has reached the target range.
  * - **Warning signs**: the health monitor is at "alert".
  * - **Bedtime**: a reminder at tonight's planned bedtime (rescheduled on every run).
- * Each of the first three is sent at most once per local day. Pure: the app does the sending.
+ * Everything but the bedtime reminder is sent at most once per local day. Pure: the app does the sending.
  */
 export function planNotifications(
-  overview: Pick<DailyOverview, 'date' | 'recovery' | 'sleep' | 'targetStrain' | 'healthMonitor' | 'bedtimePlan'>,
+  overview: Pick<
+    DailyOverview,
+    | 'date'
+    | 'recovery'
+    | 'sleep'
+    | 'sleepRating'
+    | 'targetStrain'
+    | 'healthMonitor'
+    | 'bedtimePlan'
+  >,
   prefs: NotificationPrefs,
   ledger: NotificationLedger,
   nowSec: number,
@@ -84,6 +100,9 @@ export function planNotifications(
         recovery: Math.round(overview.recovery.score),
         sleep: overview.sleep.score != null ? Math.round(overview.sleep.score) : '–',
       });
+    }
+    if (prefs.sleepCheckIn && overview.sleep.hasOvernight && overview.sleepRating == null) {
+      once('sleep_check_in', { duration: overview.sleep.durationMin });
     }
     const target = overview.targetStrain;
     if (

@@ -15,6 +15,10 @@ describe('notification text', () => {
     expect(
       notificationTextFor(copy.en, { kind: 'bedtime', values: { bedtime: 1330, wake: 405, need: 450 } }).body,
     ).toBe('Bed by 22:10 gets you 7h 30m of sleep before 06:45.');
+    expect(notificationTextFor(copy.en, { kind: 'sleep_check_in', values: { duration: 432 } })).toEqual({
+      title: 'How did you sleep?',
+      body: 'Your 7h 12m night has synced. Tap to rate it.',
+    });
   });
 
   it('loads the language it is asked for', async () => {
@@ -24,7 +28,7 @@ describe('notification text', () => {
 
   it('has every notification string in every language, with matching placeholders', () => {
     const keys = Object.keys(copy.en).filter((k) => k.startsWith('notif'));
-    expect(keys.length).toBe(16);
+    expect(keys.length).toBe(19);
     for (const { code } of SUPPORTED_LANGUAGES) {
       for (const k of keys) {
         const v = copy[code][k as keyof typeof copy.en] as string;

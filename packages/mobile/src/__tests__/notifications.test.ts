@@ -43,7 +43,7 @@ describe('MobileNotifier', () => {
 
   it('sends nothing without permission', async () => {
     const store = new InMemoryHealthStore();
-    await store.saveUserProfile({ notifications: { recoveryReady: true, bedtime: true, strainTarget: true, warningSigns: true } });
+    await store.saveUserProfile({ notifications: { recoveryReady: true, bedtime: true, strainTarget: true, warningSigns: true, sleepCheckIn: false } });
     const { driver, sent } = fakeDriver(false);
     await new MobileNotifier({ store, driver, ledger: memoryLedger(), text, getTimeZone: () => 'Asia/Taipei' }).run();
     expect(sent).toEqual([]);
@@ -51,7 +51,7 @@ describe('MobileNotifier', () => {
 
   it('coalesces overlapping runs', async () => {
     const store = new InMemoryHealthStore();
-    await store.saveUserProfile({ notifications: { recoveryReady: false, bedtime: true, strainTarget: false, warningSigns: false } });
+    await store.saveUserProfile({ notifications: { recoveryReady: false, bedtime: true, strainTarget: false, warningSigns: false, sleepCheckIn: false } });
     const { driver, sent, cancelled } = fakeDriver();
     const n = new MobileNotifier({ store, driver, ledger: memoryLedger(), text, getTimeZone: () => 'Asia/Taipei' });
     await Promise.all([n.run(), n.run(), n.run()]);

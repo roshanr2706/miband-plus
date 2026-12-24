@@ -10,6 +10,7 @@ import {
   normalizeUserProfilePatch,
   parseActivityLabelPayload,
   parseHabitLogPayload,
+  parseSleepRatingPayload,
   PulseDataReader,
   resolveHabits,
   shiftIsoDate,
@@ -43,6 +44,7 @@ interface DemoMemberState {
   rhrMean: number;
   /** Habit journal entries, seeded on first use. */
   habitLog?: Map<string, Record<string, boolean>>;
+  sleepRatings?: Map<string, number>;
 }
 
 const HISTORY_DAYS = 95; // Enough for 60D Trends + 60D rolling baseline lookback
@@ -508,6 +510,12 @@ class DemoPulseDataReader implements PulseDataReader {
     return out;
   }
 
+  getSleepRatingsByDateRange(startDate: string, endDate: string): Map<string, number> {
+    return new Map(
+      [...(this.member.sleepRatings ?? [])].filter(([d]) => d >= startDate && d <= endDate),
+    );
+  }
+
   getHabitLogByDateRange(startDate: string, endDate: string): Map<string, Record<string, boolean>> {
     const map = new Map<string, Record<string, boolean>>();
     const log = this.member.habitLog;
@@ -776,6 +784,13 @@ export async function demoApiRequest<T>(path: string, init: RequestInit = {}): P
     if (!parsed) throw new Error('Invalid habit log payload.');
     seedDemoHabitLog(active, getDemoReader(active, todayIso), todayIso);
     active.habitLog!.set(parsed.date, parsed.entry);
+    return { ok: true } as T;
+  }
+
+  if (pathname === '/api/sleep/rating' && method === 'PUT') {
+    const parsed = parseSleepRatingPayload(parseJsonBody<unknown>(init), todayIso);
+    if (!parsed) throw new Error('Invalid sleep rating payload.');
+    (active.sleepRatings ??= new Map()).set(parsed.date, parsed.rating);
     return { ok: true } as T;
   }
 

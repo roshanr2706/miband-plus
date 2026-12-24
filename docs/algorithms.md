@@ -456,6 +456,7 @@ The bedtime spread always uses the latest 7 nights with sleep, whichever week th
 `planNotifications` in `notifications.ts`, after each sync:
 
 - **Recovery ready**: once a day.
+- **How did you sleep**: once a day, when last night's sleep is in and has no rating yet.
 - **Strain target reached** (running strain): once a day.
 - **Warning signs** (health monitor at alert): once a day.
 - **Bedtime**: a reminder at the planned bedtime.

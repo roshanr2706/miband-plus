@@ -10,6 +10,7 @@ import {
   parseActivityLabelPayload,
   getLocalHourInTz,
   parseHabitLogPayload,
+  parseSleepRatingPayload,
   resolveHabits,
   shiftIsoDate,
 } from '@miband-pulse/core';
@@ -147,6 +148,20 @@ export function registerDashboardAndSettingsRoutes(app: Hono<AppEnv>, deps: Rout
       return c.json({ error: 'Invalid habit log payload.' }, 400);
     }
     db.saveHabitLog(parsed.date, parsed.entry, userId);
+    return c.json({ ok: true });
+  });
+
+  // --- How the user slept (scoped per user) ---
+
+  app.put('/api/sleep/rating', async (c) => {
+    const userId = c.get('userId');
+    const parsedBody = await readJsonObject(c);
+    const today = formatDateInTz(Math.floor(Date.now() / 1000), config.timeZone);
+    const parsed = parsedBody.ok ? parseSleepRatingPayload(parsedBody.data, today) : null;
+    if (!parsed) {
+      return c.json({ error: 'Invalid sleep rating payload.' }, 400);
+    }
+    db.saveSleepRating(parsed.date, parsed.rating, userId);
     return c.json({ ok: true });
   });
 

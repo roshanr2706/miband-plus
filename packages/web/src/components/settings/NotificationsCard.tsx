@@ -9,6 +9,7 @@ const DEFAULT_PREFS: NotificationPrefs = {
   bedtime: false,
   strainTarget: false,
   warningSigns: false,
+  sleepCheckIn: false,
 };
 
 interface NotificationsCardProps {
@@ -31,6 +32,7 @@ export function NotificationsCard({ lang, api, profile }: NotificationsCardProps
 
   const rows: Array<{ key: keyof NotificationPrefs; label: string }> = [
     { key: 'recoveryReady', label: t.notifRecoveryLabel },
+    { key: 'sleepCheckIn', label: t.notifSleepLabel },
     { key: 'bedtime', label: t.notifBedtimeLabel },
     { key: 'strainTarget', label: t.notifStrainLabel },
     { key: 'warningSigns', label: t.notifWarningLabel },

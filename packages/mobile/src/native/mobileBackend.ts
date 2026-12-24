@@ -21,6 +21,7 @@ import {
   MiHttpTransport,
   MobilePlatform,
   parseHabitLogPayload,
+  parseSleepRatingPayload,
   resolveHabits,
   resolveWearableModelName,
   sendEmailOtp,
@@ -305,6 +306,15 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
         const parsed = parseHabitLogPayload(body, habits, today);
         if (!parsed) throw new Error('Invalid habit log payload.');
         await store.saveHabitLog(parsed.date, parsed.entry);
+        invalidateAnalyticsCache();
+        return { ok: true } as T;
+      }
+
+      // --- How the user slept ---
+      if (method === 'PUT' && path === '/api/sleep/rating') {
+        const parsed = parseSleepRatingPayload(body, today);
+        if (!parsed) throw new Error('Invalid sleep rating payload.');
+        await store.saveSleepRating(parsed.date, parsed.rating);
         invalidateAnalyticsCache();
         return { ok: true } as T;
       }

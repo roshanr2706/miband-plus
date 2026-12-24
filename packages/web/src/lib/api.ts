@@ -177,6 +177,14 @@ export class PulseApiClient {
     });
   }
 
+  /** Saves how the user slept on the night that ended on `date` (1 awful to 5 great). */
+  saveSleepRating(date: string, rating: number): Promise<{ ok: boolean }> {
+    return this.request('/api/sleep/rating', {
+      method: 'PUT',
+      body: JSON.stringify({ date, rating }),
+    });
+  }
+
   /** Asks the phone for notification permission (phone app only; `supported: false` elsewhere). */
   requestNotificationPermission(): Promise<{ supported: boolean; granted: boolean }> {
     return this.request('/api/notifications/permission', { method: 'POST' });

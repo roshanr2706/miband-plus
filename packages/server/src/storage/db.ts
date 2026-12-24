@@ -497,4 +497,16 @@ export class PulseDatabase implements PulseDataReader {
   saveHabitLog(date: string, entry: Record<string, boolean>, userId = DEFAULT_USER_ID): void {
     this.metrics.saveHabitLog(date, entry, userId);
   }
+
+  getSleepRatingsByDateRange(
+    startDate: string,
+    endDate: string,
+    userId = DEFAULT_USER_ID,
+  ): Map<string, number> {
+    return this.metrics.getSleepRatingsByDateRange(startDate, endDate, userId);
+  }
+
+  saveSleepRating(date: string, rating: number, userId = DEFAULT_USER_ID): void {
+    this.metrics.saveSleepRating(date, rating, userId);
+  }
 }

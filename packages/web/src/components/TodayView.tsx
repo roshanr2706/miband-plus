@@ -1,6 +1,11 @@
 import { Watch } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { shiftIsoDate } from '../lib/format';
+import {
+  asksForSleepRating,
+  readDismissedSleepCheckIn,
+  storeDismissedSleepCheckIn,
+} from '../lib/sleepCheckIn';
 import { copy, type Lang } from '../lib/i18n';
 import type { PulseApiClient } from '../lib/api';
 import type { DailyOverview } from '../lib/types';
@@ -8,6 +13,7 @@ import { DateSwipeContainer } from './DateSwipeContainer';
 import { HealthPanel } from './today/HealthPanel';
 import { OverviewPanel } from './today/OverviewPanel';
 import { RecoveryPanel } from './today/RecoveryPanel';
+import { SleepCheckInCard } from './today/SleepCheckInCard';
 import { StrainPanel } from './today/StrainPanel';
 import { resolveInitialSubTab, TodaySubNav, type TodaySubTab } from './today/TodaySubNav';
 import { TravelAndHealthBanners } from './today/TravelAndHealthBanners';
@@ -31,6 +37,8 @@ interface TodayViewProps {
   initialSub?: TodaySubTab;
   onSaveActivityLabel?: (choice: ActivityLabelChoice) => Promise<void>;
   onSetPlannedWake?: (forDate: string, min: number | null) => Promise<void>;
+  /** Saves how the user slept on the night that ended on `date`. */
+  onRateSleep?: (date: string, rating: number) => Promise<void>;
   /** Enables cards that load their own data. */
   api?: PulseApiClient | null;
 }
@@ -51,10 +59,12 @@ export function TodayView({
   initialSub,
   onSaveActivityLabel,
   onSetPlannedWake,
+  onRateSleep,
   api,
 }: TodayViewProps) {
   const t = copy[lang];
   const [sub, setSub] = useState<TodaySubTab>(() => initialSub ?? resolveInitialSubTab());
+  const [sleepDismissed, setSleepDismissed] = useState(readDismissedSleepCheckIn);
   const activeDate = selectedDate || data?.date || todayDate;
   const prevDate = activeDate ? shiftIsoDate(activeDate, -1) : '';
   const nextDate = activeDate ? shiftIsoDate(activeDate, 1) : '';
@@ -165,6 +175,22 @@ export function TodayView({
                 {isToday ? t.noBandDataToday : t.noBandDataPast}
               </p>
             )}
+            {sub === 'overview' &&
+              data &&
+              onRateSleep &&
+              asksForSleepRating(data, isToday, sleepDismissed) && (
+                <div className="mb-4">
+                  <SleepCheckInCard
+                    lang={lang}
+                    rating={null}
+                    onRate={(rating) => onRateSleep(data.date, rating)}
+                    onDismiss={() => {
+                      storeDismissedSleepCheckIn(data.date);
+                      setSleepDismissed(data.date);
+                    }}
+                  />
+                </div>
+              )}
             {sub === 'overview' && (
               <OverviewPanel
                 lang={lang}
@@ -190,6 +216,7 @@ export function TodayView({
                 loading={loading}
                 onGoSettings={onGoSettings}
                 onSetPlannedWake={onSetPlannedWake}
+                onRateSleep={onRateSleep}
               />
             )}
             {sub === 'strain' && data && (

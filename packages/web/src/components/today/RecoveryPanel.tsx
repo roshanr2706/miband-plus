@@ -4,6 +4,7 @@ import type { DailyOverview } from '../../lib/types';
 import { formatHm, Panel, PULSE_HEX, recoveryHex, Ring, StatBar } from '../ui/pulse';
 import { RecoveryBreakdownCard } from './RecoveryBreakdownCard';
 import { BedtimePlanCard } from './BedtimePlanCard';
+import { SleepCheckInCard } from './SleepCheckInCard';
 import { SleepStagesCard } from './SleepStagesCard';
 import { CardStack } from '../ui/CardStack';
 
@@ -13,6 +14,7 @@ interface RecoveryPanelProps {
   loading: boolean;
   onGoSettings: () => void;
   onSetPlannedWake?: (forDate: string, min: number | null) => Promise<void>;
+  onRateSleep?: (date: string, rating: number) => Promise<void>;
 }
 
 export const RecoveryPanel = memo(function RecoveryPanel({
@@ -21,6 +23,7 @@ export const RecoveryPanel = memo(function RecoveryPanel({
   loading,
   onGoSettings,
   onSetPlannedWake,
+  onRateSleep,
 }: RecoveryPanelProps) {
   const t = useCopy(lang);
   const rec = data.recovery;
@@ -152,6 +155,19 @@ export const RecoveryPanel = memo(function RecoveryPanel({
               </Panel>
             </>
           ),
+        },
+        {
+          id: 'sleepCheckIn',
+          label: t.sleepCheckInTitle,
+          node:
+            onRateSleep && s.hasOvernight ? (
+              <SleepCheckInCard
+                key={data.date}
+                lang={lang}
+                rating={data.sleepRating}
+                onRate={(rating) => onRateSleep(data.date, rating)}
+              />
+            ) : null,
         },
         {
           id: 'sleep',

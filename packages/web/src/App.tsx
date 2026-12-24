@@ -588,6 +588,17 @@ export function App() {
   async function handleSaveActivityLabel(choice: ActivityLabelChoice) {
     if (!apiRef.current) return;
     await apiRef.current.saveActivityLabel(choice);
+    await reloadAfterEdit();
+  }
+
+  async function handleRateSleep(date: string, rating: number) {
+    if (!apiRef.current) return;
+    await apiRef.current.saveSleepRating(date, rating);
+    await reloadAfterEdit();
+  }
+
+  /** Reloads the open day and the trends after an edit that changes scores. */
+  async function reloadAfterEdit() {
     const curSelected = selectedDateRef.current;
     const curToday = todayDateRef.current;
     invalidateCaches();
@@ -838,6 +849,7 @@ export function App() {
                   deviceName={deviceName}
                   onSaveActivityLabel={handleSaveActivityLabel}
                   onSetPlannedWake={handleSetPlannedWake}
+                  onRateSleep={handleRateSleep}
                   api={api}
                 />
               )}

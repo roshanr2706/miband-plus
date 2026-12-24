@@ -19,6 +19,11 @@ export function notificationTextFor(
       return { title: t.notifStrainTitle, body: fill(t.notifStrainBody, v) };
     case 'warning_signs':
       return { title: t.notifWarningTitle, body: fill(t.notifWarningBody, v) };
+    case 'sleep_check_in':
+      return {
+        title: t.notifSleepTitle,
+        body: fill(t.notifSleepBody, { duration: formatMinutes(Number(v.duration)) }),
+      };
     case 'bedtime':
       return {
         title: t.notifBedtimeTitle,

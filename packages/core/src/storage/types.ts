@@ -80,6 +80,8 @@ export interface NotificationPrefs {
   bedtime: boolean;
   strainTarget: boolean;
   warningSigns: boolean;
+  /** Asks how the user slept once a night has synced. */
+  sleepCheckIn: boolean;
 }
 
 export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
@@ -87,6 +89,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   bedtime: false,
   strainTarget: false,
   warningSigns: false,
+  sleepCheckIn: false,
 };
 
 function normalizeNotificationPrefs(v: unknown, current: NotificationPrefs): NotificationPrefs | undefined {
@@ -98,6 +101,7 @@ function normalizeNotificationPrefs(v: unknown, current: NotificationPrefs): Not
     bedtime: pick('bedtime'),
     strainTarget: pick('strainTarget'),
     warningSigns: pick('warningSigns'),
+    sleepCheckIn: pick('sleepCheckIn'),
   };
 }
 
@@ -463,6 +467,12 @@ export interface PulseDataReader {
     endDate: string,
     userId?: string,
   ): Map<string, Record<string, boolean>>;
+  /** Optional: how the user rated the night that ended on each date (1–5). Unrated dates are absent. */
+  getSleepRatingsByDateRange?(
+    startDate: string,
+    endDate: string,
+    userId?: string,
+  ): Map<string, number>;
   getCaloriesByDateRange(
     startDate: string,
     endDate: string,

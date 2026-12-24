@@ -108,6 +108,8 @@ export interface DailyOverview {
   stepGoal: number;
   sleepStages: SleepStage[];
   sleepWindow: { startTime: number; endTime: number } | null;
+  /** How the user rated last night (1–5), or null when they have not. */
+  sleepRating: number | null;
   heartRateSeries: Array<{ ts: number; bpm: number }>;
   hourlyStepsSeries?: Array<{ ts: number; steps: number }>;
   stressSeries: Array<{ ts: number; value: number }>;
@@ -195,6 +197,8 @@ export interface DailySnapshot {
   /** Active minutes / stand hours for [date - 6, date]; `undefined` when the reader has none. */
   activeMinutesByDate?: Map<string, number[]>;
   standHoursByDate?: Map<string, number>;
+  /** The user's own rating of each night (1–5), for the dates a recovery can come from. */
+  sleepRatings?: Map<string, number>;
   /** User choices for detected activities dated yesterday or today. */
   activityLabels?: ActivityLabel[];
   caloriesMap: Map<string, number>;
