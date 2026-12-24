@@ -452,7 +452,28 @@ describe('long hours awake before a short sleep', () => {
       sleeps: [...ordinaryNights(), { start: `${D1}T23:00`, end: `${D2}T07:00` }],
       until: `${D2}T14:00`,
     });
-    expect(nap.off).toBeGreaterThan(night.off + 5);
+    expect(nap.off).toBeGreaterThan(night.off);
+    expect(nap.score).toBeLessThan(night.score - 20);
+  });
+
+  it('a short nap after a night awake never costs more than the lost night itself', () => {
+    const awake = day({ sleeps: ordinaryNights(), until: `${D1}T10:00` }, D1).recovery.score!;
+    const slept = (end: string) =>
+      day(
+        { sleeps: [...ordinaryNights(), { start: `${D1}T10:00`, end: `${D1}T${end}` }], until: `${D1}T20:00` },
+        D1,
+      ).recovery.score!;
+    const scores = ['10:20', '11:00', '12:00', '14:00', '17:00'].map(slept);
+    expect(scores[0]).toBeGreaterThan(awake - 20);
+    expect(scores).toEqual([...scores].sort((a, b) => a - b));
+  });
+
+  it('a short afternoon nap does not restart the hours awake', () => {
+    const at = (sleeps: Sleep[]) => day({ sleeps, until: `${D1}T12:00` }, D1);
+    const plain = at(ordinaryNights());
+    const napped = at([...ordinaryNights(), { start: `${D0}T16:00`, end: `${D0}T16:20` }]);
+    expect(napped.runningStrain.awakeHours!).toBeGreaterThan(plain.runningStrain.awakeHours! - 1);
+    expect(Math.abs(napped.recovery.score! - plain.recovery.score!)).toBeLessThanOrEqual(2);
   });
 
   it('lowers exercise capacity while still awake', () => {
@@ -547,6 +568,15 @@ describe('Today and Trends agree on carried values', () => {
     'sleeping every other day': everyOtherDay(8),
     '45 hours awake': FORTY_FIVE_HOURS,
     'rated nights': { ...FORTY_FIVE_HOURS, ratings: { [D0]: 1, [D2]: 5, [D3]: 2 } },
+    'naps around a night awake': {
+      sleeps: [
+        ...ordinaryNights(),
+        { start: `${D0}T16:00`, end: `${D0}T16:20` },
+        { start: `${D1}T10:00`, end: `${D1}T10:20` },
+        { start: `${D1}T23:00`, end: `${D2}T07:00` },
+      ],
+      until: `${D2}T20:00`,
+    },
     'short nights': {
       sleeps: [
         ...ordinaryNights(),

@@ -27,7 +27,7 @@ const MAX_POINTS = 45;
 /** Recovery starts to fall after a normal day awake. */
 const AWAKE_FREE_HOURS = 16;
 
-/** Craven et al. 2022: about 0.4 % of exercise performance per hour awake. */
+/** Craven et al. 2022: about 0.4 % of exercise performance per hour awake, on shortened nights. */
 const CAPACITY_PCT_PER_HOUR_AWAKE = 0.4;
 const CAPACITY_PCT_PER_UNIT = 30;
 const CAPACITY_MIN_PCT = 85;

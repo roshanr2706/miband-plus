@@ -115,6 +115,8 @@ interface CarryState {
   lastSleepDate: string | null;
   /** Sleep loss at the last waking (see `excessSleepLoss`). */
   excess: number;
+  /** The date before `lastSleepDate` with a known sleep, and the hours awake between the two. */
+  before: { sleepDate: string; awakeHours: number } | null;
 }
 
 /**
@@ -235,7 +237,10 @@ export function createCarryover(data: CarryoverData): Carryover {
     let missedDates = 0;
     let napHours = 0;
     let lastWakeTs: number | null = null;
+    // Hours awake count from the main sleep less any later naps, so a short nap does not restart them.
+    let awakeSinceTs: number | null = null;
     let lastSleepDate: string | null = null;
+    let before: CarryState['before'] = null;
     let running!: RunningStrain;
 
     const loadFrom = shiftIsoDate(target, -CARRY_LOOKBACK_DAYS);
@@ -255,6 +260,15 @@ export function createCarryover(data: CarryoverData): Carryover {
           paid.share >= 0.995 ? 'rested' : paid.duration < 1 ? 'short_sleep' : 'poor_sleep';
 
         const wakeTs = lastWakeOf(date);
+        const win = windowOf(date);
+        before =
+          awakeSinceTs != null && lastSleepDate != null && win != null
+            ? { sleepDate: lastSleepDate, awakeHours: (win.startTime - awakeSinceTs) / 3600 }
+            : null;
+        const mainMin = sleep.primaryDurationMin ?? sleep.durationMin;
+        const laterNapSec =
+          win != null && wakeTs > win.endTime ? Math.max(0, sleep.durationMin - mainMin) * 60 : 0;
+        awakeSinceTs = Math.min(wakeTs, (win?.endTime ?? wakeTs) + laterNapSec);
         const cycleHours: number = lastWakeTs == null ? 24 : (wakeTs - lastWakeTs) / 3600;
         const asleepHours = napHours + sleep.durationMin / 60;
         loss = stepSleepLoss(loss, Math.max(0, cycleHours - asleepHours), asleepHours, baseNeed);
@@ -277,7 +291,9 @@ export function createCarryover(data: CarryoverData): Carryover {
           napHours = 0;
           missedDates = 0;
           lastWakeTs = null;
+          awakeSinceTs = null;
           lastSleepDate = null;
+          before = null;
         }
         sinceWaking = dayTrimp;
       }
@@ -304,14 +320,14 @@ export function createCarryover(data: CarryoverData): Carryover {
           carriedIndex: strainFromTrimp(carried).strainIndex,
           status,
           awakeHours:
-            lastWakeTs != null && lastHr > lastWakeTs
-              ? Math.round(((lastHr - lastWakeTs) / 3600) * 10) / 10
+            lastWakeTs != null && awakeSinceTs != null && lastHr > lastWakeTs
+              ? Math.round(((lastHr - awakeSinceTs) / 3600) * 10) / 10
               : null,
           sleptMin: sleep.durationMin,
         };
       }
     }
-    return { running, lastSleepDate, excess: excessSleepLoss(loss, rested) };
+    return { running, lastSleepDate, excess: excessSleepLoss(loss, rested), before };
   });
 
   const priorSleepDebtMin = (date: string): number => {
@@ -323,11 +339,27 @@ export function createCarryover(data: CarryoverData): Carryover {
     return status === 'awake' && (awakeHours == null || awakeHours >= 24) ? baseNeed : 0;
   };
 
-  const sleepLossPenalty = (date: string): number =>
+  const fullSleepLossPoints = (date: string): number =>
     sleepOf(date).hasOvernight ? sleepLossPoints(stateOf(date).excess) : 0;
 
+  /**
+   * A very short sleep already scores close to nothing, so the points for lost sleep stop where the
+   * score would have been without it: a nap must not cost more than staying awake.
+   */
+  const sleepLossPenalty = memo((date): number => {
+    const points = fullSleepLossPoints(date);
+    const { before } = stateOf(date);
+    if (points === 0 || before == null) return points;
+    if (before.sleepDate < shiftIsoDate(date, -CARRY_MAX_AWAKE_DATES)) return points;
+    const last = scoreMorning(before.sleepDate, fullSleepLossPoints(before.sleepDate)).score;
+    const unpenalised = scoreMorning(date, 0).score;
+    if (last == null || unpenalised == null) return points;
+    const stayedAwake = Math.round(last * awakeRecoveryShare(before.awakeHours));
+    return Math.min(points, Math.max(0, unpenalised - stayedAwake));
+  });
+
   /** The morning score for a date with sleep, built from the same inputs as Today and Trends. */
-  const morningRecovery = memo((date): RecoveryResult => {
+  const scoreMorning = (date: string, lossPoints: number): RecoveryResult => {
     const sessions = sleepByDate.get(date) ?? [];
     const baselineDates = buildDateList(shiftIsoDate(date, -1), 60);
     const nights = baselineDates.map((d) => primaryEpisodeByDate.get(d));
@@ -355,10 +387,11 @@ export function createCarryover(data: CarryoverData): Carryover {
       breathRate: extractOvernightBreathRate(episode),
       baselineBreathRates: nights.map((ep) => extractOvernightBreathRate(ep)).filter(present),
       hrDipPct: resolveRecoveryHrDipPct(episode, hrOf(shiftIsoDate(date, -1)), hrOf(date)),
-      sleepLossPenalty: sleepLossPenalty(date),
+      sleepLossPenalty: lossPoints,
       sleepRating: data.sleepRatings?.get(date),
     });
-  });
+  };
+  const morningRecovery = memo((date) => scoreMorning(date, sleepLossPenalty(date)));
 
   return {
     runningStrain: (date) => stateOf(date).running,

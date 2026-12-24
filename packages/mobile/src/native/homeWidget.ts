@@ -37,7 +37,7 @@ export function buildWidgetPayload(
   labels: WidgetLabels,
   updatedClock: string,
 ): WidgetPayload {
-  const recoveryReady = 
+  const recoveryReady =
     (overview.sleep.hasOvernight || overview.recovery.carried != null) &&
     overview.recovery.score != null;
   return {
