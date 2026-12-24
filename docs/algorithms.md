@@ -210,6 +210,7 @@ Timing sub-score: 85 when the low point falls in the first 40 % of the night, th
 
 - **SpO2 penalty**: if the overnight SpO2 average is under 94 %, subtract `min(15, (94 − SpO2) × 5)`.
 - **Lost sleep**: subtract up to 45 points for sleep lost over the past weeks (see [Lost sleep](#lost-sleep)).
+- **Your own rating**: add −8, −4, 0, +2 or +4 for how you said the night went (see [How you slept](#how-you-slept)).
 - **Zone**: 67 or more is green, 34–66 yellow, below 34 red. The zone is "calibrating" until a baseline has 3 nights.
 - **Calibrating label**: shown until 7 nights of history.
 
@@ -259,6 +260,22 @@ It is carried for at most 3 days after the last sleep. If the band was off, ther
 - None of these studies used a wrist recovery score, and none tested sleeping every other day for weeks. The 0.07 allowance, the 150 points, the 45-point limit and the numbers in the table above are this app's own sizing. The two time constants of debt and pressure come from tests of alertness, not of heart rate or muscle.
 
 References: [1] Rajdev et al. 2013, J Theor Biol. [2] Ramakrishnan et al. 2016, Sleep. [3] Van Dongen et al. 2003, Sleep. [4] Belenky et al. 2003, J Sleep Res. [5] McCauley et al. 2009, J Theor Biol. [6] Banks et al. 2010, Sleep. [7] St. Hilaire et al. 2017, Sleep. [8] Craven et al. 2022, Sports Med. [9] Front Physiol 2025, PMC11996801. [10] Oliver et al. 2009, Eur J Appl Physiol. [11] Skein et al. 2011, Med Sci Sports Exerc.
+
+### How you slept
+
+`sleepRatingPoints` in `sleepRating.ts`. Once a night has synced, the app asks how it went:
+
+| Answer | Points on Recovery |
+| --- | --- |
+| Awful | −8 |
+| Poor | −4 |
+| OK, or no answer | 0 |
+| Good | +2 |
+| Great | +4 |
+
+- The answer counts for that night only, and stays in the score when it is carried through a day without sleep. The strain target follows Recovery, so it moves too.
+- Good and Great add nothing while points are being taken off for lost sleep, because people who are short of sleep mostly do not notice how much it affects them [3].
+- Why ask at all: across 56 studies, how athletes said they felt followed their training load better than objective measures did (Saw et al. 2016, Br J Sports Med, PMC4789708). That review was about general wellbeing, not only sleep. The point sizes are this app's own choice, kept small so the band's numbers decide most of the score.
 
 ## Stress
 

@@ -43,6 +43,7 @@ export const zhTW = {
   sleepNeedShort: '需',
   spo2PenaltyNote: '夜間血氧偏低（{val}%）扣 {pts} 分',
   sleepLossNote: '近期睡眠不足，扣 {pts} 分',
+  sleepRatingNote: '你的睡眠評分：{pts} 分',
   sleepCheckInTitle: '昨晚睡得如何？',
   sleepRating1: '很差',
   sleepRating2: '不好',

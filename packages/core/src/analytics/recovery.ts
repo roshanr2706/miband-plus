@@ -1,3 +1,4 @@
+import { sleepRatingPoints } from './sleepRating.js';
 import { medianSorted } from './stats.js';
 
 export interface BaselineStats {
@@ -26,6 +27,8 @@ export interface RecoveryInput {
   hrDipPct?: number | null;
   /** Points to take off for sleep lost before last night (see `createCarryover`). */
   sleepLossPenalty?: number;
+  /** How the user says the night went, 1 (awful) to 5 (great); null when they have not said. */
+  sleepRating?: number | null;
 }
 
 /** Set on a recovery score that was carried from an earlier day because there was no sleep. */
@@ -48,6 +51,8 @@ export interface RecoveryResult {
   spo2Penalty: number;
   /** Points taken off for sleep lost before last night, such as a night spent awake. */
   sleepLossPenalty?: number;
+  /** Points added (or taken off, below 0) for how the user says they slept. */
+  sleepRatingAdjustment?: number;
   /** Set when there was no sleep: the score is an earlier day's, run down by the hours awake. */
   carried?: CarriedRecovery;
   notes: string[];
@@ -373,6 +378,8 @@ export function calculateRecovery(input: RecoveryInput): RecoveryResult {
     score -= sleepLossPenalty;
     notes.push('sleep_loss');
   }
+  const sleepRatingAdjustment = sleepRatingPoints(input.sleepRating, sleepLossPenalty);
+  score += sleepRatingAdjustment;
 
   const finalScore = Math.round(Math.max(1, Math.min(100, score)));
   const hasBaselineComponent = hrvComponent != null || rhrComponent != null;
@@ -409,6 +416,7 @@ export function calculateRecovery(input: RecoveryInput): RecoveryResult {
     rhrDeltaBpm,
     spo2Penalty,
     sleepLossPenalty,
+    sleepRatingAdjustment,
     notes,
     ...modeFields,
   };

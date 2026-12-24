@@ -85,6 +85,23 @@ describe('carried strain and recovery on screen', () => {
     expect(html).toContain('Recent sleep loss -16 pts');
   });
 
+  it('shows how much the sleep rating moved the score, only when it did', async () => {
+    const d = await demo();
+    const card = (sleepRatingAdjustment: number, lang: 'en' | 'zh-TW' = 'en') =>
+      text(
+        renderToString(
+          createElement(RecoveryBreakdownCard, {
+            lang,
+            data: { ...d, recovery: { ...d.recovery, sleepRatingAdjustment } },
+          }),
+        ),
+      );
+    expect(card(-8)).toContain('How you slept: -8 pts');
+    expect(card(2)).toContain('How you slept: +2 pts');
+    expect(card(-8, 'zh-TW')).toContain('-8');
+    expect(card(0)).not.toContain('How you slept');
+  });
+
   it('says how much sleep loss lowers exercise capacity, only when it does', async () => {
     const d = await demo();
     const card = (capacityPct: number) =>

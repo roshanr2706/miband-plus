@@ -2,6 +2,19 @@
 export const SLEEP_RATING_MIN = 1;
 export const SLEEP_RATING_MAX = 5;
 
+/** Points each answer adds to Recovery, from awful to great. The sizes are this app's own. */
+const RATING_POINTS = [-8, -4, 0, 2, 4] as const;
+
+/**
+ * Points to add to Recovery for how the user says the night went. It is a nudge: the band's
+ * numbers still decide most of the score. A good answer adds nothing while sleep loss is being
+ * taken off, because people who lack sleep mostly do not feel how much (Van Dongen 2003).
+ */
+export function sleepRatingPoints(rating: number | null | undefined, sleepLossPenalty: number): number {
+  const points = rating == null ? 0 : (RATING_POINTS[rating - 1] ?? 0);
+  return points > 0 && sleepLossPenalty > 0 ? 0 : points;
+}
+
 /** Reads `{ date, rating }` sent by the app; null unless it is a valid rating up to `today`. */
 export function parseSleepRatingPayload(
   body: unknown,

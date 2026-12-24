@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  type AsyncPulseDataReader,
   buildDailyOverview,
+  buildDailyOverviewAsync,
   buildTrends,
+  buildTrendsAsync,
   DEFAULT_USER_PROFILE,
   type HeartRateSample,
   type PulseDataReader,
@@ -29,6 +32,8 @@ interface Story {
   workouts?: Array<[string, string]>;
   /** Band off the wrist: no heart rate. */
   off?: Array<[string, string]>;
+  /** How the user rated the night that ended on a date (1–5). */
+  ratings?: Record<string, number>;
   /** Last synced sample. */
   until: string;
 }
@@ -104,8 +109,19 @@ function reader(story: Story): PulseDataReader {
     getCaloriesByDateRange: () => new Map(),
     getWorkoutsByDateRange: () => [],
     getUserProfile: () => DEFAULT_USER_PROFILE,
+    getSleepRatingsByDateRange: (s, e) =>
+      new Map(Object.entries(story.ratings ?? {}).filter(([d]) => d >= s && d <= e)),
   };
 }
+
+/** The same data behind promises, as the phone's database gives it. */
+const asyncReader = (db: PulseDataReader): AsyncPulseDataReader =>
+  Object.fromEntries(
+    Object.entries(db).map(([name, read]) => [
+      name,
+      async (...args: unknown[]) => (read as (...a: unknown[]) => unknown)(...args),
+    ]),
+  ) as unknown as AsyncPulseDataReader;
 
 /** Today for `date`, looked at ten minutes after the last sync unless `now` says otherwise. */
 const day = (story: Story, date: string, now = ts(story.until) + 600) => {
@@ -469,10 +485,68 @@ describe('a night the band was off', () => {
   });
 });
 
+describe('how the user says they slept', () => {
+  // A broken week keeps the score away from 100, so there is room to go up as well as down.
+  const plain: Story = {
+    sleeps: [...ordinaryNights().slice(0, -1), { start: '2026-06-13T23:00', end: `${D0}T06:30`, poor: true }],
+    until: `${D0}T12:00`,
+  };
+  const recoveryWith = (story: Story, date: string, rating?: number) =>
+    day(rating == null ? story : { ...story, ratings: { [date]: rating } }, date).recovery;
+
+  it('moves recovery a few points either way, more for a bad night than a good one', () => {
+    const base = recoveryWith(plain, D0).score!;
+    expect(base).toBeLessThan(96);
+    const moved = [1, 2, 3, 4, 5].map((n) => recoveryWith(plain, D0, n).score! - base);
+    expect(moved).toEqual([-8, -4, 0, 2, 4]);
+    expect(recoveryWith(plain, D0, 1).sleepRatingAdjustment).toBe(-8);
+    expect(recoveryWith(plain, D0).sleepRatingAdjustment).toBe(0);
+  });
+
+  it('does not let a good feeling cancel lost sleep, which people underestimate', () => {
+    const after45h = { ...FORTY_FIVE_HOURS, until: `${D2}T20:00` };
+    const base = recoveryWith(after45h, D2);
+    expect(base.sleepLossPenalty).toBeGreaterThan(0);
+    expect(recoveryWith(after45h, D2, 5).score).toBe(base.score);
+    expect(recoveryWith(after45h, D2, 1).score).toBe(base.score! - 8);
+  });
+
+  it('stays in the score that is carried through a night without sleep', () => {
+    const awake: Story = { ...plain, until: `${D1}T12:00` };
+    const base = day(awake, D1).recovery;
+    const rated = day({ ...awake, ratings: { [D0]: 1 } }, D1).recovery;
+    expect(base.carried?.fromDate).toBe(D0);
+    expect(rated.score).toBeLessThan(base.score!);
+    expect(rated.sleepRatingAdjustment).toBe(0);
+  });
+});
+
+describe('the phone build, which reads its data asynchronously', () => {
+  it('gives the same rated scores as the server build', async () => {
+    const story: Story = { ...FORTY_FIVE_HOURS, ratings: { [D0]: 1, [D2]: 1, [D3]: 4 } };
+    vi.useFakeTimers();
+    vi.setSystemTime((ts(story.until) + 600) * 1000);
+    const db = reader(story);
+    const phoneDb = asyncReader(db);
+    const recovery = (r: ReturnType<typeof buildTrends>) => r.points.map((p) => p.recoveryScore);
+    expect(recovery(await buildTrendsAsync(phoneDb, 7, D4, undefined, TZ))).toEqual(
+      recovery(buildTrends(db, 7, D4, undefined, TZ)),
+    );
+    for (const d of [D1, D2, D3]) {
+      const phone = await buildDailyOverviewAsync(phoneDb, d, TZ);
+      const server = buildDailyOverview(db, d, TZ);
+      expect(phone.recovery).toEqual(server.recovery);
+      expect(phone.sleepRating).toBe(server.sleepRating);
+    }
+    expect((await buildDailyOverviewAsync(phoneDb, D2, TZ)).recovery.sleepRatingAdjustment).toBe(-8);
+  });
+});
+
 describe('Today and Trends agree on carried values', () => {
   const stories: Record<string, Story> = {
     'sleeping every other day': everyOtherDay(8),
     '45 hours awake': FORTY_FIVE_HOURS,
+    'rated nights': { ...FORTY_FIVE_HOURS, ratings: { [D0]: 1, [D2]: 5, [D3]: 2 } },
     'short nights': {
       sleeps: [
         ...ordinaryNights(),

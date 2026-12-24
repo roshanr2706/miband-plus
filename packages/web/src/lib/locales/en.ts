@@ -47,6 +47,7 @@ export const en: CopyDict = {
   sleepNeedShort: 'need',
   spo2PenaltyNote: 'Low SpO₂ ({val}%) -{pts} pts',
   sleepLossNote: 'Recent sleep loss -{pts} pts',
+  sleepRatingNote: 'How you slept: {pts} pts',
   sleepCheckInTitle: 'How did you sleep?',
   sleepRating1: 'Awful',
   sleepRating2: 'Poor',

@@ -229,6 +229,8 @@ export interface TrendsSnapshot {
   minuteStepsByDate?: Map<string, Array<{ ts: number; steps: number }>>;
   activeMinutesByDate?: Map<string, number[]>;
   standHoursByDate?: Map<string, number>;
+  /** The user's own rating of each night (1–5). */
+  sleepRatings?: Map<string, number>;
   activityLabels?: ActivityLabel[];
   caloriesMap: Map<string, number>;
   allWorkouts: StoredWorkoutRow[];

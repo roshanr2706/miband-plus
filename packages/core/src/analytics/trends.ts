@@ -85,6 +85,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     minuteStepsByDate,
     activeMinutesByDate,
     standHoursByDate,
+    sleepRatings,
     activityLabels,
     caloriesMap,
     allWorkouts,
@@ -197,6 +198,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     workouts: allWorkouts,
     overnightSpo2For: (date) => overnightSpo2ByDate.get(date) ?? [],
     maxHrFor,
+    sleepRatings,
   });
 
   const stressSourceByDate = new Map<string, StressSource>();
@@ -273,6 +275,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
         hr,
       ),
       sleepLossPenalty: carryover.sleepLossPenalty(d),
+      sleepRating: sleepRatings?.get(d),
     });
     const recovery = carryover.applyToRecovery(d, morningRecovery);
     const runningStrain = carryover.runningStrain(d);
@@ -554,6 +557,7 @@ export function buildTrends(
   const activityStart = xiaomiActivityWindowStart(win.evalDates[0]);
   const activeMinutesByDate = db.getActiveMinutesByDateRange?.(activityStart, endDate, userId);
   const standHoursByDate = db.getStandHoursByDateRange?.(activityStart, endDate, userId);
+  const sleepRatings = db.getSleepRatingsByDateRange?.(win.historyStart, endDate, userId);
   const activityLabels =
     db.getActivityLabelsByDateRange?.(shiftIsoDate(win.evalDates[0], -1), endDate, userId) ?? [];
   const caloriesMap = db.getCaloriesByDateRange(win.evalDates[0], endDate, userId);
@@ -618,6 +622,7 @@ export function buildTrends(
     minuteStepsByDate,
     activeMinutesByDate,
     standHoursByDate,
+    sleepRatings,
     activityLabels,
     caloriesMap,
     allWorkouts,
@@ -682,6 +687,7 @@ export async function buildTrendsAsync(
       : Promise.resolve(null),
   ]);
   const allWorkouts = dedupeWorkoutRows(rawAllWorkouts);
+  const sleepRatings = await db.getSleepRatingsByDateRange?.(win.historyStart, endDate, userId);
   const activityLabels = db.getActivityLabelsByDateRange
     ? await db.getActivityLabelsByDateRange(shiftIsoDate(win.evalDates[0], -1), endDate, userId)
     : [];
@@ -746,6 +752,7 @@ export async function buildTrendsAsync(
     minuteStepsByDate,
     activeMinutesByDate,
     standHoursByDate,
+    sleepRatings,
     activityLabels,
     caloriesMap,
     allWorkouts,

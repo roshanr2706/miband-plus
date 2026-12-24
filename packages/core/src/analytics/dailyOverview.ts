@@ -169,6 +169,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     overnightSpo2For: (date) => baselineOvernightSpo2ByDate?.get(date) ?? [],
     maxHrFor: (date) =>
       resolveEffectiveMaxHrForDate(profile.age, profile.customMaxHr, carryWorkouts, date),
+    sleepRatings,
   });
   const runningStrain = carryover.runningStrain(effectiveDate);
   const priorSleepDebtMin = carryover.priorSleepDebtMin(effectiveDate);
@@ -246,6 +247,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     baselineBreathRates,
     hrDipPct: resolveRecoveryHrDipPct(primaryEpisode, yHr, todayHr),
     sleepLossPenalty: carryover.sleepLossPenalty(effectiveDate),
+    sleepRating: sleepRatings?.get(effectiveDate),
   });
   const todayRecovery = carryover.applyToRecovery(effectiveDate, morningRecovery);
 

@@ -70,6 +70,8 @@ export interface CarryoverData {
   workouts: StoredWorkoutRow[];
   overnightSpo2For: (date: string) => number[];
   maxHrFor: (date: string) => number;
+  /** The user's own rating of each night (1–5). */
+  sleepRatings?: Map<string, number>;
 }
 
 export interface Carryover {
@@ -354,6 +356,7 @@ export function createCarryover(data: CarryoverData): Carryover {
       baselineBreathRates: nights.map((ep) => extractOvernightBreathRate(ep)).filter(present),
       hrDipPct: resolveRecoveryHrDipPct(episode, hrOf(shiftIsoDate(date, -1)), hrOf(date)),
       sleepLossPenalty: sleepLossPenalty(date),
+      sleepRating: data.sleepRatings?.get(date),
     });
   });
 
@@ -389,6 +392,7 @@ export function createCarryover(data: CarryoverData): Carryover {
         rhrDeltaBpm: null,
         spo2Penalty: 0,
         sleepLossPenalty: 0,
+        sleepRatingAdjustment: 0,
         notes: ['no_sleep'],
         carried: { fromDate: lastSleepDate, awakeHours: running.awakeHours },
       };

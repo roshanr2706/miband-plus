@@ -45,6 +45,7 @@ export const zhCN: CopyDict = {
   sleepNeedShort: '需',
   spo2PenaltyNote: '夜间血氧偏低（{val}%）扣 {pts} 分',
   sleepLossNote: '近期睡眠不足，扣 {pts} 分',
+  sleepRatingNote: '你的睡眠评分：{pts} 分',
   sleepCheckInTitle: '昨晚睡得如何？',
   sleepRating1: '很差',
   sleepRating2: '不好',
