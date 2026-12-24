@@ -125,11 +125,11 @@ describe('resolveRestingHr order', () => {
   const date = '2026-12-12';
   it('band resting HR first, then sleep resting HR, then average sleeping HR', () => {
     const withRest = [sleepRow(date, { restHr: 52 })];
-    expect(resolveRestingHr(date, new Map([[date, 57]]), withRest, [])).toBe(57);
-    expect(resolveRestingHr(date, new Map(), withRest, [])).toBe(52);
-    expect(resolveRestingHr(date, new Map(), [sleepRow(date)], [])).toBe(62);
+    expect(resolveRestingHr(date, new Map([[date, 57]]), withRest)).toBe(57);
+    expect(resolveRestingHr(date, new Map(), withRest)).toBe(52);
+    expect(resolveRestingHr(date, new Map(), [sleepRow(date)])).toBe(62);
     expect(
-      resolveRestingHr(date, new Map(), [sleepRow(date, { restHr: SLEEP_REST_HR_UNAVAILABLE })], []),
+      resolveRestingHr(date, new Map(), [sleepRow(date, { restHr: SLEEP_REST_HR_UNAVAILABLE })]),
     ).toBe(62);
   });
 

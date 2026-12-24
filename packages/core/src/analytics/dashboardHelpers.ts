@@ -77,6 +77,11 @@ export interface DailyOverview {
   hrvMs: number | null;
   hrvRange: { min: number; max: number } | null;
   restingHrBpm: number | null;
+  /**
+   * The newest resting HR from the 60 days before `date`, with its own date, when `date` has none
+   * (no sleep, or the band was off). Null when `date` has its own value or there is nothing earlier.
+   */
+  lastRestingHr?: { bpm: number; date: string } | null;
   spo2Avg: number | null;
   steps: number;
   /**
@@ -104,6 +109,11 @@ export interface TrendPoint {
   date: string;
   recoveryScore: number | null;
   recoveryZone: RecoveryResult['zone'];
+  /**
+   * False when the date has no heart rate at all (band off or not synced), so its strain of 0 is
+   * missing data and not a rest day.
+   */
+  hasHrData?: boolean;
   strainPct: number;
   strainIndex: number;
   rawTrimp: number;
@@ -492,43 +502,6 @@ export function meanValidRhr(vals: number[]): number | null {
   return Math.round((valid.reduce((a, b) => a + b, 0) / valid.length) * 10) / 10;
 }
 
-/**
- * Baseline dates before `hrFetchStart` that have no usable resting HR from any source (the band's
- * daily value, the sleep-derived resting HR, or the night's average sleeping HR), grouped into
- * runs of consecutive dates `[first, last]`. The caller loads heart rate for just those spans to
- * fill the gaps, instead of loading the full 60-day history.
- */
-export function findMissingRhrDateSpans(
-  baselineDates: string[],
-  hrFetchStart: string,
-  rhrMap: Map<string, number>,
-  sleepByDate: Map<string, StoredSleepRow[]>,
-): Array<[string, string]> {
-  const missing: string[] = [];
-  for (const d of baselineDates) {
-    if (d >= hrFetchStart) continue;
-    if (isValidPhysiologicalRhr(rhrMap.get(d))) continue;
-    if (isValidPhysiologicalRhr(getOvernightEpisodeRestHr(sleepByDate.get(d) ?? []))) continue;
-    if (isValidPhysiologicalRhr(getOvernightEpisodeAvgHr(sleepByDate.get(d) ?? []))) continue;
-    missing.push(d);
-  }
-  if (missing.length === 0) return [];
-  const spans: Array<[string, string]> = [];
-  let spanStart = missing[0];
-  let spanEnd = missing[0];
-  for (let i = 1; i < missing.length; i++) {
-    if (shiftIsoDate(spanEnd, 1) === missing[i]) {
-      spanEnd = missing[i];
-    } else {
-      spans.push([spanStart, spanEnd]);
-      spanStart = missing[i];
-      spanEnd = missing[i];
-    }
-  }
-  spans.push([spanStart, spanEnd]);
-  return spans;
-}
-
 /** Mean SpO2 (%) rounded to 0.1; null for an empty list. */
 export function averageSpo2(vals: number[]): number | null {
   if (vals.length === 0) return null;
@@ -654,14 +627,16 @@ export function resolveDetectedActivitiesForDate(params: {
  * Resting HR (bpm) for `date`, first available of:
  * 1. the band's own resting HR for that date;
  * 2. the night's stored sleep resting HR (lowest steady 15-minute stretch, `getOvernightEpisodeRestHr`);
- * 3. the night's average sleeping HR (bands whose HR is too sparse for 2);
- * 4. the 10th percentile of the day's per-minute HR when it spans at least 6 hours.
+ * 3. the night's average sleeping HR (bands whose HR is too sparse for 2).
+ *
+ * Null on a date with no sleep. Waking heart rate is never used in its place: the lowest readings
+ * of a day spent awake sit well above a sleeping resting HR, so they would show as a sudden rise
+ * and lift the 60-day baseline. Strain and calories use that baseline on such a date.
  */
 export function resolveRestingHr(
   date: string,
   explicitRhrMap: Map<string, number>,
   sessions: StoredSleepRow[],
-  hrSamples: HeartRateSample[],
 ): number | null {
   const explicit = explicitRhrMap.get(date);
   if (isValidPhysiologicalRhr(explicit)) return explicit;
@@ -673,33 +648,18 @@ export function resolveRestingHr(
   if (isValidPhysiologicalRhr(overnightHr)) {
     return overnightHr;
   }
-  // Require >= 6 hours of elapsed HR coverage (independent of 1m/10m/30m sampling rate or
-  // 1-second workout bursts) and bucket per minute before taking 10th-percentile RHR.
-  if (hrSamples.length >= 12) {
-    let minTs = hrSamples[0].timestamp;
-    let maxTs = hrSamples[0].timestamp;
-    const perMinute = new Map<number, { sum: number; count: number }>();
-    for (const s of hrSamples) {
-      if (s.timestamp < minTs) minTs = s.timestamp;
-      if (s.timestamp > maxTs) maxTs = s.timestamp;
-      const minBucket = Math.floor(s.timestamp / 60);
-      const cur = perMinute.get(minBucket);
-      if (cur) {
-        cur.sum += s.bpm;
-        cur.count += 1;
-      } else {
-        perMinute.set(minBucket, { sum: s.bpm, count: 1 });
-      }
-    }
-    if (maxTs - minTs >= 6 * 3600 && perMinute.size >= 12) {
-      const sortedBpms = [...perMinute.values()]
-        .map((m) => Math.round(m.sum / m.count))
-        .sort((a, b) => a - b);
-      const p10 = sortedBpms[Math.floor(sortedBpms.length * 0.1)];
-      return isValidPhysiologicalRhr(p10) ? p10 : null;
-    }
-  }
   return null;
+}
+
+/** The newest non-null resting HR in `rhrByDate`, with its date; null when there is none. */
+export function latestRestingHr(
+  rhrByDate: Map<string, number | null>,
+): { bpm: number; date: string } | null {
+  let latest: { bpm: number; date: string } | null = null;
+  for (const [date, bpm] of rhrByDate) {
+    if (bpm != null && (latest == null || date > latest.date)) latest = { bpm, date };
+  }
+  return latest;
 }
 
 /**

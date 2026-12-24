@@ -50,10 +50,11 @@ export function weekRows(t: CopyDict, week: WeekSummary, targets: WeeklyTargets)
     },
     {
       key: 'bedtime',
-      label: t.weeklyBedtime,
+      // Early in the week the spread also covers last week's latest nights, so say which it is.
+      label: week.bedtimeCarried ? fill(t.weeklyBedtimeCarried, { n: week.bedtimeNights }) : t.weeklyBedtime,
       value:
         week.bedtimeSpreadMin == null
-          ? t.weeklyBedtimeWaiting
+          ? fill(t.weeklyBedtimeWaiting, { n: week.bedtimeNights })
           : fill(t.weeklyBedtimeValue, { value: week.bedtimeSpreadMin, target: targets.bedtimeSpreadMin }),
       progress:
         week.bedtimeSpreadMin == null

@@ -11,6 +11,8 @@ const week: WeekSummary = {
   cardioMin: 120,
   avgStrainPct: 38.4,
   bedtimeSpreadMin: 20,
+  bedtimeNights: 6,
+  bedtimeCarried: false,
   nights: 6,
   avgSleepScore: 81,
   avgRecovery: 66,
@@ -27,13 +29,18 @@ describe('Weekly plan card helpers', () => {
   });
 
   it('explains when bedtime consistency is not known yet', () => {
-    const rows = weekRows(copy.en, { ...week, bedtimeSpreadMin: null, met: { ...week.met, bedtime: null } }, targets);
-    expect(rows[2]).toMatchObject({ value: 'needs 3 nights', progress: null, met: null });
+    const rows = weekRows(copy.en, { ...week, bedtimeNights: 1, bedtimeSpreadMin: null, met: { ...week.met, bedtime: null } }, targets);
+    expect(rows[2]).toMatchObject({ value: '1 of 3 nights', progress: null, met: null });
+  });
+
+  it('says when the spread borrows nights from last week', () => {
+    const rows = weekRows(copy.en, { ...week, bedtimeNights: 3, bedtimeCarried: true }, targets);
+    expect(rows[2]).toMatchObject({ label: 'Bedtime consistency (last 3 nights)', value: '±20 / ±30 min' });
   });
 
   it('has every weekly string in every language with the same placeholders', () => {
     const keys = Object.keys(copy.en).filter((k) => k.startsWith('weekly') && !k.startsWith('weeklyAerobic') && k !== 'weeklyProgress');
-    expect(keys.length).toBe(20);
+    expect(keys.length).toBe(21);
     const ph = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();
     for (const { code } of SUPPORTED_LANGUAGES) {
       for (const k of keys) {

@@ -185,7 +185,11 @@ function assemble(
       restingHrBpm: mean(rhrs),
       sleepRegularityScore: regularity?.score ?? null,
       avgSteps: mean(steps),
-      weeklyCardioMin: week.length === 7 ? week.reduce((s, p) => s + p.aerobicMin, 0) : null,
+      // A week without the band has no cardio reading; it is not a week with no cardio.
+      weeklyCardioMin:
+        week.length === 7 && week.some((p) => p.hasHrData !== false)
+          ? week.reduce((s, p) => s + p.aerobicMin, 0)
+          : null,
     });
     if (est.factorsAvailable > 0 || est.baseSource === 'fitness_age') weeks.push(est);
   }

@@ -19,10 +19,10 @@ import {
   resolveRecoveryHrDipPct,
   extractSleepEnvelopeIntervalsForDate,
   extractSleepIntervalsForDate,
-  findMissingRhrDateSpans,
   getEpisodeWindow,
   groupSleepRowsByDate,
   isPartialDayForHr,
+  latestRestingHr,
   meanValidRhr,
   medianRecoverySpo2,
   mergeEpisodeStages,
@@ -42,7 +42,6 @@ import { calculateCardioFitness } from './fitness.js';
 import { calculateHealthMonitor } from './healthMonitor.js';
 import {
   assembleDailySpo2FromBatch,
-  mergeMissingHrMaps,
   planDailyQueryWindow,
 } from './queryPlanner.js';
 import { calculateRecovery } from './recovery.js';
@@ -137,7 +136,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
         : (spo2Map.get(date) ?? []);
     const daySpo2Med = medianRecoverySpo2(daySpo2Samples);
     if (daySpo2Med != null) baselineSpo2Values.push(daySpo2Med);
-    const rhr = resolveRestingHr(date, rhrMap, sessions, hrByDate.get(date) ?? []);
+    const rhr = resolveRestingHr(date, rhrMap, sessions);
     dailyRhrCache.set(date, rhr);
     if (rhr != null) baselineRhrValues.push(rhr);
   }
@@ -146,7 +145,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
   // Yesterday strain & sleep deficit for dynamic Sleep Need
   const ySessions = sleepByDate.get(yesterday) ?? [];
   const yHr = hrByDate.get(yesterday) ?? [];
-  const yRhr = dailyRhrCache.get(yesterday) ?? resolveRestingHr(yesterday, rhrMap, ySessions, yHr);
+  const yRhr = dailyRhrCache.get(yesterday) ?? null;
   const yStrain = calculateDailyStrain(yHr, {
     age: profile.age,
     sex: profile.sex,
@@ -160,7 +159,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
   const todayHr = hrByDate.get(effectiveDate) ?? [];
   const primaryEpisode = primaryEpisodeByDate.get(effectiveDate) ?? null;
   const todayHrv = extractHrvFromPrimaryEpisode(primaryEpisode);
-  const todayRhr = resolveRestingHr(effectiveDate, rhrMap, todaySessions, todayHr);
+  const todayRhr = resolveRestingHr(effectiveDate, rhrMap, todaySessions);
   const effectiveTodayRhr = todayRhr ?? rhrBaselineMean;
   // 14-day Sleep Regularity (circular bedtime/wake SD + Social Jetlag); its score is the
   // consistency part of the sleep score.
@@ -277,8 +276,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     if (dayHr.length === 0) {
       return { date: d, rawTrimp: 0, strainPct: 0, aerobicMin: 0, hasHrData: false };
     }
-    const dayRhr =
-      dailyRhrCache.get(d) ?? resolveRestingHr(d, rhrMap, sleepByDate.get(d) ?? [], dayHr);
+    const dayRhr = dailyRhrCache.get(d) ?? null;
     const dayStrain = calculateDailyStrain(dayHr, {
       age: profile.age,
       sex: profile.sex,
@@ -415,6 +413,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     hrvMs: todayHrv.avg,
     hrvRange: todayHrv.range,
     restingHrBpm: todayRhr,
+    lastRestingHr: todayRhr == null ? latestRestingHr(dailyRhrCache) : null,
     spo2Avg,
     steps: todaySteps,
     ...summarizeXiaomiActivity(effectiveDate, activeMinutesByDate, standHoursByDate),
@@ -483,18 +482,6 @@ export function buildDailyOverview(
 
   const sleepByDate = groupSleepRowsByDate(sleepRows);
   const primaryEpisodeByDate = buildPrimaryOvernightMap(sleepByDate);
-  const missingRhrSpans = findMissingRhrDateSpans(
-    win.baselineDates,
-    win.loadStart,
-    rhrMap,
-    sleepByDate,
-  );
-  mergeMissingHrMaps(
-    hrByDate,
-    missingRhrSpans.map(([spanStart, spanEnd]) =>
-      db.getHeartRateByDateRange(spanStart, spanEnd, userId),
-    ),
-  );
 
   const primaryOvernightEp = primaryEpisodeByDate.get(win.effectiveDate);
   const overnightWindow = primaryOvernightEp ? getEpisodeWindow(primaryOvernightEp) : null;
@@ -635,18 +622,6 @@ export async function buildDailyOverviewAsync(
 
   const sleepByDate = groupSleepRowsByDate(sleepRows);
   const primaryEpisodeByDate = buildPrimaryOvernightMap(sleepByDate);
-  const missingRhrSpans = findMissingRhrDateSpans(
-    win.baselineDates,
-    win.loadStart,
-    rhrMap,
-    sleepByDate,
-  );
-  const extraHrMaps = await Promise.all(
-    missingRhrSpans.map(([spanStart, spanEnd]) =>
-      db.getHeartRateByDateRange(spanStart, spanEnd, userId),
-    ),
-  );
-  mergeMissingHrMaps(hrByDate, extraHrMaps);
 
   const primaryOvernightEp = primaryEpisodeByDate.get(win.effectiveDate);
   const overnightWindow = primaryOvernightEp ? getEpisodeWindow(primaryOvernightEp) : null;

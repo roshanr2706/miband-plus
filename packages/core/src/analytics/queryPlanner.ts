@@ -1,4 +1,4 @@
-import type { HeartRateSample, SpO2Sample } from '../domain/types.js';
+import type { SpO2Sample } from '../domain/types.js';
 import type { StoredSleepRow, StoredWorkoutRow } from '../storage/types.js';
 import {
   buildDateList,
@@ -38,7 +38,6 @@ export interface TrendsQueryWindow {
   sleepFetchEnd: string;
   loadStart: string;
   hrFetchStart: string;
-  allBaselineDates: string[];
   spo2BatchStart: string;
   spo2BatchEnd: string;
 }
@@ -110,24 +109,9 @@ export function planTrendsQueryWindow(
     sleepFetchEnd,
     loadStart,
     hrFetchStart,
-    allBaselineDates: buildDateList(endDate, evalDates.length + 60),
     spo2BatchStart: shiftIsoDate(evalDates[0], -1),
     spo2BatchEnd: shiftIsoDate(endDate, 1),
   };
-}
-
-/**
- * Copies days from `extraMaps` into `hrByDate` only where `hrByDate` has no entry for that day. Mutates `hrByDate`.
- */
-export function mergeMissingHrMaps(
-  hrByDate: Map<string, HeartRateSample[]>,
-  extraMaps: Map<string, HeartRateSample[]>[],
-): void {
-  for (const extraHr of extraMaps) {
-    for (const [d, samples] of extraHr.entries()) {
-      if (!hrByDate.has(d)) hrByDate.set(d, samples);
-    }
-  }
 }
 
 /**

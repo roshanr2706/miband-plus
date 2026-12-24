@@ -10,8 +10,10 @@ import {
 import { circularStdMin, dedupeStoredSleepRows } from './sleep.js';
 import { buildTrends, buildTrendsAsync } from './trends.js';
 
-/** Nights needed in a week before bedtime consistency is judged. */
+/** Nights needed before bedtime consistency is judged. */
 export const WEEKLY_MIN_BEDTIME_NIGHTS = 3;
+/** How many days before the week a week in progress may reach back for those nights. */
+export const WEEKLY_BEDTIME_LOOKBACK_DAYS = 7;
 
 export interface WeekSummary {
   /** Monday and Sunday of the week (local dates). */
@@ -21,11 +23,19 @@ export interface WeekSummary {
   daysElapsed: number;
   /** Zone 2–5 minutes, summed. */
   cardioMin: number;
-  /** Mean daily strain (%) over the week's finished days; today counts only if it is the only day. */
+  /**
+   * Mean daily strain (%) over the week's finished days; today counts only if it is the only day.
+   * Days without any heart rate (band off) are left out; `null` when that leaves none.
+   */
   avgStrainPct: number | null;
   /** Circular standard deviation of bedtimes (minutes); `null` below 3 nights. */
   bedtimeSpreadMin: number | null;
+  /** Nights with sleep in this week. */
   nights: number;
+  /** Nights the bedtime spread is judged on, including any carried in from before the week. */
+  bedtimeNights: number;
+  /** True when the week is in progress and borrowed earlier nights to reach 3. */
+  bedtimeCarried: boolean;
   avgSleepScore: number | null;
   avgRecovery: number | null;
   met: { cardio: boolean; strain: boolean | null; bedtime: boolean | null };
@@ -89,9 +99,18 @@ export function summarizeWeek(
   const pts = dates.map((d) => points.get(d)).filter((p): p is TrendPoint => p != null);
   const cardioMin = Math.round(pts.reduce((s, p) => s + p.aerobicMin, 0));
   const finished = pts.filter((p) => p.date < today);
-  const strainPts = finished.length > 0 ? finished : pts;
+  const strainPts = (finished.length > 0 ? finished : pts).filter((p) => p.hasHrData !== false);
   const avgStrainPct = avg(strainPts.map((p) => p.strainPct));
   const beds = dates.map((d) => bedtimes.get(d)).filter((v): v is number => v != null);
+  const nights = beds.length;
+  // The count would otherwise restart every Monday, and a skipped night would push it back further,
+  // so a week in progress borrows the most recent earlier nights. A finished week stands alone.
+  if (weekEnd >= today) {
+    for (let i = 1; i <= WEEKLY_BEDTIME_LOOKBACK_DAYS && beds.length < WEEKLY_MIN_BEDTIME_NIGHTS; i++) {
+      const bed = bedtimes.get(shiftIsoDate(weekStart, -i));
+      if (bed != null) beds.push(bed);
+    }
+  }
   const bedtimeSpreadMin =
     beds.length >= WEEKLY_MIN_BEDTIME_NIGHTS ? Math.round(circularStdMin(beds).stdMin) : null;
   return {
@@ -101,7 +120,9 @@ export function summarizeWeek(
     cardioMin,
     avgStrainPct,
     bedtimeSpreadMin,
-    nights: beds.length,
+    nights,
+    bedtimeNights: beds.length,
+    bedtimeCarried: beds.length > nights,
     avgSleepScore: avg(pts.map((p) => p.sleepScore).filter((v): v is number => v != null)),
     avgRecovery: avg(pts.map((p) => p.recoveryScore).filter((v): v is number => v != null)),
     met: {

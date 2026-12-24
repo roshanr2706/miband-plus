@@ -53,6 +53,8 @@ For each date, the first available of:
 
 Values outside 30–130 bpm are ignored everywhere.
 
+A date with no sleep has no resting heart rate. The lowest readings of a day spent awake are well above a sleeping resting heart rate, so using them would look like a sudden rise and would lift the 60-day baseline. Strain, stress and calories use the 60-day average on such a date. Today shows the last recorded value with its date (`lastRestingHr`).
+
 ## Strain and heart-rate zones
 
 `calculateDailyStrain` in `strain.ts`.
@@ -362,8 +364,10 @@ It shows an association in your own data, not proof of cause.
 | Target | Default | Measured as |
 | --- | --- | --- |
 | Cardio | 150 minutes | Aerobic minutes (zones 2–5) |
-| Average strain | 35 % | Average over finished days |
+| Average strain | 35 % | Average over finished days that have heart rate |
 | Bedtime spread | 30 minutes | Circular SD of bedtimes, needs 3 nights |
+
+While the week is still in progress and has fewer than 3 nights, the bedtime spread also uses the most recent earlier nights, up to 7 days before Monday, until it has 3. The card then says "last 3 nights". A finished week uses only its own nights.
 
 ### Notifications
 
@@ -389,7 +393,7 @@ body age = start + sum of factors, factors clamped to ±8 years in total,
 | Resting HR | (resting HR − 60) / 5, clamped to ±3 |
 | Sleep regularity | (70 − regularity) / 15, clamped to ±2 |
 | Steps | above 7000: −(steps − 7000) / 2000, at most −1.5; below 7000: (7000 − steps) / 2000, at most +2 |
-| Cardio minutes per week | 1 − minutes / 75, clamped to −2 – +1 |
+| Cardio minutes per week (left out for a week with no heart rate) | 1 − minutes / 75, clamped to −2 – +1 |
 
 ## Data quality rules
 

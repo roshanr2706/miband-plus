@@ -124,7 +124,8 @@ describe('buildBodyAge', () => {
     expect(c.restingHr).toBe(Math.round(rhr));
     expect(c.restingHr).toBe(52);
     expect(c.steps).toBe(9000);
-    expect(c.cardio).toBe(0);
+    // The fixture has no heart rate at all, so cardio is unknown rather than 0 minutes.
+    expect(c.cardio).toBeNull();
     expect(c.sleepRegularity).toBeGreaterThan(80);
     // No workouts → no fitness age → starts from real age.
     expect(res.current!.baseSource).toBe('age');

@@ -17,7 +17,6 @@ import {
   extractOvernightBreathRate,
   extractSleepEnvelopeIntervalsForDate,
   extractSleepIntervalsForDate,
-  findMissingRhrDateSpans,
   getEpisodeWindow,
   groupSleepRowsByDate,
   isPartialDayForHr,
@@ -41,7 +40,6 @@ import { calculateBmrKcal } from './energy.js';
 import { calculateCardioFitness } from './fitness.js';
 import {
   assembleTrendsSpo2FromBatch,
-  mergeMissingHrMaps,
   planTrendsQueryWindow,
 } from './queryPlanner.js';
 import { calculateHrvStatus, calculateRecovery, computeStats } from './recovery.js';
@@ -133,7 +131,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     if (hrv != null) dailyHrv.set(d, hrv);
     const breath = extractOvernightBreathRate(primaryEpisodeByDate.get(d));
     if (breath != null) dailyBreath.set(d, breath);
-    const rhr = resolveRestingHr(d, rhrMap, sess, hrByDate.get(d) ?? []);
+    const rhr = resolveRestingHr(d, rhrMap, sess);
     if (rhr != null) dailyRhr.set(d, rhr);
   }
 
@@ -177,10 +175,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
   // so every date has identical Recovery, Sleep, Strain & Active Calories across Today and Trends.
   const prev0 = shiftIsoDate(evalDates[0], -1);
   const prev0Hr = hrByDate.get(prev0) ?? [];
-  const prev0Rhr =
-    dailyRhr.get(prev0) ??
-    resolveRestingHr(prev0, rhrMap, sleepByDate.get(prev0) ?? [], prev0Hr) ??
-    computeRollingRhrBaseline(prev0);
+  const prev0Rhr = dailyRhr.get(prev0) ?? computeRollingRhrBaseline(prev0);
   let prevHr = prev0Hr;
   let prevStrainRhr = prev0Rhr;
   let prevStrain = calculateDailyStrain(prev0Hr, {
@@ -218,13 +213,15 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     const restingHrBpm = dailyRhr.get(d) ?? null;
     const effectiveRhr = restingHrBpm ?? dayRhrBaseline;
     const dayMaxHr = maxHrFor(d);
-    // Today(d) scores yesterday's strain with d's max HR; re-score it here if it differs.
-    if (prevStrain.maxHrUsed !== dayMaxHr) {
+    // Today(d) scores yesterday's strain with d's max HR and, when yesterday has no resting HR (no
+    // sleep), d's own baseline; re-score it here if either differs.
+    const prevRhr = dailyRhr.get(shiftIsoDate(d, -1)) ?? dayRhrBaseline;
+    if (prevStrain.maxHrUsed !== dayMaxHr || prevStrainRhr !== prevRhr) {
       prevStrain = calculateDailyStrain(prevHr, {
         age: profile.age,
         sex: profile.sex,
         customMaxHr: dayMaxHr,
-        restingHr: prevStrainRhr,
+        restingHr: prevRhr,
       });
     }
     const sleep = calculateSleepAnalysis(
@@ -341,6 +338,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       date: d,
       recoveryScore: recovery.score,
       recoveryZone: recovery.zone,
+      hasHrData: hr.length > 0,
       strainPct: strain.strainPct,
       strainIndex: strain.strainIndex,
       rawTrimp: strain.rawTrimp,
@@ -404,10 +402,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     if (hr.length === 0) {
       return { date: d, rawTrimp: 0, strainPct: 0, aerobicMin: 0, hasHrData: false };
     }
-    const rhr =
-      dailyRhr.get(d) ??
-      resolveRestingHr(d, rhrMap, sleepByDate.get(d) ?? [], hr) ??
-      endDateRhrBaselineMean;
+    const rhr = dailyRhr.get(d) ?? endDateRhrBaselineMean;
     const s = calculateDailyStrain(hr, {
       age: profile.age,
       sex: profile.sex,
@@ -551,18 +546,6 @@ export function buildTrends(
 
   const sleepByDate = groupSleepRowsByDate(sleepRows);
   const primaryEpisodeByDate = buildPrimaryOvernightMap(sleepByDate);
-  const missingRhrSpans = findMissingRhrDateSpans(
-    win.allBaselineDates,
-    win.hrFetchStart,
-    rhrMap,
-    sleepByDate,
-  );
-  mergeMissingHrMaps(
-    hrByDate,
-    missingRhrSpans.map(([spanStart, spanEnd]) =>
-      db.getHeartRateByDateRange(spanStart, spanEnd, userId),
-    ),
-  );
 
   const rawRangeWorkouts = allWorkouts.filter((w) => w.date >= win.dates[0] && w.date <= endDate);
   let overnightSpo2ByDate: Map<string, number[]>;
@@ -690,18 +673,6 @@ export async function buildTrendsAsync(
 
   const sleepByDate = groupSleepRowsByDate(sleepRows);
   const primaryEpisodeByDate = buildPrimaryOvernightMap(sleepByDate);
-  const missingRhrSpans = findMissingRhrDateSpans(
-    win.allBaselineDates,
-    win.hrFetchStart,
-    rhrMap,
-    sleepByDate,
-  );
-  const extraHrMaps = await Promise.all(
-    missingRhrSpans.map(([spanStart, spanEnd]) =>
-      db.getHeartRateByDateRange(spanStart, spanEnd, userId),
-    ),
-  );
-  mergeMissingHrMaps(hrByDate, extraHrMaps);
 
   const rawRangeWorkouts = allWorkouts.filter((w) => w.date >= win.dates[0] && w.date <= endDate);
   let overnightSpo2ByDate: Map<string, number[]>;

@@ -14,7 +14,6 @@ import {
   type StressSample,
   type SpO2Sample,
 } from '../index.js';
-import { findMissingRhrDateSpans } from '../analytics/dashboardHelpers.js';
 import { InMemoryAuthChallengeStore } from '../miclient/auth/challengeStore.js';
 import { SimpleCookieJar } from '../miclient/auth/cookieJar.js';
 import { loginWithPassword, sendEmailOtp, verifyEmailOtp } from '../miclient/auth.js';
@@ -320,21 +319,7 @@ describe('ToT audit regressions — Core auth, cookies, sync policy, parsers, co
     ).toBe(false);
   });
 
-  it('P1-4 & P2: out-of-range RHR triggers HR P10 backfill, Today/Trends ACWR parity holds on missing RHR, and SpO2 range query narrows to target date', () => {
-    const dates = ['2026-12-01', '2026-12-02', '2026-12-03'];
-    // Day 1 has implausible 18 bpm, Day 2 has valid 52 bpm, Day 3 has implausible 155 bpm
-    const rhrRange = new Map<string, number>([
-      ['2026-12-01', 18],
-      ['2026-12-02', 52],
-      ['2026-12-03', 155],
-    ]);
-    const sleepByDate = new Map<string, StoredSleepRow[]>();
-    const spans = findMissingRhrDateSpans(dates, '2026-12-10', rhrRange, sleepByDate);
-    expect(spans).toEqual([
-      ['2026-12-01', '2026-12-01'],
-      ['2026-12-03', '2026-12-03'],
-    ]);
-
+  it('P1-4 & P2: Today/Trends ACWR parity holds on missing RHR, and SpO2 range query narrows to target date', () => {
     // Build synthetic 60-day dataset where days 1..50 have valid RHR (54) and days 51..59 have NO RHR
     // (only daytime HR samples), and verify Today vs 30D vs 60D ACWR match identically.
     const endDate = '2026-12-14';
