@@ -284,7 +284,9 @@ describe('recovery without sleep', () => {
     const y = day({ sleeps: ordinaryNights(), until: `${D1}T01:00` }, D0).recovery.score as number;
     expect(at(`${D1}T07:00`)).toBeLessThan(y);
     expect(at(`${D1}T15:00`)).toBeLessThan(at(`${D1}T07:00`));
-    expect(at(`${D1}T15:00`)).toBe(Math.round(y / 2));
+    // 32 hours awake: 15.5 past a normal day, at the 40 hour time constant, then the sleep owed.
+    expect(at(`${D1}T15:00`)).toBeGreaterThan(y * 0.5);
+    expect(at(`${D1}T15:00`)).toBeLessThan(y * 0.68);
   });
 
   it('is not 100 after the first sleep that follows 45 hours awake, and climbs back after that', () => {
@@ -300,9 +302,11 @@ describe('recovery without sleep', () => {
       },
       D2,
     );
-    expect(o.recovery.sleepLossPenalty).toBeGreaterThanOrEqual(15);
-    expect(o.recovery.score as number).toBeLessThan((control.recovery.score as number) - 15);
-    expect(day(FORTY_FIVE_HOURS, D4).recovery.sleepLossPenalty).toBe(0);
+    expect(o.recovery.sleepLossPenalty).toBeGreaterThanOrEqual(6);
+    expect(o.recovery.score as number).toBeLessThan((control.recovery.score as number) - 5);
+    expect(day(FORTY_FIVE_HOURS, D4).recovery.sleepLossPenalty as number).toBeLessThan(
+      o.recovery.sleepLossPenalty as number,
+    );
     expect(day(FORTY_FIVE_HOURS, D4).recovery.score as number).toBeGreaterThan(
       o.recovery.score as number,
     );
@@ -340,8 +344,134 @@ describe('recovery without sleep', () => {
   });
 });
 
+/** Sleeps 23:00-09:00 every second night for `cycles` rounds, then `after` nights of 23:00-07:30. */
+function everyOtherDay(cycles: number, after = 0): Story {
+  const sleeps = ordinaryNights();
+  for (let i = 1; i <= cycles; i++) {
+    const wake = shift(D0, i * 2);
+    sleeps.push({ start: `${shift(wake, -1)}T23:00`, end: `${wake}T09:00` });
+  }
+  const last = shift(D0, cycles * 2);
+  for (let i = 1; i <= after; i++) {
+    sleeps.push({ start: `${shift(last, i - 1)}T23:00`, end: `${shift(last, i)}T07:30` });
+  }
+  return { sleeps, until: `${shift(last, after)}T20:00` };
+}
+/** The same bedtime every night for `n` nights, `hours` long. */
+function shortNights(n: number, hours: number): Story {
+  const sleeps = ordinaryNights();
+  for (let i = 1; i <= n; i++) {
+    const d = shift(D0, i);
+    sleeps.push({ start: `${d}T00:00`, end: `${d}T0${hours}:00` });
+  }
+  return { sleeps, until: `${shift(D0, n)}T20:00` };
+}
+const lossAt = (story: Story) => {
+  const o = day(story, dateOf(ts(story.until)));
+  return {
+    off: o.recovery.sleepLossPenalty as number,
+    score: o.recovery.score as number,
+    maxTarget: o.targetStrain.maxPct,
+    capacity: o.targetStrain.capacityPct as number,
+  };
+};
+
+describe('sleeping every other day', () => {
+  it('lowers recovery and exercise capacity round after round, then levels out', () => {
+    const [c1, c2, c4, c9, c10] = [1, 2, 4, 9, 10].map((n) => lossAt(everyOtherDay(n)));
+    expect(c2.off).toBeGreaterThan(c1.off);
+    expect(c4.off).toBeGreaterThan(c2.off);
+    expect(c4.score).toBeLessThan(c1.score);
+    expect(c10.score).toBeLessThan(c4.score);
+    expect(c4.capacity).toBeLessThan(c1.capacity);
+    expect(c10.maxTarget).toBeLessThan(c1.maxTarget);
+    // Levelled out: another two days change next to nothing, and it is well short of the cap.
+    expect(Math.abs(c10.off - c9.off)).toBeLessThanOrEqual(1);
+    expect(c10.off).toBeGreaterThan(20);
+    expect(c10.off).toBeLessThan(45);
+  });
+
+  it('is not undone by three good nights, but clears within about two weeks', () => {
+    const none = lossAt(everyOtherDay(7)).off;
+    const one = lossAt(everyOtherDay(7, 1)).off;
+    const three = lossAt(everyOtherDay(7, 3)).off;
+    expect(one).toBeLessThan(none);
+    expect(three).toBeLessThan(one);
+    expect(three).toBeGreaterThanOrEqual(5);
+    expect(lossAt(everyOtherDay(7, 16)).off).toBe(0);
+  });
+
+  it('lets one skipped night go much sooner than two weeks of them', () => {
+    expect(lossAt(everyOtherDay(1, 3)).off).toBeLessThan(lossAt(everyOtherDay(7, 3)).off / 2);
+  });
+});
+
+describe('short sleep night after night', () => {
+  it('costs more the shorter the nights and the longer it goes on', () => {
+    const week4 = lossAt(shortNights(7, 4));
+    const week6 = lossAt(shortNights(7, 6));
+    expect(week4.off).toBeGreaterThan(week6.off);
+    expect(week6.off).toBeGreaterThan(0);
+    expect(lossAt(shortNights(14, 4)).off).toBeGreaterThan(week4.off);
+    // Six hours a night levels off: the second week adds less than the first.
+    expect(lossAt(shortNights(14, 6)).off - week6.off).toBeLessThan(week6.off);
+  });
+
+  it('takes nothing off for one short night, which the sleep score already covers', () => {
+    expect(lossAt(shortNights(1, 5)).off).toBe(0);
+  });
+
+  it('leaves someone who sleeps enough at full capacity', () => {
+    const { off, capacity } = lossAt(shortNights(5, 8));
+    expect(off).toBe(0);
+    expect(capacity).toBe(100);
+  });
+});
+
+describe('long hours awake before a short sleep', () => {
+  it('a nap after 40 hours awake does not reset recovery like a night would', () => {
+    const sleeps = [...ordinaryNights(), { start: `${D1}T23:00`, end: `${D2}T01:00` }];
+    const nap = lossAt({ sleeps, until: `${D2}T08:00` });
+    const night = lossAt({
+      sleeps: [...ordinaryNights(), { start: `${D1}T23:00`, end: `${D2}T07:00` }],
+      until: `${D2}T14:00`,
+    });
+    expect(nap.off).toBeGreaterThan(night.off + 5);
+  });
+
+  it('lowers exercise capacity while still awake', () => {
+    const at = (until: string) => lossAt({ sleeps: ordinaryNights(), until }).capacity;
+    expect(at(`${D0}T20:00`)).toBe(100);
+    // 30 hours awake: -3 % in Oliver 2009, -5.25 % for a whole night across Craven 2022.
+    expect(at(`${D1}T13:00`)).toBeGreaterThanOrEqual(92);
+    expect(at(`${D1}T13:00`)).toBeLessThanOrEqual(97);
+  });
+});
+
+describe('a night the band was off', () => {
+  it('keeps the sleep already owed but adds none for the unknown night', () => {
+    const story = everyOtherDay(5);
+    const last = shift(D0, 10);
+    const worn = lossAt({
+      ...story,
+      sleeps: [...story.sleeps, { start: `${last}T23:00`, end: `${shift(last, 1)}T07:00` },
+        { start: `${shift(last, 1)}T23:00`, end: `${shift(last, 2)}T07:00` }],
+      until: `${shift(last, 2)}T20:00`,
+    }).off;
+    const off = lossAt({
+      ...story,
+      sleeps: [...story.sleeps, { start: `${shift(last, 1)}T23:00`, end: `${shift(last, 2)}T07:00` }],
+      off: [[`${last}T21:00`, `${shift(last, 1)}T09:00`]],
+      until: `${shift(last, 2)}T20:00`,
+    }).off;
+    expect(off).toBeGreaterThan(0);
+    expect(Math.abs(off - worn)).toBeLessThanOrEqual(2);
+  });
+});
+
 describe('Today and Trends agree on carried values', () => {
   const stories: Record<string, Story> = {
+    'sleeping every other day': everyOtherDay(8),
     '45 hours awake': FORTY_FIVE_HOURS,
     'short nights': {
       sleeps: [

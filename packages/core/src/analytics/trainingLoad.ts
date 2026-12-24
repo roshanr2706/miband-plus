@@ -51,6 +51,8 @@ export interface TargetStrainGuidance {
   progressStatus: 'below' | 'in_zone' | 'above';
   loadAdjustment: 'none' | 'boost' | 'capped';
   adviceCode: TargetAdviceCode;
+  /** Estimated exercise performance after recent sleep loss, as a percent of rested. */
+  capacityPct: number;
 }
 
 const WEEKLY_AEROBIC_GOAL_MIN = 150;
@@ -233,8 +235,11 @@ export function calculateTargetStrain(input: {
   currentStrainPct: number;
   trainingLoad: TrainingLoadSummary;
   healthAlert?: boolean;
+  /** Estimated exercise performance as a percent of rested; lowers the whole range. */
+  capacityPct?: number;
 }): TargetStrainGuidance {
   const { recoveryScore, recoveryZone, currentStrainPct, trainingLoad, healthAlert = false } = input;
+  const capacityPct = input.capacityPct ?? 100;
 
   let minPct: number;
   let maxPct: number;
@@ -271,6 +276,9 @@ export function calculateTargetStrain(input: {
     loadAdjustment = 'boost';
   }
 
+  minPct = Math.round((minPct * capacityPct) / 100);
+  maxPct = Math.round((maxPct * capacityPct) / 100);
+
   const progressStatus: 'below' | 'in_zone' | 'above' =
     currentStrainPct < minPct ? 'below' : currentStrainPct > maxPct ? 'above' : 'in_zone';
 
@@ -304,5 +312,6 @@ export function calculateTargetStrain(input: {
     progressStatus,
     loadAdjustment,
     adviceCode,
+    capacityPct,
   };
 }

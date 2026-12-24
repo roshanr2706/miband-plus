@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { RecoveryStrainChart } from '../components/charts/RecoveryStrainChart';
 import { RecoveryBreakdownCard } from '../components/today/RecoveryBreakdownCard';
 import { RecoveryPanel } from '../components/today/RecoveryPanel';
+import { TargetStrainCard } from '../components/today/TargetStrainCard';
 import { StrainPanel } from '../components/today/StrainPanel';
 import { demoApiRequest } from '../lib/demoData';
 import type { DailyOverview, TrendsResponse } from '../lib/types';
@@ -81,7 +82,19 @@ describe('carried strain and recovery on screen', () => {
         }),
       ),
     );
-    expect(html).toContain('Sleep lost before last night -16 pts');
+    expect(html).toContain('Recent sleep loss -16 pts');
+  });
+
+  it('says how much sleep loss lowers exercise capacity, only when it does', async () => {
+    const d = await demo();
+    const card = (capacityPct: number) =>
+      text(
+        renderToString(
+          createElement(TargetStrainCard, { lang: 'en', target: { ...d.targetStrain, capacityPct } }),
+        ),
+      );
+    expect(card(94)).toContain('After recent sleep loss you can do about 94% of your usual.');
+    expect(card(100)).not.toContain('sleep loss');
   });
 
   it('draws the running strain in Trends', async () => {

@@ -209,19 +209,56 @@ Timing sub-score: 85 when the low point falls in the first 40 % of the night, th
 ### Final score and zone
 
 - **SpO2 penalty**: if the overnight SpO2 average is under 94 %, subtract `min(15, (94 − SpO2) × 5)`.
-- **Lost sleep**: subtract points for sleep still missing from before last night, such as a skipped night. The first 225 minutes cost nothing, because the higher sleep need already covers them. After that it is 20 points per 225 minutes, up to 35. A full night halves what is still missing.
+- **Lost sleep**: subtract up to 45 points for sleep lost over the past weeks (see [Lost sleep](#lost-sleep)).
 - **Zone**: 67 or more is green, 34–66 yellow, below 34 red. The zone is "calibrating" until a baseline has 3 nights.
 - **Calibrating label**: shown until 7 nights of history.
 
-### Days without sleep
+### Lost sleep
 
-When you wore the band and did not sleep (see [Running strain](#running-strain)), Recovery is the last scored morning, run down by the hours awake:
+`sleepLoss.ts`, applied by `createCarryover` in `carryover.ts`. The model follows how far behind on sleep you are, hour by hour, over the last 28 days. It has the shape and the time constants of the Unified Model of Performance [1, 2], which was fitted to tests of alertness after both skipped nights and weeks of short ones. Two numbers run from 0 (rested) towards 1:
+
+| Part | While awake | While asleep |
+| --- | --- | --- |
+| Pressure (fast) | climbs towards 1, time constant 40 h | falls towards the debt level, time constant 2.11 h |
+| Debt (slow) | climbs towards 1, time constant 7 days | falls towards `1 − 24 h / base need`, time constant 7 days |
+
+- Sleeping exactly your base need every day keeps debt level. That level is also the floor, so sleeping longer clears debt but banks nothing.
+- Naps count. A day the band was off counts as an ordinary day and leaves earlier debt in place.
 
 ```
-recovery = last score × 0.5 ^ ((hours awake − 16) / 16)   (no change up to 16 hours)
+excess = pressure on waking − rested pressure − 0.07
+points off Recovery = min(45, 150 × excess)
 ```
 
-It is carried for at most 3 days after the last sleep. If the band was off, there is no score, as before.
+What that gives with a 7.5-hour base need:
+
+| Pattern | Points off Recovery |
+| --- | --- |
+| One night of 5 h, or one of 4 h | 0, or 6 (the sleep score drops as well) |
+| 45 hours awake, then 9 h of sleep | 7, then 3 the next morning |
+| Sleeping 10 h every other day | 9 after 4 days, 15 after 6, 28 after 14, 34 after 28: it falls, then levels out |
+| Sleeping 8 h every other day | 19 after 4 days, 36 after 8, then the 45 limit |
+| 6 h every night | 10 after a week, 18 after two, 21 after four |
+| 4 h every night | 21 after 3 nights, 41 after a week, then the 45 limit |
+| Back to 8 h a night after 14 days of every other day | 22, 16, 11, 7, 3, then 0 |
+
+**Days without sleep.** When you wore the band and did not sleep (see [Running strain](#running-strain)), Recovery is the last scored morning, run down by the hours awake with the same 40-hour time constant:
+
+```
+recovery = last score × e ^ (−(hours awake − 16) / 40)   (no change up to 16 hours)
+```
+
+It is carried for at most 3 days after the last sleep. If the band was off, there is no score.
+
+**What the studies found, and what is this app's own choice.**
+
+- Short nights add up. Two weeks of 4 or 6 hours a night slowed people as much as one or two nights with no sleep, and they mostly did not notice [3].
+- The loss often levels off instead of growing forever. With 5 or 7 hours a night performance fell and then held steady; with 3 hours it kept falling [4]. Modelling puts the turning point at about 4 hours of sleep per 24 [5].
+- One long night helps but does not fix a run of short ones [6], and neither did three nights of 8 hours [4]. In a study that repeated two 3-hour nights and one 10-hour night, each long night restored less than the one before [7].
+- Exercise suffers too, by about 7.6 % on average across 77 studies, and by about 0.4 % for each hour awake [8]. Endurance drops more than strength [8, 9]. After 30 hours awake people ran about 3 % less far at the same felt effort [10], and sprinted slower with less glycogen in the muscle [11].
+- None of these studies used a wrist recovery score, and none tested sleeping every other day for weeks. The 0.07 allowance, the 150 points, the 45-point limit and the numbers in the table above are this app's own sizing. The two time constants of debt and pressure come from tests of alertness, not of heart rate or muscle.
+
+References: [1] Rajdev et al. 2013, J Theor Biol. [2] Ramakrishnan et al. 2016, Sleep. [3] Van Dongen et al. 2003, Sleep. [4] Belenky et al. 2003, J Sleep Res. [5] McCauley et al. 2009, J Theor Biol. [6] Banks et al. 2010, Sleep. [7] St. Hilaire et al. 2017, Sleep. [8] Craven et al. 2022, Sports Med. [9] Front Physiol 2025, PMC11996801. [10] Oliver et al. 2009, Eur J Appl Physiol. [11] Skein et al. 2011, Med Sci Sports Exerc.
 
 ## Stress
 
@@ -293,6 +330,7 @@ Adjustments:
 - A health-monitor alert caps the target at 0–25 %.
 - Overreaching lowers both ends by 10 points (the top never goes below 15 %).
 - Undertraining on a green day is marked as a boost.
+- Lost sleep scales the whole range by the estimated exercise capacity: `100 − 0.4 × (hours awake − 16) − 30 × excess`, never below 85 %. The 0.4 % per hour is from Craven et al. 2022; the 30 and the 85 % limit are this app's own sizing (see [Lost sleep](#lost-sleep)).
 
 ## Cardio fitness (VO2 max and fitness age)
 

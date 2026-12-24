@@ -44,7 +44,7 @@ Everything in MiBand Pulse 0.2.7, plus:
 - **More accurate numbers.**
   - Max heart rate uses your own workouts when they beat the age formula.
   - Yesterday's strain no longer lowers today's recovery twice.
-  - Strain is a running total that sleep clears, so a short or skipped night carries it over, and recovery counts the sleep you missed.
+  - Strain is a running total that sleep clears, so a short or skipped night carries it over, and recovery counts the sleep you missed. Lost sleep builds up over weeks the way sleep studies describe, so sleeping every other day pulls recovery and the strain goal down until they level out.
   - Resting heart rate comes from your lowest steady heart rate while asleep.
 - **Bands without HRV** (for example the Smart Band 10). They get their own recovery formula, and HRV tiles, rows and charts are hidden instead of left blank.
 - **New data.** Minute-level steps, Xiaomi active minutes and stand hours.

@@ -20,6 +20,15 @@ import {
   calculateSleepAnalysis,
   type SleepAnalysisResult,
 } from './sleep.js';
+import {
+  awakeRecoveryShare,
+  excessSleepLoss,
+  exerciseCapacityPct,
+  restedState,
+  sleepLossPoints,
+  stepOrdinaryDay,
+  stepSleepLoss,
+} from './sleepLoss.js';
 import { median } from './stats.js';
 import {
   calculateDailyStrain,
@@ -30,12 +39,14 @@ import {
 } from './strain.js';
 import { calculateTravelStatus } from './travel.js';
 
-/** Days of history each date's carried values are worked out from, so Today and Trends agree. */
+/** Days of history each date's running strain is worked out from, so Today and Trends agree. */
 export const CARRY_LOOKBACK_DAYS = 7;
+/** The same for sleep loss, which takes about a week to build or clear, so four weeks covers it. */
+export const SLEEP_LOSS_LOOKBACK_DAYS = 28;
 /** The longest run of dates without sleep a recovery score is carried across. */
 export const CARRY_MAX_AWAKE_DATES = 3;
-/** Extra days of history to load for the two limits above. */
-export const CARRY_EXTRA_DAYS = CARRY_LOOKBACK_DAYS + CARRY_MAX_AWAKE_DATES + 2;
+/** Extra days of history to load for the limits above. */
+export const CARRY_EXTRA_DAYS = SLEEP_LOSS_LOOKBACK_DAYS + CARRY_MAX_AWAKE_DATES + 2;
 
 /** A break in heart rate this long could hide a sleep, so the night counts as not worn. */
 const NOT_WORN_GAP_SEC = 3 * 3600;
@@ -46,15 +57,6 @@ const BUCKET_SEC = 1800;
 
 /** Sleep covering this share of base need clears the whole load (when it was good sleep). */
 const FULL_PAYDOWN_NEED_SHARE = 0.9;
-
-/** Lost sleep up to here is already covered by the higher sleep need (40 % of debt, at most 90 min). */
-const SLEEP_LOSS_FREE_MIN = 225;
-const SLEEP_LOSS_POINTS = 20;
-const SLEEP_LOSS_MAX_PENALTY = 35;
-
-/** Recovery starts to fall after this many hours awake and halves for every further 16. */
-const AWAKE_FREE_HOURS = 16;
-const AWAKE_HALVING_HOURS = 16;
 
 export interface CarryoverData {
   profile: UserProfileSettings;
@@ -74,8 +76,10 @@ export interface Carryover {
   runningStrain(date: string): RunningStrain;
   /** Yesterday's sleep debt for tonight's sleep need; a night spent awake counts in full. */
   priorSleepDebtMin(date: string): number;
-  /** Points taken off `date`'s recovery for sleep lost before that night. */
+  /** Points taken off `date`'s recovery for sleep lost over the past weeks. */
   sleepLossPenalty(date: string): number;
+  /** Estimated exercise performance on `date` as a percent of rested (see `exerciseCapacityPct`). */
+  capacityPct(date: string): number;
   /** `result` unchanged, or the last scored recovery run down by the hours awake. */
   applyToRecovery(date: string, result: RecoveryResult): RecoveryResult;
 }
@@ -103,32 +107,23 @@ export function sleepPaydown(sleep: SleepAnalysisResult): { share: number; durat
   return { share: duration * quality, duration };
 }
 
-/** Points off recovery for `lostMin` minutes of sleep still missing from before last night. */
-export function sleepLossPenaltyPoints(lostMin: number): number {
-  const points = ((lostMin - SLEEP_LOSS_FREE_MIN) / SLEEP_LOSS_FREE_MIN) * SLEEP_LOSS_POINTS;
-  return Math.round(Math.max(0, Math.min(SLEEP_LOSS_MAX_PENALTY, points)));
-}
-
-/** Share of the last recovery score that is left after `awakeHours` without sleep. */
-export function awakeRecoveryShare(awakeHours: number): number {
-  return Math.pow(0.5, Math.max(0, awakeHours - AWAKE_FREE_HOURS) / AWAKE_HALVING_HOURS);
-}
-
 interface CarryState {
   running: RunningStrain;
   /** The date whose sleep ended the last known night. */
   lastSleepDate: string | null;
-  lostMin: number;
+  /** Sleep loss at the last waking (see `excessSleepLoss`). */
+  excess: number;
 }
 
 /**
  * Running strain and recovery across nights that were short, broken or skipped. Every date is
- * worked out from the `CARRY_LOOKBACK_DAYS` before it, one day at a time, so a date gives the same
+ * worked out from the days before it, one day at a time, so a date gives the same
  * values on Today and in Trends.
  */
 export function createCarryover(data: CarryoverData): Carryover {
   const { profile, timeZone, sleepByDate, primaryEpisodeByDate, hrByDate } = data;
   const baseNeed = profile.baseSleepNeedMin;
+  const rested = restedState(baseNeed);
   const memo = <T>(fn: (key: string) => T) => {
     const cache = new Map<string, T>();
     return (key: string): T => {
@@ -231,57 +226,58 @@ export function createCarryover(data: CarryoverData): Carryover {
     return 'awake';
   };
 
-  const stateOf = memo((target): CarryState & { penalty: number } => {
+  const stateOf = memo((target): CarryState => {
     const maxHr = data.maxHrFor(target);
     let load = 0;
-    let lostMin = 0;
-    let penalty = 0;
+    let loss = rested;
+    let missedDates = 0;
+    let napHours = 0;
     let lastWakeTs: number | null = null;
     let lastSleepDate: string | null = null;
     let running!: RunningStrain;
 
-    for (const date of buildDateList(target, CARRY_LOOKBACK_DAYS + 1)) {
+    const loadFrom = shiftIsoDate(target, -CARRY_LOOKBACK_DAYS);
+    for (const date of buildDateList(target, SLEEP_LOSS_LOOKBACK_DAYS + 1)) {
       const sleep = sleepOf(date);
+      const countsLoad = date >= loadFrom;
+      const dayTrimp = countsLoad ? strainOf(date, maxHr).rawTrimp : 0;
       let status: CarryStatus;
       let carried: number;
-      let day: StrainResult;
       let sinceWaking: number;
       if (sleep.hasOvernight) {
-        day = strainOf(date, maxHr);
-        const late = Math.min(day.rawTrimp, trimpBeforeSleep(date, maxHr));
+        const late = countsLoad ? Math.min(dayTrimp, trimpBeforeSleep(date, maxHr)) : 0;
         const paid = sleepPaydown(sleep);
         carried = (load + late) * (1 - paid.share);
-        sinceWaking = day.rawTrimp - late;
+        sinceWaking = dayTrimp - late;
         status =
           paid.share >= 0.995 ? 'rested' : paid.duration < 1 ? 'short_sleep' : 'poor_sleep';
 
-        // Sleep needed for the hours since the last waking, less what was already lost or slept.
         const wakeTs = lastWakeOf(date);
-        const cycleDays: number = lastWakeTs == null ? 1 : (wakeTs - lastWakeTs) / 86400;
-        const lostBefore = Math.max(
-          0,
-          lostMin + (cycleDays - 1) * baseNeed - Math.max(0, sleep.durationMin - baseNeed),
-        );
-        penalty = sleepLossPenaltyPoints(lostBefore);
-        // A full night halves what is left; tonight's own shortfall is added for the next one.
-        lostMin =
-          lostBefore * (1 - 0.5 * Math.min(1, sleep.durationMin / baseNeed)) +
-          Math.max(0, baseNeed - sleep.durationMin);
+        const cycleHours: number = lastWakeTs == null ? 24 : (wakeTs - lastWakeTs) / 3600;
+        const asleepHours = napHours + sleep.durationMin / 60;
+        loss = stepSleepLoss(loss, Math.max(0, cycleHours - asleepHours), asleepHours, baseNeed);
+        napHours = 0;
+        missedDates = 0;
         lastWakeTs = wakeTs;
         lastSleepDate = date;
       } else {
         status = statusWithoutSleep(date, lastWakeTs);
-        penalty = 0;
-        day = strainOf(date, maxHr);
         if (status === 'awake') {
           carried = load;
+          missedDates += 1;
+          napHours += sleep.durationMin / 60;
         } else {
           carried = 0;
-          lostMin = 0;
+          // Nights known to be missed still count; the unknown one is taken as ordinary.
+          const missedHours = missedDates * 24;
+          loss = stepSleepLoss(loss, Math.max(0, missedHours - napHours), napHours, baseNeed);
+          loss = stepOrdinaryDay(loss, baseNeed);
+          napHours = 0;
+          missedDates = 0;
           lastWakeTs = null;
           lastSleepDate = null;
         }
-        sinceWaking = day.rawTrimp;
+        sinceWaking = dayTrimp;
       }
       load = carried + sinceWaking;
 
@@ -296,8 +292,8 @@ export function createCarryover(data: CarryoverData): Carryover {
             ? trimpBeforeSleep(next, maxHr)
             : 0;
         const { strainPct, strainIndex } =
-          carried === 0 && tail === 0 && sinceWaking === day.rawTrimp
-            ? day
+          carried === 0 && tail === 0 && sinceWaking === dayTrimp
+            ? strainOf(date, maxHr)
             : strainFromTrimp(load + tail);
         const lastHr = lastHrOf(date);
         running = {
@@ -313,7 +309,7 @@ export function createCarryover(data: CarryoverData): Carryover {
         };
       }
     }
-    return { running, lastSleepDate, lostMin, penalty };
+    return { running, lastSleepDate, excess: excessSleepLoss(loss, rested) };
   });
 
   const priorSleepDebtMin = (date: string): number => {
@@ -324,6 +320,9 @@ export function createCarryover(data: CarryoverData): Carryover {
     const { status, awakeHours } = stateOf(y).running;
     return status === 'awake' && (awakeHours == null || awakeHours >= 24) ? baseNeed : 0;
   };
+
+  const sleepLossPenalty = (date: string): number =>
+    sleepOf(date).hasOvernight ? sleepLossPoints(stateOf(date).excess) : 0;
 
   /** The morning score for a date with sleep, built from the same inputs as Today and Trends. */
   const morningRecovery = memo((date): RecoveryResult => {
@@ -354,14 +353,18 @@ export function createCarryover(data: CarryoverData): Carryover {
       breathRate: extractOvernightBreathRate(episode),
       baselineBreathRates: nights.map((ep) => extractOvernightBreathRate(ep)).filter(present),
       hrDipPct: resolveRecoveryHrDipPct(episode, hrOf(shiftIsoDate(date, -1)), hrOf(date)),
-      sleepLossPenalty: stateOf(date).penalty,
+      sleepLossPenalty: sleepLossPenalty(date),
     });
   });
 
   return {
     runningStrain: (date) => stateOf(date).running,
     priorSleepDebtMin,
-    sleepLossPenalty: (date) => stateOf(date).penalty,
+    sleepLossPenalty,
+    capacityPct: (date) => {
+      const { running, excess } = stateOf(date);
+      return exerciseCapacityPct(excess, running.awakeHours);
+    },
     applyToRecovery(date, result) {
       const { running, lastSleepDate } = stateOf(date);
       if (running.status !== 'awake' || running.awakeHours == null || lastSleepDate == null) {

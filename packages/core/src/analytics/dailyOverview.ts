@@ -322,6 +322,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     currentStrainPct: runningStrain.strainPct,
     trainingLoad,
     healthAlert: healthMonitor.recommendRest,
+    capacityPct: carryover.capacityPct(effectiveDate),
   });
 
   const cardioFitness = calculateCardioFitness({
