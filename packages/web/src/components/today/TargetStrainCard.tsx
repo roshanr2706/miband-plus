@@ -99,11 +99,6 @@ export const TargetStrainCard = memo(function TargetStrainCard({
       <p className="mt-3 text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
         {adviceMap[target.adviceCode]}
       </p>
-      {target.capacityPct < 100 && (
-        <p className="mt-1.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-          {t.targetCapacityNote.replace('{pct}', String(target.capacityPct))}
-        </p>
-      )}
     </div>
   );
 });

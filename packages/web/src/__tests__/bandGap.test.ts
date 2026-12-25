@@ -98,7 +98,7 @@ describe('the banner', () => {
     expect(formatGapSince(at('2026-12-24T07:05:00'), '2026-12-24', 'en-US')).toBe('07:05');
     expect(formatGapSince(at('2026-12-22T23:10:00'), '2026-12-24', 'en-US')).toBe('Dec 22, 23:10');
     expect(render('en', at('2026-12-22T23:10:00'))).toContain(
-      'nothing new from your band since Dec 22, 23:10.',
+      'No band data since Dec 22, 23:10.',
     );
   });
 

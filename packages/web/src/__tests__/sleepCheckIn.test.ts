@@ -33,6 +33,7 @@ const render = (
       deviceName: 'Band',
       initialSub: 'overview',
       onRateSleep: async () => {},
+      onResetLearning: async () => {},
       ...over,
     }),
   );
@@ -90,16 +91,18 @@ describe('the score while the question is open', () => {
     }
   });
 
-  it('says how far the learning is', async () => {
+  it('shows learning progress, then only a reset button', async () => {
     const d = { ...(await demo()), sleepRating: 3 };
     const learning = { answers: 5, needed: 21, active: false, offset: 0, lossScale: 1 };
     const html = (over: Partial<typeof learning>) =>
       render({ ...d, learning: { ...learning, ...over } }, { initialSub: 'recovery' });
-    expect(html({})).toContain('5 of 21 answers');
-    expect(html({ answers: 30 })).toContain(copy.en.learningNotBetter);
-    expect(html({ answers: 30, active: true, offset: 3.2, lossScale: 0.85 })).toContain(
-      'Adjusted to you: +3 pts, and lost sleep counts 0.85×.',
-    );
+    expect(html({})).toContain('Learning: 5/21');
+    expect(html({})).not.toContain(copy.en.learningReset);
+    for (const active of [false, true]) {
+      const done = html({ answers: 30, active, offset: 3.2, lossScale: 0.85 });
+      expect(done).toContain(copy.en.learningReset);
+      expect(done).not.toContain('Learning:');
+    }
   });
 });
 

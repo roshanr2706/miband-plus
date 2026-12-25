@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { type Lang, useCopy } from '../../lib/i18n';
 import type { DailyOverview } from '../../lib/types';
 
-/** What the app has learned from the user's answers, in one line, with a way to start over. */
+/** Answers collected so far, then a button to forget what was learned. */
 export function LearningNote({
   lang,
   learning,
@@ -18,16 +18,12 @@ export function LearningNote({
   const [failed, setFailed] = useState(false);
   if (!learning || learning.answers === 0) return null;
 
-  const offset = Math.round(learning.offset);
-  const text = learning.active
-    ? t.learningActive
-        .replace('{pts}', `${offset > 0 ? '+' : ''}${offset}`)
-        .replace('{loss}', learning.lossScale.toFixed(2))
-    : learning.answers < learning.needed
+  const text =
+    learning.answers < learning.needed
       ? t.learningCollecting
           .replace('{n}', String(learning.answers))
           .replace('{needed}', String(learning.needed))
-      : t.learningNotBetter;
+      : '';
 
   const reset = async () => {
     if (!confirming) {

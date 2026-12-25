@@ -296,7 +296,7 @@ References: [1] Rajdev et al. 2013, J Theor Biol. [2] Ramakrishnan et al. 2016, 
 - **The fit is least squares pulled towards no change**, so a few answers, or noisy ones, move it little.
 - **It stays off until it has proved itself**: 21 answers, answers that rise and fall with the score (so the same answer every day teaches nothing), and at least 5 % less error than the plain score when each answer is predicted from only the ones before it. It switches off again when it stops helping.
 - **A learned bonus is held back** while points are taken off for lost sleep or low SpO₂, or when resting heart rate, HRV or breathing is 1 SD worse than usual.
-- **Past scores do not change.** Each day's numbers are worked out once, from earlier days only, and stored. Start over on the Recovery tab forgets earlier answers from the next day on.
+- **Past scores do not change.** Each day's numbers are worked out once, from earlier days only, and stored. Reset learning on the Recovery tab forgets earlier answers from the next day on.
 - In a simulation of 300 people for 120 days each, people whose answers already agreed with the score had learning switched on 4 % of the time, with a mean error of 0.1 points. A score 8 points too kind was corrected to 2.4 points off. One 8 points too harsh was corrected less, to 6.9, because raising the score needs more proof.
 - The limits, the scores each answer stands for and the pull towards no change are this app's own choice.
 

@@ -33,22 +33,16 @@ const carried = (d: DailyOverview, over: Partial<DailyOverview['runningStrain']>
 });
 
 describe('carried strain and recovery on screen', () => {
-  it('shows the running strain and why some is left over', async () => {
+  it('shows the running strain with no explanation under it', async () => {
     const d = await demo();
-    const short = strainText(carried(d, {}));
-    expect(short).toContain('18.4');
-    expect(short).toContain('9.3 carried over after 3h 40m of sleep');
-    expect(strainText(carried(d, { status: 'awake', awakeHours: 29.2 }))).toContain(
-      '9.3 carried over, awake 29h',
-    );
-    expect(strainText(carried(d, { status: 'poor_sleep' }))).toContain('9.3 carried over after restless sleep');
+    const plain = strainText(carried(d, { status: 'rested', carriedIndex: 0 }));
+    expect(plain).toContain('18.4');
+    for (const status of ['short_sleep', 'awake', 'poor_sleep'] as const) {
+      expect(strainText(carried(d, { status })), status).toBe(plain);
+    }
   });
 
-  it('adds no line when nothing is carried', async () => {
-    expect(strainText(carried(await demo(), { status: 'rested', carriedIndex: 0 }))).not.toContain('carried over');
-  });
-
-  it('says a carried recovery comes from an earlier day and drops the empty breakdown', async () => {
+  it('shows a carried recovery without an explanation or an empty breakdown', async () => {
     const d = await demo();
     const data: DailyOverview = {
       ...d,
@@ -68,7 +62,8 @@ describe('carried strain and recovery on screen', () => {
     const html = text(
       renderToString(createElement(RecoveryPanel, { lang: 'en', data, loading: false, onGoSettings: () => {} })),
     );
-    expect(html).toContain('No sleep since your last score, awake 32h');
+    expect(html).toContain('40%');
+    expect(html).not.toContain('32h');
     expect(html).not.toContain('Recovery Breakdown');
   });
 
@@ -82,7 +77,7 @@ describe('carried strain and recovery on screen', () => {
         }),
       ),
     );
-    expect(html).toContain('Recent sleep loss -16 pts');
+    expect(html).toContain('Sleep loss: -16 pts');
   });
 
   it('shows how much the sleep rating moved the score, only when it did', async () => {
@@ -102,7 +97,7 @@ describe('carried strain and recovery on screen', () => {
     expect(card(0)).not.toContain('How you slept');
   });
 
-  it('says how much sleep loss lowers exercise capacity, only when it does', async () => {
+  it('does not explain a goal lowered by sleep loss', async () => {
     const d = await demo();
     const card = (capacityPct: number) =>
       text(
@@ -110,8 +105,7 @@ describe('carried strain and recovery on screen', () => {
           createElement(TargetStrainCard, { lang: 'en', target: { ...d.targetStrain, capacityPct } }),
         ),
       );
-    expect(card(94)).toContain('After recent sleep loss you can do about 94% of your usual.');
-    expect(card(100)).not.toContain('sleep loss');
+    expect(card(94)).toBe(card(100));
   });
 
   it('draws the running strain in Trends', async () => {
