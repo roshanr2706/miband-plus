@@ -65,6 +65,7 @@ export interface DetectActivitiesInput {
   age: number;
   sex: 'male' | 'female' | 'other';
   customMaxHr?: number | null;
+  strainCeiling?: number;
   /** Sleep and logged workouts: minutes inside these are never part of an activity. */
   sleepIntervals?: Array<{ startTime: number; endTime: number }>;
   workouts?: Array<{ startTime: number; endTime: number }>;
@@ -175,6 +176,7 @@ export function detectActivities(input: DetectActivitiesInput): DetectedActivity
       sex: input.sex,
       customMaxHr: input.customMaxHr,
       restingHr: input.strainRestingHrBpm ?? rhr,
+      ceilingTrimp: input.strainCeiling,
     });
     const durationMin = Math.round((span.end - span.start) / 60);
     const steps = stepsInRange(input, span.start, span.end);

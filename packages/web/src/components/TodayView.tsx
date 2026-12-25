@@ -37,8 +37,9 @@ interface TodayViewProps {
   initialSub?: TodaySubTab;
   onSaveActivityLabel?: (choice: ActivityLabelChoice) => Promise<void>;
   onSetPlannedWake?: (forDate: string, min: number | null) => Promise<void>;
-  /** Saves how the user slept on the night that ended on `date`. */
+  /** Saves how the user felt on `date`. */
   onRateSleep?: (date: string, rating: number) => Promise<void>;
+  onResetLearning?: () => Promise<void>;
   /** Enables cards that load their own data. */
   api?: PulseApiClient | null;
 }
@@ -60,6 +61,7 @@ export function TodayView({
   onSaveActivityLabel,
   onSetPlannedWake,
   onRateSleep,
+  onResetLearning,
   api,
 }: TodayViewProps) {
   const t = copy[lang];
@@ -117,6 +119,13 @@ export function TodayView({
     data.sleep.durationMin === 0 &&
     data.heartRateSeries.length === 0,
   );
+  // The score waits for the answer, so that it does not sway it.
+  const asking = Boolean(onRateSleep) && asksForSleepRating(data, isToday, sleepDismissed);
+  const dismissQuestion = () => {
+    if (!data) return;
+    storeDismissedSleepCheckIn(data.date);
+    setSleepDismissed(data.date);
+  };
   const banners = (
     <TravelAndHealthBanners
       lang={lang}
@@ -178,16 +187,13 @@ export function TodayView({
             {sub === 'overview' &&
               data &&
               onRateSleep &&
-              asksForSleepRating(data, isToday, sleepDismissed) && (
+              asking && (
                 <div className="mb-4">
                   <SleepCheckInCard
                     lang={lang}
                     rating={null}
                     onRate={(rating) => onRateSleep(data.date, rating)}
-                    onDismiss={() => {
-                      storeDismissedSleepCheckIn(data.date);
-                      setSleepDismissed(data.date);
-                    }}
+                    onDismiss={dismissQuestion}
                   />
                 </div>
               )}
@@ -204,6 +210,7 @@ export function TodayView({
                 api={api}
                 isToday={isToday}
                 todayDate={todayDate}
+                recoveryHidden={asking}
               />
             )}
             {sub === 'health' && data && (
@@ -217,6 +224,9 @@ export function TodayView({
                 onGoSettings={onGoSettings}
                 onSetPlannedWake={onSetPlannedWake}
                 onRateSleep={onRateSleep}
+                onResetLearning={onResetLearning}
+                scoreHidden={asking}
+                onDismissQuestion={dismissQuestion}
               />
             )}
             {sub === 'strain' && data && (

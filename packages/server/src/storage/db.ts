@@ -23,6 +23,7 @@ import {
   type UserProfileSettings,
   type UserRole,
   type WorkoutRecord,
+  type RecoveryTuningRow,
 } from '@miband-pulse/core';
 import { CredentialsRepository } from './credentialsRepo.js';
 import { KvRepository } from './kvRepo.js';
@@ -508,5 +509,17 @@ export class PulseDatabase implements PulseDataReader {
 
   saveSleepRating(date: string, rating: number, userId = DEFAULT_USER_ID): void {
     this.metrics.saveSleepRating(date, rating, userId);
+  }
+
+  getRecoveryTuningByDateRange(
+    startDate: string,
+    endDate: string,
+    userId = DEFAULT_USER_ID,
+  ): RecoveryTuningRow[] {
+    return this.metrics.getRecoveryTuningByDateRange(startDate, endDate, userId);
+  }
+
+  saveRecoveryTuning(row: RecoveryTuningRow, userId = DEFAULT_USER_ID): void {
+    this.metrics.saveRecoveryTuning(row, userId);
   }
 }

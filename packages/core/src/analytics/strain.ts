@@ -29,6 +29,8 @@ export interface StrainOptions {
   sex: 'male' | 'female' | 'other';
   customMaxHr?: number | null;
   restingHr?: number | null;
+  /** TRIMP that counts as 100 % for this person (see `resolveStrainCeiling`). */
+  ceilingTrimp?: number;
 }
 
 /**
@@ -180,10 +182,53 @@ export interface RunningStrain {
   sleptMin: number;
 }
 
+/** TRIMP that counts as 100 % strain unless training shows the person can do more. */
+export const DEFAULT_STRAIN_CEILING = 240;
+/** The ceiling rises to at most this, so a faulty workout record cannot stretch the scale. */
+const MAX_STRAIN_CEILING = 960;
+/** Workouts of this many days before a date set its ceiling. */
+export const STRAIN_CEILING_WINDOW_DAYS = 90;
+
+/** Banister's sex-specific coefficients: male, female, and the midpoint for anyone else. */
+function trimpCoefficients(sex: StrainOptions['sex']): { a: number; k: number } {
+  if (sex === 'male') return { a: 0.64, k: 1.92 };
+  if (sex === 'female') return { a: 0.86, k: 1.67 };
+  return { a: 0.75, k: 1.8 };
+}
+
+/**
+ * The TRIMP that counts as 100 % for this person on `date`: their second-hardest training day of
+ * the 90 days before it, never less than the default. Someone who often rides for hours gets a
+ * higher ceiling, so the same run reads as less strain for them. The second-hardest is used so one
+ * event (or a faulty record) does not set it. Only logged workouts count, by Banister's formula on
+ * their average heart rate; a long or sleepless day does not make someone fitter.
+ */
+export function resolveStrainCeiling(
+  workouts: ReadonlyArray<{ date: string; durationSec: number; avgHr: number | null }>,
+  date: string,
+  options: { sex: StrainOptions['sex']; maxHr: number; restingHr: number | null },
+): number {
+  const from = shiftIsoDate(date, -STRAIN_CEILING_WINDOW_DAYS);
+  const rhr = options.restingHr ?? 60;
+  const { a, k } = trimpCoefficients(options.sex);
+  const byDay = new Map<string, number>();
+  for (const w of workouts) {
+    if (w.date < from || w.date >= date || w.avgHr == null || !(w.durationSec > 0)) continue;
+    const hrr = Math.max(0, Math.min(1, (w.avgHr - rhr) / Math.max(40, options.maxHr - rhr)));
+    const trimp = (w.durationSec / 60) * hrr * a * Math.exp(k * hrr);
+    byDay.set(w.date, (byDay.get(w.date) ?? 0) + trimp);
+  }
+  const second = [...byDay.values()].sort((x, y) => y - x)[1] ?? 0;
+  return Math.round(Math.min(MAX_STRAIN_CEILING, Math.max(DEFAULT_STRAIN_CEILING, second)));
+}
+
 /** Strain percent and 0–21 index for a TRIMP total, on the log scale every strain value uses. */
-export function strainFromTrimp(trimp: number): { strainPct: number; strainIndex: number } {
+export function strainFromTrimp(
+  trimp: number,
+  ceiling = DEFAULT_STRAIN_CEILING,
+): { strainPct: number; strainIndex: number } {
   const raw =
-    trimp <= 0 ? 0 : Math.min(100, (Math.log(1 + trimp / 14) / Math.log(1 + 240 / 14)) * 100);
+    trimp <= 0 ? 0 : Math.min(100, (Math.log(1 + trimp / 14) / Math.log(1 + ceiling / 14)) * 100);
   return { strainPct: Math.round(raw), strainIndex: Math.round((raw / 100) * 21 * 10) / 10 };
 }
 
@@ -217,8 +262,7 @@ export function calculateDailyStrain(
 
   // Banister (1991) sex-specific TRIMP coefficients:
   // male: 0.64 * exp(1.92 * %HRR), female: 0.86 * exp(1.67 * %HRR), neutral midpoint: 0.75 * exp(1.80 * %HRR)
-  const a = options.sex === 'male' ? 0.64 : options.sex === 'female' ? 0.86 : 0.75;
-  const k = options.sex === 'male' ? 1.92 : options.sex === 'female' ? 1.67 : 1.8;
+  const { a, k } = trimpCoefficients(options.sex);
 
   const zones: HrZonesMinutes = { zone1: 0, zone2: 0, zone3: 0, zone4: 0, zone5: 0 };
 
@@ -351,7 +395,7 @@ export function calculateDailyStrain(
 
   // Logarithmic compression calibrated to physiological daily TRIMP ranges:
   // Quiet office day (~5-10 TRIMP) -> 10-18% (2-4), 45-60m run (~60-120 TRIMP) -> 56-75% (12-16)
-  const { strainPct, strainIndex } = strainFromTrimp(totalTrimp);
+  const { strainPct, strainIndex } = strainFromTrimp(totalTrimp, options.ceilingTrimp);
 
   return {
     strainPct,

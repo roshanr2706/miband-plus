@@ -35,7 +35,7 @@ describe('parseSleepRatingPayload', () => {
   });
 });
 
-describe('the "how did you sleep" notification', () => {
+describe('the "how do you feel" notification', () => {
   const TZ = 'America/Dawson_Creek';
   const now = Math.floor(Date.parse('2026-12-24T09:00:00-07:00') / 1000);
   const on: NotificationPrefs = { ...DEFAULT_NOTIFICATION_PREFS, sleepCheckIn: true };
@@ -55,8 +55,23 @@ describe('the "how did you sleep" notification', () => {
 
   it('asks once after the night has synced', () => {
     const plan = planNotifications(overview(), on, {}, now, TZ);
-    expect(plan.immediate).toMatchObject([{ kind: 'sleep_check_in', values: { duration: 432 }, atSec: null }]);
+    expect(plan.immediate).toMatchObject([{ kind: 'sleep_check_in', values: {}, atSec: null }]);
     expect(kinds(overview(), on, plan.ledger)).toEqual([]);
+  });
+
+  it('asks after a skipped night, but not on a normal evening', () => {
+    const awake = (awakeHours: number) =>
+      overview({ sleep: { hasOvernight: false }, recovery: { score: 40, carried: { awakeHours } } });
+    expect(kinds(awake(30))).toEqual(['sleep_check_in']);
+    expect(kinds(awake(17))).toEqual([]);
+  });
+
+  it('takes the place of "recovery ready", so the score does not sway the answer', () => {
+    const both = { ...on, recoveryReady: true };
+    const plan = planNotifications(overview(), both, {}, now, TZ);
+    expect(plan.immediate.map((n) => n.kind)).toEqual(['sleep_check_in']);
+    expect(kinds(overview({ sleepRating: 4 }), both, plan.ledger)).toEqual([]);
+    expect(kinds(overview({ sleepRating: 4 }), both)).toEqual(['recovery_ready']);
   });
 
   it('does not ask without a night, once answered, or when switched off', () => {

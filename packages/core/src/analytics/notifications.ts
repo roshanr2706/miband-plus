@@ -59,10 +59,28 @@ export function localTimeToEpochSec(date: string, minOfDay: number, timeZone: st
   return guess;
 }
 
+/** Awake this long without a night's sleep, the question is worth asking anyway. */
+const ASK_AFTER_AWAKE_HOURS = 24;
+
+/**
+ * Whether today's "How do you feel?" is still open: the night is in, or a whole night was skipped.
+ * With the band off there is no score to compare an answer with, so it is not asked.
+ */
+export function asksHowYouFeel(
+  data: Pick<DailyOverview, 'sleep' | 'recovery' | 'sleepRating'>,
+): boolean {
+  return (
+    data.sleepRating == null &&
+    (data.sleep.hasOvernight ||
+      (data.recovery.carried?.awakeHours ?? 0) >= ASK_AFTER_AWAKE_HOURS)
+  );
+}
+
 /**
  * Decides which notifications to send after a sync, from today's overview:
+ * - **How do you feel**: recovery is ready and the user has not answered today. It takes the place of
+ *   Recovery ready, so the score does not sway the answer.
  * - **Recovery ready**: last night's sleep is in and recovery is scored.
- * - **How did you sleep**: last night's sleep is in and the user has not rated it yet.
  * - **Strain target reached**: the running strain has reached the target range.
  * - **Warning signs**: the health monitor is at "alert".
  * - **Bedtime**: a reminder at tonight's planned bedtime (rescheduled on every run).
@@ -95,14 +113,14 @@ export function planNotifications(
   };
 
   if (isToday) {
-    if (prefs.recoveryReady && overview.sleep.hasOvernight && overview.recovery.score != null) {
+    if (prefs.sleepCheckIn && asksHowYouFeel(overview)) {
+      once('sleep_check_in', {});
+      nextLedger.recovery_ready = today;
+    } else if (prefs.recoveryReady && overview.sleep.hasOvernight && overview.recovery.score != null) {
       once('recovery_ready', {
         recovery: Math.round(overview.recovery.score),
         sleep: overview.sleep.score != null ? Math.round(overview.sleep.score) : '–',
       });
-    }
-    if (prefs.sleepCheckIn && overview.sleep.hasOvernight && overview.sleepRating == null) {
-      once('sleep_check_in', { duration: overview.sleep.durationMin });
     }
     const target = overview.targetStrain;
     if (

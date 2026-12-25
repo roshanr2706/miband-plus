@@ -36,6 +36,9 @@ import {
   ParsedSyncBatch,
   RawSleepSqlRow,
   RawWorkoutSqlRow,
+  type RecoveryTuningDbRow,
+  recoveryTuningFromDb,
+  type RecoveryTuningRow,
   SCHEMA_VERSION,
   shiftIsoDate,
   ACTIVITY_LABEL_COLUMN_ADDITIONS,
@@ -141,8 +144,10 @@ export interface MobileHealthStore extends AsyncPulseDataReader {
   /** Replaces the journal entry for `date` (every habit marked done or not). */
   saveHabitLog(date: string, entry: Record<string, boolean>): Promise<void>;
   getSleepRatingsByDateRange(startDate: string, endDate: string): Promise<Map<string, number>>;
-  /** Saves how the user rated the night that ended on `date`, replacing an earlier answer. */
+  /** Saves how the user felt on `date`, replacing an earlier answer. */
   saveSleepRating(date: string, rating: number): Promise<void>;
+  getRecoveryTuningByDateRange(startDate: string, endDate: string): Promise<RecoveryTuningRow[]>;
+  saveRecoveryTuning(row: RecoveryTuningRow): Promise<void>;
 }
 
 /**
@@ -535,6 +540,7 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
       { statement: 'DELETE FROM workouts WHERE date < ?', values: [dailyCutoff] },
       { statement: 'DELETE FROM habit_log WHERE date < ?', values: [dailyCutoff] },
       { statement: 'DELETE FROM sleep_rating WHERE date < ?', values: [dailyCutoff] },
+      { statement: 'DELETE FROM recovery_tuning WHERE date < ?', values: [dailyCutoff] },
     ];
     await db.executeSet(statements, true);
   }
@@ -556,6 +562,7 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
       { statement: 'DELETE FROM workouts', values: [] },
       { statement: 'DELETE FROM habit_log', values: [] },
       { statement: 'DELETE FROM sleep_rating', values: [] },
+      { statement: 'DELETE FROM recovery_tuning', values: [] },
       {
         statement: `INSERT INTO kv_store (key, value, updated_at) VALUES ('sync_status', ?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
@@ -877,6 +884,32 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
     );
   }
 
+  async getRecoveryTuningByDateRange(startDate: string, endDate: string): Promise<RecoveryTuningRow[]> {
+    const db = await this.ensureDb();
+    const res = await db.query(
+      `SELECT date, score_offset, loss_scale, active, reset FROM recovery_tuning
+       WHERE date >= ? AND date <= ? ORDER BY date ASC`,
+      [startDate, endDate],
+    );
+    return ((res.values ?? []) as RecoveryTuningDbRow[]).map(recoveryTuningFromDb);
+  }
+
+  async saveRecoveryTuning(row: RecoveryTuningRow): Promise<void> {
+    const db = await this.ensureDb();
+    await db.executeSet(
+      [
+        {
+          statement: `INSERT INTO recovery_tuning (date, score_offset, loss_scale, active, reset)
+           VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(date) DO UPDATE SET score_offset = excluded.score_offset,
+             loss_scale = excluded.loss_scale, active = excluded.active, reset = excluded.reset`,
+          values: [row.date, row.offset, row.lossScale, row.active ? 1 : 0, row.reset ? 1 : 0],
+        },
+      ],
+      true,
+    );
+  }
+
   async getCaloriesByDateRange(startDate: string, endDate: string): Promise<Map<string, number>> {
     const db = await this.ensureDb();
     const res = await db.query(
@@ -926,6 +959,7 @@ export class InMemoryHealthStore implements MobileHealthStore {
   private readonly calories = new Map<number, { date: string; calories: number }>();
   private readonly habitLog = new Map<string, Record<string, boolean>>();
   private readonly sleepRatings = new Map<string, number>();
+  private readonly tunings = new Map<string, RecoveryTuningRow>();
   private readonly workouts = new Map<string, StoredWorkoutRow>();
 
   async init(): Promise<void> {}
@@ -1080,6 +1114,7 @@ export class InMemoryHealthStore implements MobileHealthStore {
     for (const [k, v] of this.workouts.entries()) if (v.date < dailyCutoff) this.workouts.delete(k);
     for (const k of this.habitLog.keys()) if (k < dailyCutoff) this.habitLog.delete(k);
     for (const k of this.sleepRatings.keys()) if (k < dailyCutoff) this.sleepRatings.delete(k);
+    for (const k of this.tunings.keys()) if (k < dailyCutoff) this.tunings.delete(k);
   }
 
   async clearHealthMetrics(): Promise<void> {
@@ -1097,6 +1132,7 @@ export class InMemoryHealthStore implements MobileHealthStore {
     this.workouts.clear();
     this.habitLog.clear();
     this.sleepRatings.clear();
+    this.tunings.clear();
     this.syncStatus = { ...EMPTY_SYNC_STATUS };
   }
 
@@ -1289,6 +1325,16 @@ export class InMemoryHealthStore implements MobileHealthStore {
 
   async saveSleepRating(date: string, rating: number): Promise<void> {
     this.sleepRatings.set(date, rating);
+  }
+
+  async getRecoveryTuningByDateRange(startDate: string, endDate: string): Promise<RecoveryTuningRow[]> {
+    return [...this.tunings.values()]
+      .filter((r) => r.date >= startDate && r.date <= endDate)
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  async saveRecoveryTuning(row: RecoveryTuningRow): Promise<void> {
+    this.tunings.set(row.date, row);
   }
 
   async getCaloriesByDateRange(startDate: string, endDate: string): Promise<Map<string, number>> {

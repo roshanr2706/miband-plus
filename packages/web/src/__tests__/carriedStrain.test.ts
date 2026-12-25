@@ -96,8 +96,8 @@ describe('carried strain and recovery on screen', () => {
           }),
         ),
       );
-    expect(card(-8)).toContain('How you slept: -8 pts');
-    expect(card(2)).toContain('How you slept: +2 pts');
+    expect(card(-8)).toContain('How you feel: -8 pts');
+    expect(card(2)).toContain('How you feel: +2 pts');
     expect(card(-8, 'zh-TW')).toContain('-8');
     expect(card(0)).not.toContain('How you slept');
   });

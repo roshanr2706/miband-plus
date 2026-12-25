@@ -5,6 +5,8 @@ export * from './carryover.js';
 export * from './activityDetect.js';
 export * from './sleep.js';
 export * from './sleepRating.js';
+export * from './tuningRows.js';
+export * from './recoveryTuning.js';
 export * from './sleepRestingHr.js';
 export * from './bedtimePlanner.js';
 export * from './notifications.js';

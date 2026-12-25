@@ -38,7 +38,7 @@ const render = (
   );
 const count = (html: string, s: string) => html.split(s).length - 1;
 
-describe('the "how did you sleep" banner', () => {
+describe('the "how do you feel" banner', () => {
   it('asks on Today once the night is in, in every language', async () => {
     const d = { ...(await demo()), sleepRating: null };
     for (const lang of ['en', 'zh-TW', 'zh-CN'] as const) {
@@ -72,6 +72,34 @@ describe('the "how did you sleep" banner', () => {
     expect(html).toContain(copy.en.sleepCheckInTitle);
     expect(html).toMatch(/aria-pressed="true"[^>]*>Good</);
     expect(count(html, 'aria-pressed="true"')).toBe(1);
+  });
+});
+
+describe('the score while the question is open', () => {
+  const shows = (html: string, score: number) => html.includes(`>${Math.round(score)}%<`);
+
+  it('waits for the answer on both tabs, then appears', async () => {
+    const base = await demo();
+    const d = { ...base, sleepRating: null, recovery: { ...base.recovery, score: 37 } };
+    for (const initialSub of ['overview', 'recovery'] as const) {
+      const open = render(d, { initialSub });
+      expect(open).toContain(copy.en.sleepCheckInTitle);
+      expect(shows(open, 37), initialSub).toBe(false);
+      expect(shows(render({ ...d, sleepRating: 3 }, { initialSub }), 37), initialSub).toBe(true);
+      expect(shows(render(d, { initialSub, isToday: false }), 37), initialSub).toBe(true);
+    }
+  });
+
+  it('says how far the learning is', async () => {
+    const d = { ...(await demo()), sleepRating: 3 };
+    const learning = { answers: 5, needed: 21, active: false, offset: 0, lossScale: 1 };
+    const html = (over: Partial<typeof learning>) =>
+      render({ ...d, learning: { ...learning, ...over } }, { initialSub: 'recovery' });
+    expect(html({})).toContain('5 of 21 answers');
+    expect(html({ answers: 30 })).toContain(copy.en.learningNotBetter);
+    expect(html({ answers: 30, active: true, offset: 3.2, lossScale: 0.85 })).toContain(
+      'Adjusted to you: +3 pts, and lost sleep counts 0.85×.',
+    );
   });
 });
 

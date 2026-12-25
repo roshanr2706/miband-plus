@@ -27,8 +27,10 @@ export interface RecoveryInput {
   hrDipPct?: number | null;
   /** Points to take off for sleep lost before last night (see `createCarryover`). */
   sleepLossPenalty?: number;
-  /** How the user says the night went, 1 (awful) to 5 (great); null when they have not said. */
+  /** How the user says they feel, 1 (awful) to 5 (great); null when they have not said. */
   sleepRating?: number | null;
+  /** What was learned from earlier answers; left out until it has proved itself. */
+  tuning?: { offset: number; lossScale: number } | null;
 }
 
 /** Set on a recovery score that was carried from an earlier day because there was no sleep. */
@@ -51,8 +53,14 @@ export interface RecoveryResult {
   spo2Penalty: number;
   /** Points taken off for sleep lost before last night, such as a night spent awake. */
   sleepLossPenalty?: number;
-  /** Points added (or taken off, below 0) for how the user says they slept. */
+  /** Points added (or taken off, below 0) for how the user says they feel. */
   sleepRatingAdjustment?: number;
+  /** The score before the answer and before anything learned; learning compares answers with this. */
+  baseScore?: number | null;
+  /** Points of `baseScore` taken off for lost sleep, or for the hours awake on a carried score. */
+  lossPoints?: number;
+  /** Points added (or taken off) by what was learned from earlier answers. */
+  tuningAdjustment?: number;
   /** Set when there was no sleep: the score is an earlier day's, run down by the hours awake. */
   carried?: CarriedRecovery;
   notes: string[];
@@ -166,6 +174,11 @@ const CALIBRATION_NIGHTS = 7;
 const NEUTRAL_SUBSCORE = 70;
 /** Factor that softens negative HRV and resting-HR Z-scores while adapting to a new time zone. */
 const JET_LAG_NEGATIVE_Z_DAMPING = 0.65;
+
+/** Sub-score of a reading one SD worse than usual. */
+const ONE_SD_WORSE = NEUTRAL_SUBSCORE - 26;
+
+const clampScore = (score: number) => Math.round(Math.max(1, Math.min(100, score)));
 
 function zScoreToSubScore(z: number): number {
   const clamped = Math.max(-2.5, Math.min(2.0, z));
@@ -378,10 +391,26 @@ export function calculateRecovery(input: RecoveryInput): RecoveryResult {
     score -= sleepLossPenalty;
     notes.push('sleep_loss');
   }
+  const baseScore = clampScore(score);
+  // A learned bonus is held back when this night already shows something wrong.
+  const troubled =
+    sleepLossPenalty > 0 ||
+    spo2Penalty > 0 ||
+    (rhrComponent != null && rhrComponent < ONE_SD_WORSE) ||
+    (hrvComponent != null && hrvComponent < ONE_SD_WORSE) ||
+    (breathComponent != null && breathComponent < ONE_SD_WORSE);
+  let tuningAdjustment = 0;
+  if (input.tuning) {
+    const { offset, lossScale } = input.tuning;
+    tuningAdjustment = Math.round(
+      (offset > 0 && troubled ? 0 : offset) - (lossScale - 1) * sleepLossPenalty,
+    );
+    score += tuningAdjustment;
+  }
   const sleepRatingAdjustment = sleepRatingPoints(input.sleepRating, sleepLossPenalty);
   score += sleepRatingAdjustment;
 
-  const finalScore = Math.round(Math.max(1, Math.min(100, score)));
+  const finalScore = clampScore(score);
   const hasBaselineComponent = hrvComponent != null || rhrComponent != null;
   const allBaselineUnestablished =
     hasBaselineComponent &&
@@ -417,6 +446,9 @@ export function calculateRecovery(input: RecoveryInput): RecoveryResult {
     spo2Penalty,
     sleepLossPenalty,
     sleepRatingAdjustment,
+    baseScore,
+    lossPoints: sleepLossPenalty,
+    tuningAdjustment,
     notes,
     ...modeFields,
   };

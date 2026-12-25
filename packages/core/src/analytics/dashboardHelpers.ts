@@ -6,6 +6,7 @@ import type {
   StressSample,
 } from '../domain/types.js';
 import type {
+  RecoveryTuningRow,
   StoredSleepRow,
   StoredWorkoutRow,
   UserProfileSettings,
@@ -19,7 +20,7 @@ import {
 import type { BedtimePlan } from './bedtimePlanner.js';
 import type { PeriodComparisonResult } from './comparison.js';
 import type { DailySummary } from './dailySummary.js';
-import { calculateHrEnergy, type SleepInterval } from './energy.js';
+import { calculateHrEnergy, type MovementData, type SleepInterval } from './energy.js';
 import { type CardioFitnessResult, evaluateWorkoutVo2Detailed } from './fitness.js';
 import type { HealthMonitorResult } from './healthMonitor.js';
 import type { HrvStatusResult, RecoveryResult } from './recovery.js';
@@ -108,8 +109,16 @@ export interface DailyOverview {
   stepGoal: number;
   sleepStages: SleepStage[];
   sleepWindow: { startTime: number; endTime: number } | null;
-  /** How the user rated last night (1–5), or null when they have not. */
+  /** How the user said they feel (1–5), or null when they have not. */
   sleepRating: number | null;
+  /** What the app has learned from those answers so far (see `recoveryTuning.ts`). */
+  learning?: {
+    answers: number;
+    needed: number;
+    active: boolean;
+    offset: number;
+    lossScale: number;
+  };
   heartRateSeries: Array<{ ts: number; bpm: number }>;
   hourlyStepsSeries?: Array<{ ts: number; steps: number }>;
   stressSeries: Array<{ ts: number; value: number }>;
@@ -119,6 +128,11 @@ export interface TrendPoint {
   date: string;
   recoveryScore: number | null;
   recoveryZone: RecoveryResult['zone'];
+  /** Recovery before the user's answer and before anything learned, and its points for lost sleep. */
+  recoveryBase?: number | null;
+  recoveryLossPoints?: number;
+  /** Calm daytime heart rate: the 20th percentile while awake. Null with under 4 hours of it. */
+  dayRestingHrBpm?: number | null;
   /**
    * False when the date has no heart rate at all (band off or not synced), so its strain of 0 is
    * missing data and not a rest day.
@@ -197,8 +211,9 @@ export interface DailySnapshot {
   /** Active minutes / stand hours for [date - 6, date]; `undefined` when the reader has none. */
   activeMinutesByDate?: Map<string, number[]>;
   standHoursByDate?: Map<string, number>;
-  /** The user's own rating of each night (1–5), for the dates a recovery can come from. */
+  /** How the user said they felt each day (1–5), for the dates a recovery can come from. */
   sleepRatings?: Map<string, number>;
+  recoveryTunings?: RecoveryTuningRow[];
   /** User choices for detected activities dated yesterday or today. */
   activityLabels?: ActivityLabel[];
   caloriesMap: Map<string, number>;
@@ -229,8 +244,9 @@ export interface TrendsSnapshot {
   minuteStepsByDate?: Map<string, Array<{ ts: number; steps: number }>>;
   activeMinutesByDate?: Map<string, number[]>;
   standHoursByDate?: Map<string, number>;
-  /** The user's own rating of each night (1–5). */
+  /** How the user said they felt each day (1–5). */
   sleepRatings?: Map<string, number>;
+  recoveryTunings?: RecoveryTuningRow[];
   activityLabels?: ActivityLabel[];
   caloriesMap: Map<string, number>;
   allWorkouts: StoredWorkoutRow[];
@@ -597,6 +613,7 @@ export function resolveDetectedActivitiesForDate(params: {
   thresholdRhr: number | null;
   /** The resting HR daily strain uses for the day. */
   strainRhr: number | null;
+  strainCeiling?: number;
   profile: Pick<UserProfileSettings, 'age' | 'sex' | 'customMaxHr'>;
   minuteSteps?: Array<{ ts: number; steps: number }>;
   hourlySteps?: Array<{ ts: number; steps: number }>;
@@ -624,6 +641,7 @@ export function resolveDetectedActivitiesForDate(params: {
     age: params.profile.age,
     sex: params.profile.sex,
     customMaxHr: params.profile.customMaxHr,
+    strainCeiling: params.strainCeiling,
     sleepIntervals: params.sleepIntervals,
     workouts: params.workouts,
     minuteSteps: params.minuteSteps,
@@ -669,6 +687,22 @@ export function resolveRestingHr(
     return overnightHr;
   }
   return null;
+}
+
+/** The 20th percentile of heart rate while awake, or null with less than 4 hours of readings. */
+export function dayRestingHr(
+  hr: HeartRateSample[],
+  sleep: Array<{ startTime: number; endTime: number }>,
+): number | null {
+  const byMinute = new Map<number, number>();
+  for (const s of hr) {
+    if (sleep.some((w) => s.timestamp >= w.startTime && s.timestamp <= w.endTime)) continue;
+    byMinute.set(Math.floor(s.timestamp / 60), s.bpm);
+  }
+  // Counted in ten-minute blocks so bands that sample every few minutes qualify too.
+  if (new Set([...byMinute.keys()].map((m) => Math.floor(m / 10))).size < 24) return null;
+  const sorted = [...byMinute.values()].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length * 0.2)];
 }
 
 /** The newest non-null resting HR in `rhrByDate`, with its date; null when there is none. */
@@ -760,6 +794,8 @@ export function resolveActiveCalories(
   sleepIntervals?: SleepInterval[],
   dailySteps?: number | null,
   dayWorkouts?: StoredWorkoutRow[],
+  /** Steps through the day, and the activities the user confirmed, to check heart rate against. */
+  movement?: Omit<MovementData, 'exercise'> & { labels?: ActivityLabel[] },
 ): { kcal: number; source: CaloriesSource } {
   const nonStepIntervals = dayWorkouts ? extractNonStepWorkoutIntervals(dayWorkouts) : undefined;
   const est = calculateHrEnergy(
@@ -770,6 +806,10 @@ export function resolveActiveCalories(
     sleepIntervals,
     dailySteps,
     nonStepIntervals,
+    movement && {
+      ...movement,
+      exercise: [...(dayWorkouts ?? []), ...(movement.labels ?? []).filter((l) => !l.dismissed)],
+    },
   );
   const extraUnmonitored = dayWorkouts ? unmonitoredWorkoutCalories(hr, dayWorkouts) : 0;
   if (est && est.coverageMinutes >= 120) {

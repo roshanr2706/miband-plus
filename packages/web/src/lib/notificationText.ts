@@ -20,10 +20,7 @@ export function notificationTextFor(
     case 'warning_signs':
       return { title: t.notifWarningTitle, body: fill(t.notifWarningBody, v) };
     case 'sleep_check_in':
-      return {
-        title: t.notifSleepTitle,
-        body: fill(t.notifSleepBody, { duration: formatMinutes(Number(v.duration)) }),
-      };
+      return { title: t.notifSleepTitle, body: t.notifSleepBody };
     case 'bedtime':
       return {
         title: t.notifBedtimeTitle,

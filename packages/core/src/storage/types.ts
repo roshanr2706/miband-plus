@@ -80,7 +80,7 @@ export interface NotificationPrefs {
   bedtime: boolean;
   strainTarget: boolean;
   warningSigns: boolean;
-  /** Asks how the user slept once a night has synced. */
+  /** Asks how the user feels, once a day. */
   sleepCheckIn: boolean;
 }
 
@@ -294,6 +294,38 @@ export interface StoredSleepRow
   restHr?: number | null;
 }
 
+/** What was learned about the user's recovery, as in force from `date` (see `recoveryTuning.ts`). */
+export interface RecoveryTuningRow {
+  date: string;
+  /** Points added to Recovery. */
+  offset: number;
+  /** Factor on the points taken off for lost sleep. */
+  lossScale: number;
+  /** False while it is only being tried out; the score then ignores it. */
+  active: boolean;
+  /** The user started over on this day: earlier answers no longer count. */
+  reset: boolean;
+}
+
+/** `recovery_tuning` as SQLite returns it. */
+export interface RecoveryTuningDbRow {
+  date: string;
+  score_offset: number;
+  loss_scale: number;
+  active: number;
+  reset: number;
+}
+
+export function recoveryTuningFromDb(r: RecoveryTuningDbRow): RecoveryTuningRow {
+  return {
+    date: r.date,
+    offset: Number(r.score_offset),
+    lossScale: Number(r.loss_scale),
+    active: Number(r.active) === 1,
+    reset: Number(r.reset) === 1,
+  };
+}
+
 export interface StoredWorkoutRow extends WorkoutRecord {
   date: string;
 }
@@ -467,7 +499,13 @@ export interface PulseDataReader {
     endDate: string,
     userId?: string,
   ): Map<string, Record<string, boolean>>;
-  /** Optional: how the user rated the night that ended on each date (1–5). Unrated dates are absent. */
+  /** Optional: what was learned from the user's answers, one row per day it was worked out. */
+  getRecoveryTuningByDateRange?(
+    startDate: string,
+    endDate: string,
+    userId?: string,
+  ): RecoveryTuningRow[];
+  /** Optional: how the user said they felt on each date (1–5). Unanswered dates are absent. */
   getSleepRatingsByDateRange?(
     startDate: string,
     endDate: string,

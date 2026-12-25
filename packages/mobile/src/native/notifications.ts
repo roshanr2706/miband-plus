@@ -8,6 +8,7 @@ import {
   type PlannedNotification,
   planNotifications,
   type ProfileLanguage,
+  updateRecoveryTuningAsync,
 } from '@miband-pulse/core';
 import type { MobileHealthStore } from './sqliteStore';
 
@@ -140,6 +141,7 @@ export class MobileNotifier {
     const tz = getTimeZone();
     const nowSec = Math.floor((this.opts.now?.() ?? Date.now()) / 1000);
     const today = formatDateInTz(nowSec, tz);
+    await updateRecoveryTuningAsync(store, today, tz);
     const overview = await buildDailyOverviewAsync(store, today, tz);
     const plan = planNotifications(overview, prefs, ledger.get(), nowSec, tz);
 

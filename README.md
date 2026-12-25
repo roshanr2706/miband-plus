@@ -55,7 +55,7 @@ Everything in MiBand Pulse 0.2.7, plus:
   - A weekly plan ends with a Sunday recap.
   - Today opens with a plain-words summary.
 - **On your phone.**
-  - Optional notifications for recovery, bedtime, strain, warning signs and how you slept.
+  - Optional notifications for recovery, bedtime, strain, warning signs and how you feel.
   - An Android home screen widget.
 - **Body age.** A weekly estimate.
 - **No analytics.** The usage stats MiBand Pulse sends are turned off in MiBand+ builds.
@@ -74,7 +74,7 @@ Every metric is implemented in [`packages/core/src/analytics/`](packages/core/sr
 | **Sleep Score, Depth & Jet-Lag Guard** | Bedtime/wake-up times with every sleep counted in full, however short, Borbély Process S dynamic need, Deep/REM/efficiency, latency, awakenings, regularity (10% of the score once 4+ recent nights exist; social jetlag), breathing rate & jet-lag protection, plus a bedtime planner (tonight's bedtime from sleep need, debt and your usual or chosen wake time) |
 | **Autonomic Daytime Stress & HRV Link** | Proprietary Whoop-style non-exercise 15-min `p25` floor-HR model vs. 60-day RHR/HRR with per-bin step compensation from minute-level steps (hourly totals as fallback), cross-midnight 45m workout EPOC (detected activities count as workouts) & unlogged-exercise filtering (switchable to Xiaomi native in Settings), plus Stress × Next-Day HRV correlation |
 | **Habit Journal** | Tick yesterday's habits each morning (alcohol, late meal, caffeine after 2 pm, screens in bed, or your own); after 21 logged days, next-day resting HR, sleep score and recovery are compared with and without each habit |
-| **Phone Notifications** | Optional, each off by default (Android/iOS app only): recovery ready after the morning sync, a question about how you slept, a reminder at tonight's planned bedtime, strain target reached, and warning signs from the health monitor; once a day each, sent on the phone with no server involved |
+| **Phone Notifications** | Optional, each off by default (Android/iOS app only): recovery ready after the morning sync, a daily question about how you feel, a reminder at tonight's planned bedtime, strain target reached, and warning signs from the health monitor; once a day each, sent on the phone with no server involved |
 | **Weekly Plan & Sunday Recap** | Editable Monday–Sunday targets for cardio minutes (default 150), average strain (35%) and bedtime consistency (±30 min); progress all week on Today and a recap on Sunday with average sleep and recovery |
 | **Plain-Words Daily Summary** | A short rule-based paragraph at the top of Today: recovery headline, up to two reasons (HRV or resting HR off baseline, short or good sleep) and one piece of advice from the strain target and health monitor; deterministic and fully offline |
 | **Android Home Screen Widget** | Today's recovery (zone-coloured), strain and sleep score on the home screen, refreshed after every sync; light/dark aware, labels in your app language, tap to open the app |

@@ -1,24 +1,15 @@
+import { asksHowYouFeel } from '@miband-pulse/core';
 import type { DailyOverview } from './types';
 
 const DISMISSED_KEY = 'miband_pulse_sleep_check_in_dismissed_v1';
 
-/**
- * Whether Today should ask how the user slept: last night has synced, they have not rated it, and
- * they have not closed the question. With no night recorded there is nothing to rate, so a band
- * that was off only shows the missing data banner.
- */
+/** Whether Today should ask how the user feels: the question is open and they have not closed it. */
 export function asksForSleepRating(
   data: DailyOverview | null,
   isToday: boolean,
   dismissedDate: string | null,
 ): boolean {
-  return Boolean(
-    data &&
-    isToday &&
-    data.sleep.hasOvernight &&
-    data.sleepRating == null &&
-    dismissedDate !== data.date,
-  );
+  return Boolean(data && isToday && asksHowYouFeel(data) && dismissedDate !== data.date);
 }
 
 export function readDismissedSleepCheckIn(): string | null {

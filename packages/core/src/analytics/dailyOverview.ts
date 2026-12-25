@@ -47,6 +47,7 @@ import {
   planDailyQueryWindow,
 } from './queryPlanner.js';
 import { calculateRecovery } from './recovery.js';
+import { TUNING_MIN_ANSWERS, tuningFor, tuningStart } from './tuningRows.js';
 import {
   calculateOvernightHrDip,
   calculateRecoverySleepScore,
@@ -93,6 +94,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     activeMinutesByDate,
     standHoursByDate,
     sleepRatings,
+    recoveryTunings,
     activityLabels,
     caloriesMap,
     allRecentWorkouts,
@@ -146,15 +148,6 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
   }
   const rhrBaselineMean = meanValidRhr(baselineRhrValues);
 
-  // Yesterday strain for dynamic Sleep Need
-  const yHr = hrByDate.get(yesterday) ?? [];
-  const yRhr = dailyRhrCache.get(yesterday) ?? null;
-  const yStrain = calculateDailyStrain(yHr, {
-    age: profile.age,
-    sex: profile.sex,
-    customMaxHr: effectiveMaxHr,
-    restingHr: yRhr ?? rhrBaselineMean,
-  });
   // Strain, sleep debt and recovery left over from short, broken or skipped nights.
   const carryover = createCarryover({
     profile,
@@ -170,6 +163,19 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     maxHrFor: (date) =>
       resolveEffectiveMaxHrForDate(profile.age, profile.customMaxHr, carryWorkouts, date),
     sleepRatings,
+    tunings: recoveryTunings,
+  });
+  const strainCeiling = carryover.strainCeiling(effectiveDate);
+
+  // Yesterday strain for dynamic Sleep Need
+  const yHr = hrByDate.get(yesterday) ?? [];
+  const yRhr = dailyRhrCache.get(yesterday) ?? null;
+  const yStrain = calculateDailyStrain(yHr, {
+    age: profile.age,
+    sex: profile.sex,
+    customMaxHr: effectiveMaxHr,
+    restingHr: yRhr ?? rhrBaselineMean,
+    ceilingTrimp: strainCeiling,
   });
   const runningStrain = carryover.runningStrain(effectiveDate);
   const priorSleepDebtMin = carryover.priorSleepDebtMin(effectiveDate);
@@ -226,6 +232,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     sex: profile.sex,
     customMaxHr: effectiveMaxHr,
     restingHr: effectiveTodayRhr,
+    ceilingTrimp: strainCeiling,
   });
 
   const morningRecovery = calculateRecovery({
@@ -248,6 +255,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     hrDipPct: resolveRecoveryHrDipPct(primaryEpisode, yHr, todayHr),
     sleepLossPenalty: carryover.sleepLossPenalty(effectiveDate),
     sleepRating: sleepRatings?.get(effectiveDate),
+    tuning: carryover.tuning(effectiveDate),
   });
   const todayRecovery = carryover.applyToRecovery(effectiveDate, morningRecovery);
 
@@ -358,6 +366,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     todaySleepIntervals,
     todaySteps,
     todayWorkouts,
+    { minuteSteps: todayMinuteSteps, hourlySteps: todayHourlySteps, labels: activityLabels },
   );
   const bmrCalories = calculateBmrKcal(profile);
   const totalCalories = bmrCalories != null ? bmrCalories + activeCalories : null;
@@ -375,6 +384,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     workouts: stressWorkouts,
     thresholdRhr: stressBaselineRhr,
     strainRhr: effectiveTodayRhr,
+    strainCeiling,
     profile: { ...profile, customMaxHr: effectiveMaxHr },
     minuteSteps: todayMinuteSteps,
     hourlySteps: todayHourlySteps,
@@ -418,6 +428,17 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
         })
       : null;
 
+  const tuningRow = tuningFor(recoveryTunings, effectiveDate);
+  const learnFrom = tuningStart(recoveryTunings, effectiveDate);
+  const learning = {
+    answers: [...(sleepRatings?.keys() ?? [])].filter((d) => d >= learnFrom && d <= effectiveDate)
+      .length,
+    needed: TUNING_MIN_ANSWERS,
+    active: tuningRow?.active ?? false,
+    offset: tuningRow?.offset ?? 0,
+    lossScale: tuningRow?.lossScale ?? 1,
+  };
+
   return {
     date: effectiveDate,
     recovery: todayRecovery,
@@ -452,6 +473,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     sleepStages,
     sleepWindow,
     sleepRating: sleepRatings?.get(effectiveDate) ?? null,
+    learning,
     heartRateSeries: downsampleHr(todayHr),
     hourlyStepsSeries: todayHourlySteps,
     stressSeries,
@@ -500,8 +522,9 @@ export function buildDailyOverview(
   const activityStart = xiaomiActivityWindowStart(win.effectiveDate);
   const activeMinutesByDate = db.getActiveMinutesByDateRange?.(activityStart, win.effectiveDate, userId);
   const standHoursByDate = db.getStandHoursByDateRange?.(activityStart, win.effectiveDate, userId);
-  const sleepRatings = db.getSleepRatingsByDateRange?.(
-    win.baselineStart,
+  const sleepRatings = db.getSleepRatingsByDateRange?.(win.historyStart, win.effectiveDate, userId);
+  const recoveryTunings = db.getRecoveryTuningByDateRange?.(
+    win.historyStart,
     win.effectiveDate,
     userId,
   );
@@ -510,7 +533,7 @@ export function buildDailyOverview(
     [];
   const caloriesMap = db.getCaloriesByDateRange(win.effectiveDate, win.effectiveDate, userId);
   const carryWorkouts = dedupeWorkoutRows(
-    db.getWorkoutsByDateRange(win.historyStart, win.effectiveDate, userId),
+    db.getWorkoutsByDateRange(win.workoutStart, win.effectiveDate, userId),
   );
   const allRecentWorkouts = carryWorkouts.filter((w) => w.date >= win.baselineStart);
 
@@ -575,6 +598,7 @@ export function buildDailyOverview(
     activeMinutesByDate,
     standHoursByDate,
     sleepRatings,
+    recoveryTunings,
     activityLabels,
     caloriesMap,
     allRecentWorkouts,
@@ -645,7 +669,7 @@ export async function buildDailyOverviewAsync(
         )
       : Promise.resolve(undefined),
     db.getCaloriesByDateRange(win.effectiveDate, win.effectiveDate, userId),
-    db.getWorkoutsByDateRange(win.historyStart, win.effectiveDate, userId),
+    db.getWorkoutsByDateRange(win.workoutStart, win.effectiveDate, userId),
   ]);
   const carryWorkouts = dedupeWorkoutRows(rawCarryWorkouts);
   const allRecentWorkouts = carryWorkouts.filter((w) => w.date >= win.baselineStart);
@@ -656,8 +680,13 @@ export async function buildDailyOverviewAsync(
         userId,
       )
     : [];
+  const recoveryTunings = await db.getRecoveryTuningByDateRange?.(
+    win.historyStart,
+    win.effectiveDate,
+    userId,
+  );
   const sleepRatings = await db.getSleepRatingsByDateRange?.(
-    win.baselineStart,
+    win.historyStart,
     win.effectiveDate,
     userId,
   );
@@ -728,6 +757,7 @@ export async function buildDailyOverviewAsync(
     activeMinutesByDate,
     standHoursByDate,
     sleepRatings,
+    recoveryTunings,
     activityLabels,
     caloriesMap,
     allRecentWorkouts,

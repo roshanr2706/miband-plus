@@ -256,6 +256,14 @@ export const RecoveryBreakdownCard = memo(function RecoveryBreakdownCard({
           {t.sleepLossNote.replace('{pts}', String(data.recovery.sleepLossPenalty))}
         </p>
       )}
+      {Boolean(data.recovery.tuningAdjustment) && (
+        <p className="mt-3 text-[11px] font-medium text-on-variant">
+          {t.tuningNote.replace(
+            '{pts}',
+            `${data.recovery.tuningAdjustment! > 0 ? '+' : ''}${data.recovery.tuningAdjustment}`,
+          )}
+        </p>
+      )}
       {Boolean(data.recovery.sleepRatingAdjustment) && (
         <p className="mt-3 text-[11px] font-medium text-on-variant">
           {t.sleepRatingNote.replace(

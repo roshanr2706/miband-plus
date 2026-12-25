@@ -52,6 +52,25 @@ describe('Server sleep ratings', () => {
     }
   });
 
+  it('stores what was learned per user, and forgets it on request', async () => {
+    const { app, db } = createTestServer();
+    try {
+      const row = { date: '2026-12-10', offset: 3.5, lossScale: 0.85, active: true, reset: false };
+      db.saveRecoveryTuning(row);
+      expect(db.getRecoveryTuningByDateRange('2026-12-01', '2026-12-31')).toEqual([row]);
+      const res = await app.request('/api/recovery/learning', { method: 'DELETE', headers });
+      expect(res.status).toBe(200);
+      expect(db.getRecoveryTuningByDateRange('2000-01-01', '2100-01-01').at(-1)).toMatchObject({
+        active: false,
+        reset: true,
+      });
+      db.clearHealthMetrics();
+      expect(db.getRecoveryTuningByDateRange('2000-01-01', '2100-01-01')).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
+
   it('saves through PUT /api/sleep/rating and shows it on that day', async () => {
     const { app, db } = createTestServer();
     try {

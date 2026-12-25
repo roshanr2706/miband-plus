@@ -597,6 +597,12 @@ export function App() {
     await reloadAfterEdit();
   }
 
+  async function handleResetLearning() {
+    if (!apiRef.current) return;
+    await apiRef.current.resetRecoveryLearning();
+    await reloadAfterEdit();
+  }
+
   /** Reloads the open day and the trends after an edit that changes scores. */
   async function reloadAfterEdit() {
     const curSelected = selectedDateRef.current;
@@ -850,6 +856,7 @@ export function App() {
                   onSaveActivityLabel={handleSaveActivityLabel}
                   onSetPlannedWake={handleSetPlannedWake}
                   onRateSleep={handleRateSleep}
+                  onResetLearning={handleResetLearning}
                   api={api}
                 />
               )}

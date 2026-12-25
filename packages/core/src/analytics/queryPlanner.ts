@@ -13,6 +13,7 @@ import {
   type WorkoutSummary,
 } from './dashboardHelpers.js';
 import { CARRY_EXTRA_DAYS, CARRY_MAX_AWAKE_DATES } from './carryover.js';
+import { STRAIN_CEILING_WINDOW_DAYS } from './strain.js';
 import { TRAINING_LOAD_EWMA_DAYS } from './trainingLoad.js';
 
 export interface DailyQueryWindow {
@@ -23,6 +24,8 @@ export interface DailyQueryWindow {
   baselineDates: string[];
   /** First day of sleep, resting HR and workouts to load: the baseline plus the carry look-back. */
   historyStart: string;
+  /** First day of workouts to load: far enough back for the strain ceiling. */
+  workoutStart: string;
   sleepFetchStart: string;
   sleepFetchEnd: string;
   loadStart: string;
@@ -40,6 +43,8 @@ export interface TrendsQueryWindow {
   evalDates: string[];
   /** First day of sleep, resting HR and workouts to load: the baselines plus the carry look-back. */
   historyStart: string;
+  /** First day of workouts to load: far enough back for the strain ceiling. */
+  workoutStart: string;
   sleepFetchStart: string;
   sleepFetchEnd: string;
   loadStart: string;
@@ -50,6 +55,11 @@ export interface TrendsQueryWindow {
   spo2Dates: string[];
   spo2BatchStart: string;
   spo2BatchEnd: string;
+}
+
+function workoutStartFor(firstDate: string, historyStart: string): string {
+  const ceilingStart = shiftIsoDate(firstDate, -STRAIN_CEILING_WINDOW_DAYS);
+  return ceilingStart < historyStart ? ceilingStart : historyStart;
 }
 
 /**
@@ -69,6 +79,7 @@ export function planDailyQueryWindow(
   const baselineStart = shiftIsoDate(effectiveDate, -60);
   const baselineDates = buildDateList(shiftIsoDate(effectiveDate, -1), 60);
   const historyStart = shiftIsoDate(baselineStart, -CARRY_EXTRA_DAYS);
+  const workoutStart = workoutStartFor(effectiveDate, historyStart);
   const sleepFetchStart = shiftIsoDate(historyStart, -1);
   const sleepFetchEnd = shiftIsoDate(effectiveDate, 1);
   const loadStart = shiftIsoDate(effectiveDate, -(TRAINING_LOAD_EWMA_DAYS - 1));
@@ -79,6 +90,7 @@ export function planDailyQueryWindow(
     baselineStart,
     baselineDates,
     historyStart,
+    workoutStart,
     sleepFetchStart,
     sleepFetchEnd,
     loadStart,
@@ -104,6 +116,7 @@ export function planTrendsQueryWindow(
   const dates = buildDateList(endDate, clampedDays);
   const evalDates = buildDateList(endDate, Math.max(clampedDays, 31));
   const historyStart = shiftIsoDate(evalDates[0], -(60 + CARRY_EXTRA_DAYS));
+  const workoutStart = workoutStartFor(evalDates[0], historyStart);
   const sleepFetchStart = shiftIsoDate(historyStart, -1);
   const sleepFetchEnd = shiftIsoDate(endDate, 1);
   const loadStart = shiftIsoDate(endDate, -(TRAINING_LOAD_EWMA_DAYS - 1));
@@ -119,6 +132,7 @@ export function planTrendsQueryWindow(
     dates,
     evalDates,
     historyStart,
+    workoutStart,
     sleepFetchStart,
     sleepFetchEnd,
     loadStart,

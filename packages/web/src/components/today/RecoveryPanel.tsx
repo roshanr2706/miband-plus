@@ -4,6 +4,7 @@ import type { DailyOverview } from '../../lib/types';
 import { formatHm, Panel, PULSE_HEX, recoveryHex, Ring, StatBar } from '../ui/pulse';
 import { RecoveryBreakdownCard } from './RecoveryBreakdownCard';
 import { BedtimePlanCard } from './BedtimePlanCard';
+import { LearningNote } from './LearningNote';
 import { SleepCheckInCard } from './SleepCheckInCard';
 import { SleepStagesCard } from './SleepStagesCard';
 import { CardStack } from '../ui/CardStack';
@@ -15,6 +16,10 @@ interface RecoveryPanelProps {
   onGoSettings: () => void;
   onSetPlannedWake?: (forDate: string, min: number | null) => Promise<void>;
   onRateSleep?: (date: string, rating: number) => Promise<void>;
+  onResetLearning?: () => Promise<void>;
+  /** "How do you feel?" is still open: ask first, then show the score. */
+  scoreHidden?: boolean;
+  onDismissQuestion?: () => void;
 }
 
 export const RecoveryPanel = memo(function RecoveryPanel({
@@ -24,6 +29,9 @@ export const RecoveryPanel = memo(function RecoveryPanel({
   onGoSettings,
   onSetPlannedWake,
   onRateSleep,
+  onResetLearning,
+  scoreHidden = false,
+  onDismissQuestion,
 }: RecoveryPanelProps) {
   const t = useCopy(lang);
   const rec = data.recovery;
@@ -54,6 +62,22 @@ export const RecoveryPanel = memo(function RecoveryPanel({
   const s = data.sleep;
   const stageTotal = s.deepMin + s.lightMin + s.remMin + s.awakeMin;
   const pctOf = (m: number) => (stageTotal > 0 ? (m / stageTotal) * 100 : 0);
+
+  const question =
+    onRateSleep && (s.hasOvernight || rec.score != null) ? (
+      <SleepCheckInCard
+        key={data.date}
+        lang={lang}
+        rating={data.sleepRating}
+        onRate={(rating) => onRateSleep(data.date, rating)}
+        onDismiss={scoreHidden ? onDismissQuestion : undefined}
+      >
+        {!scoreHidden && (
+          <LearningNote lang={lang} learning={data.learning} onReset={onResetLearning} />
+        )}
+      </SleepCheckInCard>
+    ) : null;
+  if (scoreHidden && question) return question;
 
   return (
     <CardStack
@@ -156,19 +180,7 @@ export const RecoveryPanel = memo(function RecoveryPanel({
             </>
           ),
         },
-        {
-          id: 'sleepCheckIn',
-          label: t.sleepCheckInTitle,
-          node:
-            onRateSleep && s.hasOvernight ? (
-              <SleepCheckInCard
-                key={data.date}
-                lang={lang}
-                rating={data.sleepRating}
-                onRate={(rating) => onRateSleep(data.date, rating)}
-              />
-            ) : null,
-        },
+        { id: 'sleepCheckIn', label: t.sleepCheckInTitle, node: question },
         {
           id: 'sleep',
           label: t.hoursOfSleep,

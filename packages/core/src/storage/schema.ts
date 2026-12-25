@@ -14,8 +14,9 @@
 // v10: adds `activity_labels` (user choices for automatically detected activities).
 // v11: adds `habit_log` (habit journal).
 // v12: adds `activity_labels.effort` and `activity_labels.note` (how hard it felt, own note).
-// v13: adds `sleep_rating` (how the user says each night went, 1–5).
-export const SCHEMA_VERSION = 13;
+// v13: adds `sleep_rating` (how the user says they feel each day, 1–5).
+// v14: adds `recovery_tuning` (what was learned from those answers, one row per day).
+export const SCHEMA_VERSION = 14;
 
 export const SLEEP_COLUMN_ADDITIONS: ReadonlyArray<readonly [column: string, sqlType: string]> = [
   ['in_bed_start_ts', 'INTEGER'],
@@ -171,6 +172,14 @@ ${uidCol}    date TEXT NOT NULL,
     `CREATE TABLE IF NOT EXISTS sleep_rating (
 ${uidCol}    date TEXT NOT NULL,
     rating INTEGER NOT NULL,
+    ${pk('date')}${fk}
+  );`,
+    `CREATE TABLE IF NOT EXISTS recovery_tuning (
+${uidCol}    date TEXT NOT NULL,
+    score_offset REAL NOT NULL,
+    loss_scale REAL NOT NULL,
+    active INTEGER NOT NULL,
+    reset INTEGER NOT NULL,
     ${pk('date')}${fk}
   );`,
     `CREATE TABLE IF NOT EXISTS calories_hourly (

@@ -15,9 +15,9 @@ describe('notification text', () => {
     expect(
       notificationTextFor(copy.en, { kind: 'bedtime', values: { bedtime: 1330, wake: 405, need: 450 } }).body,
     ).toBe('Bed by 22:10 gets you 7h 30m of sleep before 06:45.');
-    expect(notificationTextFor(copy.en, { kind: 'sleep_check_in', values: { duration: 432 } })).toEqual({
-      title: 'How did you sleep?',
-      body: 'Your 7h 12m night has synced. Tap to rate it.',
+    expect(notificationTextFor(copy.en, { kind: 'sleep_check_in', values: {} })).toEqual({
+      title: 'How do you feel?',
+      body: 'Tap to answer and see your recovery.',
     });
   });
 

@@ -22,6 +22,7 @@ import {
   MobilePlatform,
   parseHabitLogPayload,
   parseSleepRatingPayload,
+  resetTuningRow,
   resolveHabits,
   resolveWearableModelName,
   sendEmailOtp,
@@ -29,6 +30,7 @@ import {
   TrendsResponse,
   UserProfileSettings,
   verifyEmailOtp,
+  updateRecoveryTuningAsync,
   type WeeklyPlanResponse,
 } from '@miband-pulse/core';
 import type { MobileCredentialStore } from './secureCredentials';
@@ -235,6 +237,10 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
       };
 
       // --- Dashboard & Analytics ---
+      if (method === 'GET' && (path === '/api/dashboard/today' || path === '/api/dashboard/trends')) {
+        if (await updateRecoveryTuningAsync(store, today, timeZone)) invalidateAnalyticsCache();
+      }
+
       if (method === 'GET' && path === '/api/dashboard/today') {
         const [overview, creds, syncStatus] = await Promise.all([
           getOrComputeAnalytics(`day:${today}:${hourBucket}:${timeZone}`, () =>
@@ -310,11 +316,17 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
         return { ok: true } as T;
       }
 
-      // --- How the user slept ---
+      // --- How the user feels, and what is learned from it ---
       if (method === 'PUT' && path === '/api/sleep/rating') {
         const parsed = parseSleepRatingPayload(body, today);
         if (!parsed) throw new Error('Invalid sleep rating payload.');
         await store.saveSleepRating(parsed.date, parsed.rating);
+        invalidateAnalyticsCache();
+        return { ok: true } as T;
+      }
+
+      if (method === 'DELETE' && path === '/api/recovery/learning') {
+        await store.saveRecoveryTuning(resetTuningRow(today));
         invalidateAnalyticsCache();
         return { ok: true } as T;
       }

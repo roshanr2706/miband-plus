@@ -35,6 +35,9 @@ import {
   type StressSample,
   type SyncStatusInfo,
   type WorkoutRecord,
+  type RecoveryTuningDbRow,
+  recoveryTuningFromDb,
+  type RecoveryTuningRow,
 } from '@miband-pulse/core';
 import type { CredentialsRepository } from './credentialsRepo.js';
 import type { KvRepository } from './kvRepo.js';
@@ -56,6 +59,7 @@ const METRIC_TABLES = [
   'workouts',
   'habit_log',
   'sleep_rating',
+  'recovery_tuning',
 ] as const;
 
 function groupStepRowsByDate(
@@ -717,7 +721,7 @@ export class MetricsRepository {
     return new Map(rows.map((r) => [r.date, Number(r.rating)]));
   }
 
-  /** Saves how the user rated the night that ended on `date`, replacing an earlier answer. */
+  /** Saves how the user felt on `date`, replacing an earlier answer. */
   saveSleepRating(date: string, rating: number, userId = DEFAULT_USER_ID): void {
     this.db
       .prepare(
@@ -725,6 +729,32 @@ export class MetricsRepository {
          ON CONFLICT(user_id, date) DO UPDATE SET rating = excluded.rating`,
       )
       .run(userId, date, rating);
+    this.onMutate(userId);
+  }
+
+  getRecoveryTuningByDateRange(
+    startDate: string,
+    endDate: string,
+    userId = DEFAULT_USER_ID,
+  ): RecoveryTuningRow[] {
+    const rows = this.db
+      .prepare(
+        `SELECT date, score_offset, loss_scale, active, reset FROM recovery_tuning
+         WHERE user_id = ? AND date >= ? AND date <= ? ORDER BY date ASC`,
+      )
+      .all(userId, startDate, endDate) as unknown as RecoveryTuningDbRow[];
+    return rows.map(recoveryTuningFromDb);
+  }
+
+  saveRecoveryTuning(row: RecoveryTuningRow, userId = DEFAULT_USER_ID): void {
+    this.db
+      .prepare(
+        `INSERT INTO recovery_tuning (user_id, date, score_offset, loss_scale, active, reset)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(user_id, date) DO UPDATE SET score_offset = excluded.score_offset,
+           loss_scale = excluded.loss_scale, active = excluded.active, reset = excluded.reset`,
+      )
+      .run(userId, row.date, row.offset, row.lossScale, row.active ? 1 : 0, row.reset ? 1 : 0);
     this.onMutate(userId);
   }
 }

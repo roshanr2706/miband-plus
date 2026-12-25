@@ -3,6 +3,7 @@ import {
   type DailyOverview,
   formatDateInTz,
   type ProfileLanguage,
+  updateRecoveryTuningAsync,
 } from '@miband-pulse/core';
 import type { MobileHealthStore } from './sqliteStore';
 
@@ -70,6 +71,7 @@ export class HomeWidgetUpdater {
     const tz = getTimeZone();
     const nowSec = Math.floor((this.opts.now?.() ?? Date.now()) / 1000);
     const today = formatDateInTz(nowSec, tz);
+    await updateRecoveryTuningAsync(store, today, tz);
     const [profile, overview] = await Promise.all([
       store.getUserProfile(),
       buildDailyOverviewAsync(store, today, tz),

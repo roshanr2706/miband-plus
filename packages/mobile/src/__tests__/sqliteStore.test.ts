@@ -118,7 +118,7 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
   });
 
   it('skips DDL statements on cold boot when schema_version is already current (v13)', async () => {
-    const { mockSqlite, executed, runCalls } = createAndroidStrictMockSqlite({ schemaVersion: '13' });
+    const { mockSqlite, executed, runCalls } = createAndroidStrictMockSqlite({ schemaVersion: '14' });
     const store = new CapacitorSqliteHealthStore(mockSqlite);
 
     await expect(store.init()).resolves.toBeUndefined();
@@ -127,7 +127,7 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
   });
 
   it('saves activity labels with one executeSet and reads them with query()', async () => {
-    const { mockSqlite, mockConn } = createAndroidStrictMockSqlite({ schemaVersion: '13' });
+    const { mockSqlite, mockConn } = createAndroidStrictMockSqlite({ schemaVersion: '14' });
     const sets: Array<Array<{ statement: string; values: unknown[] }>> = [];
     (mockConn as unknown as { executeSet: unknown }).executeSet = vi.fn(
       async (set: Array<{ statement: string; values: unknown[] }>) => {
@@ -168,7 +168,7 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
   });
 
   it('saves a sleep rating with one executeSet and reads it with query()', async () => {
-    const { mockSqlite, mockConn } = createAndroidStrictMockSqlite({ schemaVersion: '13' });
+    const { mockSqlite, mockConn } = createAndroidStrictMockSqlite({ schemaVersion: '14' });
     const executeSet = vi.fn(async () => ({ changes: { changes: 1 } }));
     (mockConn as unknown as { executeSet: unknown }).executeSet = executeSet;
     const store = new CapacitorSqliteHealthStore(mockSqlite);
@@ -224,7 +224,7 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     expect(executed.some((s) => /CREATE TABLE IF NOT EXISTS steps_minute/i.test(s))).toBe(true);
     expect(
       runCalls.some(
-        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('13'),
+        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('14'),
       ),
     ).toBe(true);
   });
@@ -246,7 +246,7 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     ).toBe(true);
     expect(
       runCalls.some(
-        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('13'),
+        (r) => r.sql.includes("VALUES ('schema_version'") && r.values.includes('14'),
       ),
     ).toBe(true);
   });

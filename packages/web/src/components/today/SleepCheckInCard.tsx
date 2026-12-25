@@ -1,19 +1,20 @@
 import { X } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { type Lang, useCopy } from '../../lib/i18n';
 import { Panel } from '../ui/pulse';
 
 interface SleepCheckInCardProps {
   lang: Lang;
-  /** The answer already saved for this night, if any. */
+  /** The answer already saved for this day, if any. */
   rating: number | null;
   onRate: (rating: number) => Promise<void>;
   /** Shows a close button; left out where the card is a permanent part of the page. */
   onDismiss?: () => void;
+  children?: ReactNode;
 }
 
-/** "How did you sleep?" with five answers. One tap saves, and a later tap changes the answer. */
-export function SleepCheckInCard({ lang, rating, onRate, onDismiss }: SleepCheckInCardProps) {
+/** "How do you feel?" with five answers. One tap saves, and a later tap changes the answer. */
+export function SleepCheckInCard({ lang, rating, onRate, onDismiss, children }: SleepCheckInCardProps) {
   const t = useCopy(lang);
   const [saving, setSaving] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
@@ -71,6 +72,7 @@ export function SleepCheckInCard({ lang, rating, onRate, onDismiss }: SleepCheck
           {t.habitsSaveFailed}
         </p>
       )}
+      {children}
     </Panel>
   );
 }

@@ -11,8 +11,10 @@ import {
   getLocalHourInTz,
   parseHabitLogPayload,
   parseSleepRatingPayload,
+  resetTuningRow,
   resolveHabits,
   shiftIsoDate,
+  updateRecoveryTuning,
 } from '@miband-pulse/core';
 import type { AppEnv, RouteDeps } from '../http/types.js';
 import { isValidIsoCalendarDate, readJsonObject } from '../http/validation.js';
@@ -25,6 +27,7 @@ export function registerDashboardAndSettingsRoutes(app: Hono<AppEnv>, deps: Rout
     const nowSec = Math.floor(Date.now() / 1000);
     const today = formatDateInTz(nowSec, config.timeZone);
     const hourBucket = getLocalHourInTz(nowSec, config.timeZone);
+    updateRecoveryTuning(db, today, config.timeZone, userId);
     const ver = db.getDataVersion(userId);
     const syncing = scheduler.isSyncing(userId);
     const cacheKey = `today:${userId}:${today}:${hourBucket}:v${ver}:s${syncing ? 1 : 0}`;
@@ -90,6 +93,7 @@ export function registerDashboardAndSettingsRoutes(app: Hono<AppEnv>, deps: Rout
     const nowSec = Math.floor(Date.now() / 1000);
     const today = formatDateInTz(nowSec, config.timeZone);
     const hourBucket = getLocalHourInTz(nowSec, config.timeZone);
+    updateRecoveryTuning(db, today, config.timeZone, userId);
     const ver = db.getDataVersion(userId);
     const cacheKey = `trends:${userId}:${days}:${today}:${hourBucket}:v${ver}`;
     const etag = `W/"${bootNonce}:${cacheKey}"`;
@@ -151,7 +155,7 @@ export function registerDashboardAndSettingsRoutes(app: Hono<AppEnv>, deps: Rout
     return c.json({ ok: true });
   });
 
-  // --- How the user slept (scoped per user) ---
+  // --- How the user feels, and what is learned from it (scoped per user) ---
 
   app.put('/api/sleep/rating', async (c) => {
     const userId = c.get('userId');
@@ -162,6 +166,12 @@ export function registerDashboardAndSettingsRoutes(app: Hono<AppEnv>, deps: Rout
       return c.json({ error: 'Invalid sleep rating payload.' }, 400);
     }
     db.saveSleepRating(parsed.date, parsed.rating, userId);
+    return c.json({ ok: true });
+  });
+
+  app.delete('/api/recovery/learning', (c) => {
+    const today = formatDateInTz(Math.floor(Date.now() / 1000), config.timeZone);
+    db.saveRecoveryTuning(resetTuningRow(today), c.get('userId'));
     return c.json({ ok: true });
   });
 

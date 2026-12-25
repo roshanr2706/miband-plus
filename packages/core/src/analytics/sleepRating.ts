@@ -1,4 +1,7 @@
-/** How the user says a night went: 1 (awful) to 5 (great). */
+/**
+ * How the user says they feel today: 1 (awful) to 5 (great). Named "sleep rating" in the code, the
+ * API and the database because it started as a question about sleep.
+ */
 export const SLEEP_RATING_MIN = 1;
 export const SLEEP_RATING_MAX = 5;
 
@@ -6,7 +9,7 @@ export const SLEEP_RATING_MAX = 5;
 const RATING_POINTS = [-8, -4, 0, 2, 4] as const;
 
 /**
- * Points to add to Recovery for how the user says the night went. It is a nudge: the band's
+ * Points to add to Recovery for how the user says they feel. It is a nudge: the band's
  * numbers still decide most of the score. A good answer adds nothing while sleep loss is being
  * taken off, because people who lack sleep mostly do not feel how much (Van Dongen 2003).
  */

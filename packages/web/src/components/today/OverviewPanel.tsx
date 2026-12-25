@@ -28,6 +28,8 @@ interface OverviewPanelProps {
   api?: PulseApiClient | null;
   isToday?: boolean;
   todayDate?: string;
+  /** "How do you feel?" is still open: the recovery score waits for the answer. */
+  recoveryHidden?: boolean;
 }
 
 export function stressLevelCls(level: string | null | undefined): string {
@@ -104,13 +106,14 @@ export const OverviewPanel = memo(function OverviewPanel({
   api,
   isToday,
   todayDate,
+  recoveryHidden = false,
 }: OverviewPanelProps) {
   const t = useCopy(lang);
   const [outlookOpen, setOutlookOpen] = useState(false);
   const [openActivity, setOpenActivity] = useState<DatedDetectedActivity | null>(null);
 
   const sleepScore = data?.sleep.score ?? null;
-  const recScore = data?.recovery.score ?? null;
+  const recScore = recoveryHidden ? null : (data?.recovery.score ?? null);
   // No heart rate means strain is unknown, not 0.
   const strainIdx = data && data.heartRateSeries.length > 0 ? data.runningStrain.strainIndex : null;
 
@@ -199,7 +202,7 @@ export const OverviewPanel = memo(function OverviewPanel({
                 <RingLink label={t.recovery} onClick={() => onOpen('recovery')}>
                   <Ring
                     pct={recScore != null ? recScore / 100 : null}
-                    color={recoveryHex(data?.recovery.zone)}
+                    color={recoveryHex(recoveryHidden ? undefined : data?.recovery.zone)}
                   >
                     <span className="font-headline text-headline-md tabular-nums text-on-surface">
                       {recScore != null ? `${Math.round(recScore)}%` : '—'}
@@ -220,7 +223,7 @@ export const OverviewPanel = memo(function OverviewPanel({
             id: 'summary',
             label: t.summaryTitle,
             node:
-              data?.summary && !nothingRecorded ? (
+              data?.summary && !nothingRecorded && !recoveryHidden ? (
                 <DailySummaryCard lang={lang} summary={data.summary} />
               ) : null,
           },

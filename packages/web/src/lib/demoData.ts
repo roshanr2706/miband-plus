@@ -11,6 +11,8 @@ import {
   parseActivityLabelPayload,
   parseHabitLogPayload,
   parseSleepRatingPayload,
+  type RecoveryTuningRow,
+  resetTuningRow,
   PulseDataReader,
   resolveHabits,
   shiftIsoDate,
@@ -45,6 +47,7 @@ interface DemoMemberState {
   /** Habit journal entries, seeded on first use. */
   habitLog?: Map<string, Record<string, boolean>>;
   sleepRatings?: Map<string, number>;
+  tunings?: RecoveryTuningRow[];
 }
 
 const HISTORY_DAYS = 95; // Enough for 60D Trends + 60D rolling baseline lookback
@@ -516,6 +519,10 @@ class DemoPulseDataReader implements PulseDataReader {
     );
   }
 
+  getRecoveryTuningByDateRange(startDate: string, endDate: string): RecoveryTuningRow[] {
+    return (this.member.tunings ?? []).filter((r) => r.date >= startDate && r.date <= endDate);
+  }
+
   getHabitLogByDateRange(startDate: string, endDate: string): Map<string, Record<string, boolean>> {
     const map = new Map<string, Record<string, boolean>>();
     const log = this.member.habitLog;
@@ -791,6 +798,11 @@ export async function demoApiRequest<T>(path: string, init: RequestInit = {}): P
     const parsed = parseSleepRatingPayload(parseJsonBody<unknown>(init), todayIso);
     if (!parsed) throw new Error('Invalid sleep rating payload.');
     (active.sleepRatings ??= new Map()).set(parsed.date, parsed.rating);
+    return { ok: true } as T;
+  }
+
+  if (pathname === '/api/recovery/learning' && method === 'DELETE') {
+    active.tunings = [resetTuningRow(todayIso)];
     return { ok: true } as T;
   }
 

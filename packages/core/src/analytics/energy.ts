@@ -95,6 +95,62 @@ export interface SleepInterval {
   endTime: number;
 }
 
+/** Steps per clock minute, and the time spans known to be exercise. */
+export interface MovementData {
+  minuteSteps?: Array<{ ts: number; steps: number }>;
+  /** Used only when there are no minute steps; each hour is spread evenly. */
+  hourlySteps?: Array<{ ts: number; steps: number }>;
+  /** Logged workouts and activities the user confirmed: heart rate is trusted in full. */
+  exercise?: SleepInterval[];
+}
+
+/** Heart rate reserve where walking turns into exercise; the heart-rate weight ramps around it. */
+const TRANSITION_HRR = 0.5;
+const TRANSITION_HALF_WIDTH = 0.1;
+/** Average steps per minute that count as standing still and as walking. */
+const CADENCE_STILL = 30;
+const CADENCE_WALKING = 60;
+/** Steps in a quarter of an hour that show the person was on their feet. */
+const ON_FEET_STEPS = 50;
+/**
+ * Energy of light work on your feet above rest, in METs, before any steps. The 2024 Compendium of
+ * Physical Activities gives 1.8 METs for light standing work and 2 for very slow walking.
+ */
+const LIGHT_WORK_NET_MET = 1;
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+/** Running step totals by minute, so any span is one subtraction. No step data counts as no steps. */
+function stepCounter(movement: MovementData): (from: number, to: number) => number {
+  const perMinute = new Map<number, number>();
+  if (movement.minuteSteps && movement.minuteSteps.length > 0) {
+    for (const m of movement.minuteSteps) {
+      const k = Math.floor(m.ts / 60);
+      perMinute.set(k, (perMinute.get(k) ?? 0) + m.steps);
+    }
+  } else {
+    for (const h of movement.hourlySteps ?? []) {
+      const start = Math.floor(h.ts / 60);
+      for (let i = 0; i < 60; i++) perMinute.set(start + i, h.steps / 60);
+    }
+  }
+  if (perMinute.size === 0) return () => 0;
+  let first = Infinity;
+  let last = -Infinity;
+  for (const k of perMinute.keys()) {
+    if (k < first) first = k;
+    if (k > last) last = k;
+  }
+  const total = [0];
+  for (let k = first; k <= last; k++) total.push(total[k - first] + (perMinute.get(k) ?? 0));
+  const upTo = (sec: number) => {
+    const pos = Math.max(0, Math.min(total.length - 1, sec / 60 - first));
+    const i = Math.floor(pos);
+    return total[i] + (pos - i) * ((total[i + 1] ?? total[i]) - total[i]);
+  };
+  return (from, to) => Math.max(0, upTo(to) - upTo(from));
+}
+
 /**
  * Flex-HR method (Spurr et al. 1988; Ceesay et al. 1989) + non-exercise step NEAT:
  * - Flex HR = max(95, round(RHR + 30% HRR)), avoiding sedentary/postural/caffeine HR inflation,
@@ -106,6 +162,10 @@ export interface SleepInterval {
  *   integrate up to 10 min (matching strain.ts) using midpoint HR.
  * - Confirmed sleep intervals are excluded from active burn so nocturnal elevated HR never
  *   credits exercise calories while asleep.
+ * - With `movement`, heart rate above Flex HR is checked against steps, minute by minute, as in the
+ *   branched model of Brage et al. (2004): both high = heart rate, one high = half each, both low =
+ *   movement only. Heart rate alone overestimates, because a long shift, stress, caffeine or lack of
+ *   sleep raise it without exercise. Logged and confirmed exercise always uses heart rate.
  */
 export function calculateHrEnergy(
   samples: HeartRateSample[],
@@ -115,6 +175,7 @@ export function calculateHrEnergy(
   sleepIntervals?: SleepInterval[],
   dailySteps?: number | null,
   nonStepWorkoutIntervals?: SleepInterval[],
+  movement?: MovementData,
 ): HrEnergyResult | null {
   if (
     profile.weightKg == null ||
@@ -200,6 +261,11 @@ export function calculateHrEnergy(
 
   const normalizedSleep = normalizeIntervals(sleepIntervals);
   const normalizedNonStep = normalizeIntervals(nonStepWorkoutIntervals);
+  const stepsBetween = movement ? stepCounter(movement) : null;
+  const exercise = normalizeIntervals(movement?.exercise) ?? [];
+  const kcalPerStep = NEAT_KCAL_PER_STEP_AT_70KG * (weight / 70);
+  const lightWorkKcalPerMin = (LIGHT_WORK_NET_MET * weight) / 60;
+  let countedSteps = 0;
   let sleepIdx = 0;
   let nonStepIdx = 0;
 
@@ -251,6 +317,38 @@ export function calculateHrEnergy(
     const ramp = Math.min(1, (effectiveBpm - flexHr + 1) / FLEX_HR_RAMP_BPM);
     const active = (ee - bmrPerMin) * ramp;
     if (active <= 0) continue;
+    if (stepsBetween) {
+      const end = cur.timestamp + dtSec;
+      const steps = stepsBetween(cur.timestamp, end);
+      countedSteps += steps;
+      activeMinutes += dtMin;
+      if (exercise.some((w) => cur.timestamp >= w.startTime && cur.timestamp <= w.endTime)) {
+        hrActiveKcal += active * dtMin;
+        // Coarse or late step rows can put a run's steps outside the run; don't count those twice.
+        const nonStep = normalizedNonStep?.some(
+          (w) => cur.timestamp >= w.startTime && cur.timestamp <= w.endTime,
+        );
+        if (!nonStep) {
+          countedSteps += Math.max(0, FLEX_HR_STEPS_PER_MIN_EST * dtMin - steps);
+        }
+        continue;
+      }
+      const mid = (cur.timestamp + end) / 2;
+      const cadence = stepsBetween(mid - 150, mid + 150) / 5;
+      const onFeet = stepsBetween(mid - 450, mid + 450) >= ON_FEET_STEPS;
+      const hrr = (effectiveBpm - rhr) / Math.max(40, maxHr - rhr);
+      const moving = clamp01((cadence - CADENCE_STILL) / (CADENCE_WALKING - CADENCE_STILL));
+      const hard = clamp01(
+        (hrr - TRANSITION_HRR + TRANSITION_HALF_WIDTH) / (2 * TRANSITION_HALF_WIDTH),
+      );
+      const hrWeight = 0.5 * moving + 0.5 * hard;
+      const fromMovement = Math.min(
+        active,
+        (steps * kcalPerStep) / dtMin + (onFeet ? lightWorkKcalPerMin * ramp : 0),
+      );
+      hrActiveKcal += (hrWeight * active + (1 - hrWeight) * fromMovement) * dtMin;
+      continue;
+    }
     hrActiveKcal += active * dtMin;
     activeMinutes += dtMin;
 
@@ -279,8 +377,11 @@ export function calculateHrEnergy(
 
   let neatKcal = 0;
   if (dailySteps != null && Number.isFinite(dailySteps) && dailySteps > 0) {
-    const nonExerciseSteps = Math.max(0, dailySteps - steppingActiveMinutes * FLEX_HR_STEPS_PER_MIN_EST);
-    neatKcal = nonExerciseSteps * NEAT_KCAL_PER_STEP_AT_70KG * (weight / 70);
+    const nonExerciseSteps = Math.max(
+      0,
+      dailySteps - (stepsBetween ? countedSteps : steppingActiveMinutes * FLEX_HR_STEPS_PER_MIN_EST),
+    );
+    neatKcal = nonExerciseSteps * kcalPerStep;
   }
 
   return {

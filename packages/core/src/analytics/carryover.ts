@@ -1,5 +1,10 @@
 import type { HeartRateSample } from '../domain/types.js';
-import type { StoredSleepRow, StoredWorkoutRow, UserProfileSettings } from '../storage/types.js';
+import type {
+  RecoveryTuningRow,
+  StoredSleepRow,
+  StoredWorkoutRow,
+  UserProfileSettings,
+} from '../storage/types.js';
 import { buildDateList, formatDateInTz, getLocalHourInTz, getLocalMinutesOfDay, shiftIsoDate } from '../time/index.js';
 import {
   collectDailyTzOffsets,
@@ -15,6 +20,7 @@ import {
 } from './dashboardHelpers.js';
 import { localTimeToEpochSec } from './notifications.js';
 import { calculateRecovery, recoveryZoneForScore, type RecoveryResult } from './recovery.js';
+import { sleepRatingPoints } from './sleepRating.js';
 import {
   calculateRecoverySleepScore,
   calculateSleepAnalysis,
@@ -33,11 +39,13 @@ import { median } from './stats.js';
 import {
   calculateDailyStrain,
   type CarryStatus,
+  resolveStrainCeiling,
   type RunningStrain,
   strainFromTrimp,
   type StrainResult,
 } from './strain.js';
 import { calculateTravelStatus } from './travel.js';
+import { tuningFor } from './tuningRows.js';
 
 /** Days of history each date's running strain is worked out from, so Today and Trends agree. */
 export const CARRY_LOOKBACK_DAYS = 7;
@@ -70,11 +78,17 @@ export interface CarryoverData {
   workouts: StoredWorkoutRow[];
   overnightSpo2For: (date: string) => number[];
   maxHrFor: (date: string) => number;
-  /** The user's own rating of each night (1–5). */
+  /** How the user said they felt each day (1–5). */
   sleepRatings?: Map<string, number>;
+  /** What was learned from those answers, by the day it was worked out. */
+  tunings?: RecoveryTuningRow[];
 }
 
 export interface Carryover {
+  /** TRIMP that counts as 100 % strain on `date` for this person. */
+  strainCeiling(date: string): number;
+  /** What has been learned and is in use on `date`; null when nothing is. */
+  tuning(date: string): { offset: number; lossScale: number } | null;
   runningStrain(date: string): RunningStrain;
   /** Yesterday's sleep debt for tonight's sleep need; a night spent awake counts in full. */
   priorSleepDebtMin(date: string): number;
@@ -154,22 +168,40 @@ export function createCarryover(data: CarryoverData): Carryover {
       .filter((v): v is number => v != null);
   const strainRhr = memo((date) => dailyRhr(date) ?? meanValidRhr(rhrBaselineValues(date)));
 
+  const strainCeiling = memo((date) =>
+    resolveStrainCeiling(data.workouts, date, {
+      sex: profile.sex,
+      maxHr: data.maxHrFor(date),
+      restingHr: meanValidRhr(rhrBaselineValues(date)),
+    }),
+  );
+  const tuning = memo((date) => {
+    const row = tuningFor(data.tunings, date);
+    return row?.active ? { offset: row.offset, lossScale: row.lossScale } : null;
+  });
+
   const strainCache = new Map<string, StrainResult>();
-  const strainOf = (date: string, maxHr: number): StrainResult => {
-    const key = `${date}|${maxHr}`;
+  const strainOf = (date: string, maxHr: number, ceiling?: number): StrainResult => {
+    const key = `${date}|${maxHr}|${ceiling ?? ''}`;
     let v = strainCache.get(key);
     if (!v) {
-      v = scoreHr(hrOf(date), maxHr, date);
+      v = scoreHr(hrOf(date), maxHr, date, ceiling);
       strainCache.set(key, v);
     }
     return v;
   };
-  const scoreHr = (samples: HeartRateSample[], maxHr: number, rhrDate: string) =>
+  const scoreHr = (
+    samples: HeartRateSample[],
+    maxHr: number,
+    rhrDate: string,
+    ceilingTrimp?: number,
+  ) =>
     calculateDailyStrain(samples, {
       age: profile.age,
       sex: profile.sex,
       customMaxHr: maxHr,
       restingHr: strainRhr(rhrDate),
+      ceilingTrimp,
     });
   /** Load from `date`'s readings before its main sleep started (a late night). */
   const trimpBeforeSleep = (date: string, maxHr: number): number => {
@@ -311,13 +343,13 @@ export function createCarryover(data: CarryoverData): Carryover {
             : 0;
         const { strainPct, strainIndex } =
           carried === 0 && tail === 0 && sinceWaking === dayTrimp
-            ? strainOf(date, maxHr)
-            : strainFromTrimp(load + tail);
+            ? strainOf(date, maxHr, strainCeiling(date))
+            : strainFromTrimp(load + tail, strainCeiling(date));
         const lastHr = lastHrOf(date);
         running = {
           strainPct,
           strainIndex,
-          carriedIndex: strainFromTrimp(carried).strainIndex,
+          carriedIndex: strainFromTrimp(carried, strainCeiling(date)).strainIndex,
           status,
           awakeHours:
             lastWakeTs != null && awakeSinceTs != null && lastHr > lastWakeTs
@@ -351,8 +383,8 @@ export function createCarryover(data: CarryoverData): Carryover {
     const { before } = stateOf(date);
     if (points === 0 || before == null) return points;
     if (before.sleepDate < shiftIsoDate(date, -CARRY_MAX_AWAKE_DATES)) return points;
-    const last = scoreMorning(before.sleepDate, fullSleepLossPoints(before.sleepDate)).score;
-    const unpenalised = scoreMorning(date, 0).score;
+    const last = scoreMorning(before.sleepDate, fullSleepLossPoints(before.sleepDate)).baseScore;
+    const unpenalised = scoreMorning(date, 0).baseScore;
     if (last == null || unpenalised == null) return points;
     const stayedAwake = Math.round(last * awakeRecoveryShare(before.awakeHours));
     return Math.min(points, Math.max(0, unpenalised - stayedAwake));
@@ -389,11 +421,14 @@ export function createCarryover(data: CarryoverData): Carryover {
       hrDipPct: resolveRecoveryHrDipPct(episode, hrOf(shiftIsoDate(date, -1)), hrOf(date)),
       sleepLossPenalty: lossPoints,
       sleepRating: data.sleepRatings?.get(date),
+      tuning: tuning(date),
     });
   };
   const morningRecovery = memo((date) => scoreMorning(date, sleepLossPenalty(date)));
 
   return {
+    strainCeiling,
+    tuning,
     runningStrain: (date) => stateOf(date).running,
     priorSleepDebtMin,
     sleepLossPenalty,
@@ -409,7 +444,14 @@ export function createCarryover(data: CarryoverData): Carryover {
       if (lastSleepDate < shiftIsoDate(date, -CARRY_MAX_AWAKE_DATES)) return result;
       const base = morningRecovery(lastSleepDate);
       if (base.score == null) return result;
-      const score = Math.max(1, Math.round(base.score * awakeRecoveryShare(running.awakeHours)));
+      const share = awakeRecoveryShare(running.awakeHours);
+      const baseScore = Math.max(1, Math.round((base.baseScore ?? base.score) * share));
+      const plain = Math.max(1, Math.round(base.score * share));
+      const lossScale = tuning(date)?.lossScale ?? 1;
+      const tuningAdjustment = -Math.round((lossScale - 1) * (base.score - plain));
+      // Today's answer can lower a carried score; feeling fine cannot raise it (see sleepRatingPoints).
+      const sleepRatingAdjustment = Math.min(0, sleepRatingPoints(data.sleepRatings?.get(date), 1));
+      const score = Math.max(1, Math.min(100, plain + tuningAdjustment + sleepRatingAdjustment));
       return {
         ...result,
         score,
@@ -425,7 +467,10 @@ export function createCarryover(data: CarryoverData): Carryover {
         rhrDeltaBpm: null,
         spo2Penalty: 0,
         sleepLossPenalty: 0,
-        sleepRatingAdjustment: 0,
+        sleepRatingAdjustment,
+        tuningAdjustment,
+        baseScore,
+        lossPoints: (base.lossPoints ?? 0) + (base.baseScore ?? base.score) - baseScore,
         notes: ['no_sleep'],
         carried: { fromDate: lastSleepDate, awakeHours: running.awakeHours },
       };

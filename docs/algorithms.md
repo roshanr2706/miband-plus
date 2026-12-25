@@ -82,9 +82,11 @@ dTRIMP = minutes × weight × %HRR × a × exp(k × %HRR)
 **Strain percent and index.** The day's TRIMP is compressed on a log scale:
 
 ```
-strain % = min(100, ln(1 + TRIMP / 14) / ln(1 + 240 / 14) × 100)
+strain % = min(100, ln(1 + TRIMP / 14) / ln(1 + ceiling / 14) × 100)
 strain index (0–21) = strain % / 100 × 21
 ```
+
+**Personal ceiling** (`resolveStrainCeiling`). 240 TRIMP is 100 % unless your training shows you can do more: the ceiling is your second-hardest day of logged workouts in the 90 days before, never below 240 and at most 960. The same long run is then less strain for someone who often does them. The second-hardest is used so that one event does not set it, and only logged workouts count, because a long or sleepless day does not make you fitter.
 
 A quiet office day (about 5–10 TRIMP) lands around 10–18 %; a 45–60 minute run (about 60–120 TRIMP) lands around 56–75 %.
 
@@ -210,7 +212,8 @@ Timing sub-score: 85 when the low point falls in the first 40 % of the night, th
 
 - **SpO2 penalty**: if the overnight SpO2 average is under 94 %, subtract `min(15, (94 − SpO2) × 5)`.
 - **Lost sleep**: subtract up to 45 points for sleep lost over the past weeks (see [Lost sleep](#lost-sleep)).
-- **Your own rating**: add −8, −4, 0, +2 or +4 for how you said the night went (see [How you slept](#how-you-slept)).
+- **Your own rating**: add −8, −4, 0, +2 or +4 for how you say you feel (see [How you feel](#how-you-feel)).
+- **What was learned from your answers**: up to 8 points either way, off until it has proved itself (see [Learning from your answers](#learning-from-your-answers)).
 - **Zone**: 67 or more is green, 34–66 yellow, below 34 red. The zone is "calibrating" until a baseline has 3 nights.
 - **Calibrating label**: shown until 7 nights of history.
 
@@ -263,21 +266,39 @@ It is carried for at most 3 days after the last sleep. If the band was off, ther
 
 References: [1] Rajdev et al. 2013, J Theor Biol. [2] Ramakrishnan et al. 2016, Sleep. [3] Van Dongen et al. 2003, Sleep. [4] Belenky et al. 2003, J Sleep Res. [5] McCauley et al. 2009, J Theor Biol. [6] Banks et al. 2010, Sleep. [7] St. Hilaire et al. 2017, Sleep. [8] Craven et al. 2022, Sports Med. [9] Front Physiol 2025, PMC11996801. [10] Oliver et al. 2009, Eur J Appl Physiol. [11] Skein et al. 2011, Med Sci Sports Exerc.
 
-### How you slept
+### How you feel
 
-`sleepRatingPoints` in `sleepRating.ts`. Once a night has synced, the app asks how it went:
+`sleepRatingPoints` in `sleepRating.ts`. Every day, once a night has synced or you have been awake for 24 hours, the app asks "How do you feel?". The recovery score and the day's summary stay hidden in the app until you answer or close the question, so the number does not sway the answer. The home screen widget still shows the score.
 
 | Answer | Points on Recovery |
 | --- | --- |
 | Awful | −8 |
-| Poor | −4 |
+| Bad | −4 |
 | OK, or no answer | 0 |
 | Good | +2 |
 | Great | +4 |
 
-- The answer counts for that night only, and stays in the score when it is carried through a day without sleep. The strain target follows Recovery, so it moves too.
+- The answer counts for that day. The strain target follows Recovery, so it moves too.
+- On a day without sleep, Awful and Bad still lower the carried score; Good and Great do not raise it.
 - Good and Great add nothing while points are being taken off for lost sleep, because people who are short of sleep mostly do not notice how much it affects them [3].
-- Why ask at all: across 56 studies, how athletes said they felt followed their training load better than objective measures did (Saw et al. 2016, Br J Sports Med, PMC4789708). That review was about general wellbeing, not only sleep. The point sizes are this app's own choice, kept small so the band's numbers decide most of the score.
+- Why ask at all: across 56 studies, how athletes said they felt followed their training load better than objective measures did (Saw et al. 2016, Br J Sports Med, PMC4789708). The point sizes are this app's own choice, kept small so the band's numbers decide most of the score.
+
+### Learning from your answers
+
+`recoveryTuning.ts`. Each answer stands for a score (25, 45, 65, 80, 92 from Awful to Great). The app compares it with the score before that day's answer and before anything learned, and fits two numbers over the last 90 days:
+
+| Learned | Meaning | Limit |
+| --- | --- | --- |
+| Offset | the score is steadily too harsh or too kind for you | ±8 points |
+| Lost-sleep factor | lost sleep hits you harder or softer | 0.7–1.3 × the points taken off |
+
+- **Feeling good is not enough to raise the score.** A day where you feel better than the score only counts when daytime and overnight resting heart rate are no more than 1 SD above your median of the 28 days before. Daytime resting heart rate is the 20th percentile while awake. Feeling worse always counts.
+- **The fit is least squares pulled towards no change**, so a few answers, or noisy ones, move it little.
+- **It stays off until it has proved itself**: 21 answers, answers that rise and fall with the score (so the same answer every day teaches nothing), and at least 5 % less error than the plain score when each answer is predicted from only the ones before it. It switches off again when it stops helping.
+- **A learned bonus is held back** while points are taken off for lost sleep or low SpO₂, or when resting heart rate, HRV or breathing is 1 SD worse than usual.
+- **Past scores do not change.** Each day's numbers are worked out once, from earlier days only, and stored. Start over on the Recovery tab forgets earlier answers from the next day on.
+- In a simulation of 300 people for 120 days each, people whose answers already agreed with the score had learning switched on 4 % of the time, with a mean error of 0.1 points. A score 8 points too kind was corrected to 2.4 points off. One 8 points too harsh was corrected less, to 6.9, because raising the score needs more proof.
+- The limits, the scores each answer stands for and the pull towards no change are this app's own choice.
 
 ## Stress
 
@@ -310,7 +331,9 @@ Neighbouring bins are lightly smoothed with weights 0.2, 0.6 and 0.2, never acro
 - **Resting burn (BMR)**: Mifflin–St Jeor (1990), from height, weight, age and sex.
 - **Active burn**: above the flex heart rate, Keytel et al. (2005) equation 2, which uses heart rate, weight, age and VO2 max. When no VO2 max has been calibrated, the FRIEND Registry median for your age and sex is used: male `54.4 − 0.38 × age`, female `45.8 − 0.34 × age`, other `50.1 − 0.36 × age`.
 - **Flex heart rate** (Spurr et al. 1988): `max(95, resting HR + 30 % HRR)`, with a 12 bpm ramp-in so the switch is smooth.
-- **Everyday walking below the flex heart rate**: credited from steps not already covered by active minutes, at 95 steps per active minute.
+- **Checked against steps.** Heart rate alone overestimates, because a long shift, stress, caffeine or lack of sleep raise it without exercise. As in the branched model of Brage et al. (2004), minutes above the flex heart rate use heart rate in full when you are both walking (30–60 steps a minute, ramped) and above about 50 % HRR (ramped from 40 to 60 %), half when only one is true, and movement alone when neither is. Movement is the energy of the steps, plus 1 MET for being on your feet when there are 50 or more steps in the quarter hour around it (the 2024 Compendium of Physical Activities gives 1.8 METs for light standing work and 2 for very slow walking). The step limits are this app's own choice.
+- **Logged workouts and activities you confirmed** always use heart rate in full. An unlogged ride has no steps, so confirm or log it to have it counted in full.
+- **Everyday walking below the flex heart rate**: credited from the remaining steps.
 - **Time handling**: sleep time never counts as active, and gaps follow the same rules as strain.
 
 ## Training load and strain target
@@ -475,7 +498,7 @@ The bedtime spread always uses the latest 7 nights with sleep, whichever week th
 `planNotifications` in `notifications.ts`, after each sync:
 
 - **Recovery ready**: once a day.
-- **How did you sleep**: once a day, when last night's sleep is in and has no rating yet.
+- **How do you feel**: once a day until you answer. It replaces Recovery ready, so the score does not sway the answer.
 - **Strain target reached** (running strain): once a day.
 - **Warning signs** (health monitor at alert): once a day.
 - **Bedtime**: a reminder at the planned bedtime.
