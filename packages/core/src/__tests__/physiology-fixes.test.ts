@@ -289,7 +289,7 @@ describe('Core physiology & data-correctness fixes (#17)', () => {
   });
 
   it('prevents Day-2 Recovery Z-score cliff and aligns HRV delta sign with ln(HRV) Z-score', () => {
-    // 1-day baseline [80] with Day-2 HRV 55 must NOT plummet to Red (component = 5)
+    // 1-day baseline [80] with Day-2 HRV 55 must NOT plummet to Red: too few nights to compare
     const day2 = calculateRecovery({
       hrvMs: 55,
       restingHrBpm: 54,
@@ -297,8 +297,9 @@ describe('Core physiology & data-correctness fixes (#17)', () => {
       baselineHrvValues: [80],
       baselineRhrValues: [52],
     });
-    expect(day2.hrvComponent).toBe(70);
-    expect(day2.rhrComponent).toBe(70);
+    expect(day2.hrvComponent).toBeNull();
+    expect(day2.rhrComponent).toBeNull();
+    expect(day2.zone).toBe('calibrating');
     expect(day2.calibrating).toBe(true);
 
     // Variable baseline: arithmetic mean = 70, geometric mean = ~64.5
@@ -573,7 +574,7 @@ describe('Core physiology & data-correctness fixes (#17)', () => {
     expect(energy).not.toBeNull();
     expect(Number.isFinite(energy!.activeKcal)).toBe(true);
 
-    // Day-1/2 Recovery with < 3 baseline days emits zone='calibrating' -> 'calibrating_moderate'
+    // Recovery with < 7 baseline days emits zone='calibrating' -> 'calibrating_moderate'
     const day1 = calculateRecovery({
       hrvMs: 60,
       restingHrBpm: 54,

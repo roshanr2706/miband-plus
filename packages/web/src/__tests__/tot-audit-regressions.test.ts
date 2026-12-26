@@ -142,13 +142,14 @@ describe('ToT audit regressions — Web charts, Demo TZ, LocaleContext & analyti
         score: 85,
         zone: 'green',
         calibrating: true,
-        hrvComponent: 70,
+        hrvComponent: null,
         rhrComponent: 80,
         sleepComponent: 90,
         hrvBaseline: { mean: 68, std: 4, count: 2 },
         rhrBaseline: { mean: 53, std: 2, count: 14 },
-        hrvDeltaPct: 0,
+        hrvDeltaPct: null,
         rhrDeltaBpm: -1,
+        weights: { rhr: 0.6, sleep: 0.4 },
         spo2Penalty: 0,
         notes: [],
       },
@@ -160,12 +161,12 @@ describe('ToT audit regressions — Web charts, Demo TZ, LocaleContext & analyti
         data: sampleDay,
       }),
     );
-    // RHR (0.30 / 0.55 = 55%) and Sleep (0.25 / 0.55 = 45%) are weighted; unestablished HRV (< 3d) is omitted.
+    // RHR (.375 / .625 = 60%) and Sleep (.25 / .625 = 40%) are weighted; HRV has too few nights.
     const cleanHtml = html.replace(/<!--.*?-->/g, '');
-    expect(cleanHtml).toContain('55%');
-    expect(cleanHtml).toContain('45%');
-    expect(cleanHtml).not.toContain('30%');
-    expect(cleanHtml).not.toContain('25%');
+    expect(cleanHtml).toContain('60%');
+    expect(cleanHtml).toContain('40%');
+    expect(cleanHtml).not.toContain('70%');
+    expect(cleanHtml).not.toContain('37%');
   });
 
   it('P2: trackSyncFailure atomically deduplicates concurrent callers for the same error code', async () => {

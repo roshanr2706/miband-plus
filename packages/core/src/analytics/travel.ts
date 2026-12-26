@@ -31,6 +31,12 @@ const MIN_SHIFT_MIN = 180; // >= 3 hours (excludes 1h DST & Taipei<->Tokyo 1h ho
 const MAX_STALE_DAYS = 2;
 const ORIGIN_LOOKBACK_DAYS = 30;
 const MIN_ORIGIN_DAYS = 2;
+/** Hours the body clock shifts per day: 57 min east and 92 min west (Eastman and Burgess 2009). */
+const EASTWARD_HOURS_PER_DAY = 1.0;
+const WESTWARD_HOURS_PER_DAY = 1.5;
+const MIN_ADAPTATION_DAYS = 2;
+/** Longest adaptation window (app's own choice: sleep length recovers sooner, sleep timing later). */
+const MAX_ADAPTATION_DAYS = 10;
 
 function isoDateToUtcDayNumber(isoDate: string): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
@@ -94,8 +100,8 @@ function createInactiveTravelStatus(): TravelStatusResult {
 /**
  * Detects active cross-timezone travel (>= 3h circular circadian shift relative to an established
  * prior timezone of >= 2 days) and computes the circadian adaptation window:
- *   - Eastward (phase advance, harder): `clamp(ceil(hours / 1.2), 2, 7)` days
- *   - Westward (phase delay, easier): `clamp(ceil(hours / 1.5), 2, 7)` days
+ *   - Eastward (phase advance, harder): `clamp(ceil(hours / 1.0), 2, 10)` days
+ *   - Westward (phase delay, easier): `clamp(ceil(hours / 1.5), 2, 10)` days
  *
  * Immune to 1-hour DST flips, 1–2h regional hops, and single-day firmware timezone glitches.
  */
@@ -147,7 +153,7 @@ export function calculateTravelStatus(
 
   const transitionDate = entries[arrivalIdx].date;
   const daysSinceArrival = isoDateDiffDays(transitionDate, effectiveDate);
-  if (daysSinceArrival == null || daysSinceArrival < 0 || daysSinceArrival >= 7) {
+  if (daysSinceArrival == null || daysSinceArrival < 0 || daysSinceArrival >= MAX_ADAPTATION_DAYS) {
     return createInactiveTravelStatus();
   }
 
@@ -185,9 +191,13 @@ export function calculateTravelStatus(
   const direction: TravelDirection = shiftMin > 0 ? 'eastward' : 'westward';
   const absHours = Math.abs(shiftMin) / 60;
   const circadianShiftHours = Math.round((shiftMin / 60) * 10) / 10;
-  const rawAdaptationDays =
-    direction === 'eastward' ? Math.ceil(absHours / 1.2) : Math.ceil(absHours / 1.5);
-  const estimatedAdaptationDays = Math.max(2, Math.min(7, rawAdaptationDays));
+  const rawAdaptationDays = Math.ceil(
+    absHours / (direction === 'eastward' ? EASTWARD_HOURS_PER_DAY : WESTWARD_HOURS_PER_DAY),
+  );
+  const estimatedAdaptationDays = Math.max(
+    MIN_ADAPTATION_DAYS,
+    Math.min(MAX_ADAPTATION_DAYS, rawAdaptationDays),
+  );
 
   if (daysSinceArrival >= estimatedAdaptationDays) {
     return createInactiveTravelStatus();

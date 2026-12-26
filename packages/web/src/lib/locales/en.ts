@@ -37,7 +37,7 @@ export const en: CopyDict = {
   zoneGreen: 'Primed · Ready for high strain',
   zoneYellow: 'Steady · Moderate activity advised',
   zoneRed: 'Low recovery · Prioritize rest',
-  zoneCalibrating: 'Calibrating baseline (7+ days for full accuracy)',
+  zoneCalibrating: 'Calibrating: learning your usual levels (7 nights)',
   recoveryBreakdown: 'Recovery Breakdown',
   hrvContrib: 'Overnight HRV',
   rhrContrib: 'Resting HR',
@@ -60,7 +60,7 @@ export const en: CopyDict = {
   learningResetConfirm: 'Tap again to reset',
   baseline: 'Avg',
   breathContrib: 'Breathing Rate',
-  hrDipContrib: 'HR Low Point',
+  sleepHrContrib: 'Average Sleeping HR',
   hrDipIntoNight: '{pct}% into the night',
   sleepStages: 'Sleep Stages',
   sleepNeed: 'Need',
@@ -203,7 +203,8 @@ export const en: CopyDict = {
   themeDark: 'Dark',
   themeLight: 'Light',
   tipHrv: 'Heart Rate Variability (HRV): Higher numbers during sleep mean your nervous system is relaxed and well-recovered for harder training.',
-  tipRhr: 'Resting Heart Rate (RHR): Your calmest overnight/morning pulse. Lower than your average suggests strong recovery; spikes signal fatigue or stress.',
+  tipRhr:
+    'Resting Heart Rate (RHR): your calmest overnight pulse, compared with your own average. It rises after hard training, alcohol, poor sleep or stress, and when you are unwell. It often runs 1-3 bpm higher in the second half of a menstrual cycle.',
   tipTargetStrain: 'Recommended daily effort band (0–100%) tailored to your overnight recovery. Encourages harder workouts on green days and rest on red days.',
   tipRecoveryBreakdown: 'Shows what drove your Recovery score today — higher bars mean better-than-usual numbers vs. your rolling 60-day baseline (Sleep Quality scores duration, stage mix, and continuity).',
   tipHrCurve: 'Full-day heart rate timeline split into 5 Karvonen %HRR zones (using both Max HR and Resting HR). Zones 2–3 (60–80% HRR) are aerobic/tempo; Zones 4–5 are threshold and peak effort.',
@@ -476,7 +477,8 @@ export const en: CopyDict = {
   sleepGoalTag: 'Goal',
   activeKcalUnit: 'active kcal',
   spo2NormalNote: 'Normal 95–100%',
-  spo2LowNote: 'Slightly low · monitor',
+  spo2LowNote: 'Below usual',
+  spo2Under90Note: 'Under 90%',
   caloriesTrendTitle: 'Daily Calorie Burn',
   avgDailyActiveLabel: 'Avg active',
   estTotalShort: 'Est. total',
@@ -555,19 +557,16 @@ export const en: CopyDict = {
     'Unusual overnight vitals detected — strain target is capped today. Prioritize rest, hydration, and monitor how you feel.',
   healthMonitorTitle: 'Health Monitor',
   tipHealthMonitor:
-    'Compares overnight RHR, HRV, median SpO₂, and breath rate against your 60-day personal baseline. Multi-metric shifts can flag fatigue or illness 1–2 days early (wellness insight, not medical advice).',
+    'Compares your resting HR, HRV, SpO₂ and breathing asleep with your own last 60 days. It shows when your body looks different from usual, not why: hard training, alcohol, heat, travel, stress and illness can all look the same. Rest is advised after two such nights in a row, or one with a large rise in resting HR.',
   healthStatusAlert: 'Rest Advised',
   healthStatusWatch: 'Watch Closely',
-  healthReasonRhrHrv:
-    'Elevated resting HR paired with suppressed overnight HRV — possible early fatigue or illness.',
-  healthReasonLowSpo2:
-    'Overnight median SpO₂ dipped below normal range — take it easy and monitor symptoms.',
-  healthReasonRhrSpike:
-    'Resting HR spiked above your 60-day baseline — dial back intensity and rest early.',
-  healthReasonHrvDrop:
-    'Overnight HRV dropped well below baseline — keep activity light today.',
-  healthReasonBreathElevated:
-    'Overnight breath rate ran faster than baseline — watch for fatigue or congestion.',
+  healthReasonRhrHrv: 'Resting HR was higher and HRV lower than your usual. Go easier today.',
+  healthReasonLowSpo2: 'Overnight SpO₂ was below your usual level. Take it easy today.',
+  healthReasonSpo2Under90:
+    'Overnight SpO₂ was under 90%. If this keeps happening, talk to a doctor.',
+  healthReasonRhrSpike: 'Resting HR was well above your usual. Go easier and rest early.',
+  healthReasonHrvDrop: 'HRV was well below your usual. Keep activity light today.',
+  healthReasonBreathElevated: 'Breathing was faster than usual overnight. See how you feel today.',
   healthSignalRhr: 'RHR',
   healthSignalHrv: 'HRV',
   healthSignalSpo2: 'SpO₂',
@@ -593,24 +592,21 @@ export const en: CopyDict = {
   breathStatusWatch: 'Watch',
   tipSleepRegularityDetail: '{days}-night regularity {score}/100 (bed ±{bed}m, wake ±{wake}m) · counts 20% of the sleep score from 8 nights',
   tipBreathDetail:
-    'Typical overnight breathing is 12–20 /min. Sustained spikes above baseline can reflect fatigue, stress, or illness.',
-  hrDipLabel: 'HR Dip',
-  hrDipEarly: 'Early dip',
-  hrDipMid: 'Mid-night',
-  hrDipLate: 'Late dip',
+    'Most adults breathe 12 to 20 times a minute asleep. After 7 nights yours is compared with your own usual rate.',
+  hrDipLabel: 'Lowest HR',
   tipHrDipDetail:
-    'Overnight HR reached its lowest point ({bpm} bpm) {pct}% into sleep. Early dips (≤50%) signal strong parasympathetic recovery; late dips (>75%) often follow late meals, alcohol, or evening strain.',
+    'Your heart rate was lowest ({bpm} bpm) {pct}% of the way through your sleep. This is for interest only and is not part of any score.',
   sleepPrimaryLabel: 'Main sleep',
   daytimeStressTitle: 'Daytime Stress',
   tipDaytimeStress:
-    'Tracks awake Mi Band stress (1–100, excluding sleep) across Relaxed (<30), Normal (30–59), Moderate (60–79), and High (80+) zones to gauge daytime stress-recovery balance.',
+    'Stress readings from your band while awake (1–100): Relaxed (<30), Normal (30–59), Moderate (60–79) and High (80+).',
   tipDaytimeStressAutonomic:
-    'Autonomic HR Stress (Whoop-style): estimates non-exercise sympathetic load (1–100) from 15-min floor HR relative to your 60-day RHR & HR reserve, compensating for walking steps while excluding sleep, workouts (+45m EPOC), and unlogged exercise. Switchable in Settings.',
+    'How high your heart rate runs while you are not exercising (1–100), measured against your own resting HR. Coffee, heat, illness, standing and excitement raise it too, so a high value does not always mean you feel stressed. Sleep, workouts and walking are left out. Switchable in Settings.',
   stressSourceLabel: 'Daytime Stress Engine',
   stressSourceAutonomic: 'Autonomic HR (Recommended)',
   stressSourceDevice: 'Xiaomi Band Native',
   stressSourceHint:
-    'Autonomic HR uses non-exercise heart rate, RHR baseline & step compensation to avoid flat or gated band readings.',
+    'Autonomic HR works from your heart rate while not exercising and your own resting HR. Use the band readings if you prefer them.',
   stressSourceBadgeAutonomic: 'Autonomic HR',
   stressSourceBadgeDevice: 'Band Native',
   stressBalanceRestorative: 'Restorative',
@@ -626,9 +622,9 @@ export const en: CopyDict = {
   stressBalanceLabel: 'Balance',
   stressTrendTitle: 'Daily Stress Trend',
   tipStressTrend:
-    'Daily awake stress average (1–100) colored by zone, with a dashed period mean. With 7+ paired days, compares next-night HRV after higher-stress vs. calmer days.',
+    'Daily awake stress average (1–100) colored by zone, with a dashed period mean. With 21+ paired days, compares next-night HRV after higher-stress and calmer days.',
   tipStressTrendAutonomic:
-    'Daily non-exercise autonomic HR stress average (1–100) relative to your rolling 60-day RHR baseline & step compensation. With 7+ paired days, compares next-night HRV after higher-stress vs. calmer days.',
+    'Daily average of how high your heart rate ran while not exercising (1–100). With 21+ paired days, compares next-night HRV after higher-stress and calmer days.',
   avgStressLabel: 'Period avg',
   stressHrvCalloutTitle: 'Stress × Next-Day HRV',
   stressHrvInsightLower:
@@ -636,10 +632,10 @@ export const en: CopyDict = {
   stressHrvInsightHigher:
     'After days with stress ≥ {th}, next-night HRV averaged {high} ms ({diff}% higher than {calm} ms on calmer days).',
   stressHrvInsightFlat:
-    'Next-night HRV stayed steady (~{calm} ms) across both high-stress (≥ {th}) and calmer days ({days} paired days).',
+    'No clear difference in next-night HRV between days with stress ≥ {th} and calmer days ({days} paired days).',
   travelTitle: 'Jet Lag Protection',
   tipTravelProtection:
-    'Triggered by timezone shifts ≥ 3h (ignores 1h DST and short regional hops). Gently buffers negative HRV/RHR dips during the 2–7 day circadian window and scores sleep regularity in local time, while keeping severe illness/SpO₂ alerts active.',
+    'Triggered by timezone shifts ≥ 3h (ignores 1h DST and short regional hops). For 2–10 days, lower HRV and higher resting HR count for less while your body clock adjusts, and sleep regularity is scored in local time. Large changes and low SpO₂ still show.',
   travelDirectionEast: 'Eastward',
   travelDirectionWest: 'Westward',
   travelSummary:

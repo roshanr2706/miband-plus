@@ -64,8 +64,8 @@ describe('Phase 1 correctness & parity regressions', () => {
       sleepRows.push(makeSleepRow(d, hrv, sleepStart, wakeTs));
       rhrMap.set(d, rhr);
 
-      // Overnight SpO2 is 95% on target night (vs 98% baseline nights), while daytime readings are 100%
-      const nightVal = offset === 0 ? 95 : 98;
+      // Overnight SpO2 is 93% on target night (vs 98% baseline nights), while daytime readings are 100%
+      const nightVal = offset === 0 ? 93 : 98;
       const dayVal = 100;
       spo2Map.set(d, [nightVal, nightVal, nightVal, dayVal, dayVal, dayVal]);
       for (let k = 0; k < 4; k++) {
@@ -129,9 +129,9 @@ describe('Phase 1 correctness & parity regressions', () => {
     const trends = buildTrends(reader, 14, targetDate, 'default', tz);
     const trendToday = trends.points[trends.points.length - 1];
 
-    // 1. Today vs Trends spo2Avg must BOTH prefer overnight (95%) instead of daytime-mixed (97.5%)
-    expect(today.spo2Avg).toBe(95);
-    expect(trendToday.spo2Avg).toBe(95);
+    // 1. Today vs Trends spo2Avg must BOTH prefer overnight (93%) instead of daytime-mixed (96.5%)
+    expect(today.spo2Avg).toBe(93);
+    expect(trendToday.spo2Avg).toBe(93);
 
     // 2. Today vs Trends 60-day HRV & RHR baselines must be 100% identical (prior 60d + MAD Winsorized)
     expect(trends.hrvBaselineMean).toBe(today.recovery.hrvBaseline?.mean);
@@ -146,7 +146,7 @@ describe('Phase 1 correctness & parity regressions', () => {
     // 4. HealthMonitor SpO2 baseline uses overnight sleep-window medians (98%), NOT daytime-contaminated 99%
     const spo2Signal = today.healthMonitor.signals.find((s) => s.key === 'spo2');
     expect(spo2Signal?.baselineMean).toBe(98);
-    expect(spo2Signal?.value).toBe(95);
+    expect(spo2Signal?.value).toBe(93);
     expect(spo2Signal?.severity).toBe('alert');
   });
 

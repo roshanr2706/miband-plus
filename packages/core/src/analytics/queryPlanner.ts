@@ -15,6 +15,7 @@ import {
 import { CARRY_EXTRA_DAYS, CARRY_MAX_AWAKE_DATES } from './carryover.js';
 import { LOAD_HISTORY_DAYS } from './wornDays.js';
 import { OBSERVED_MAX_HR_WINDOW_DAYS } from './strain.js';
+import { VITALS_BASELINE_DAYS } from './nightlyVitals.js';
 
 export interface DailyQueryWindow {
   todayInTz: string;
@@ -34,6 +35,8 @@ export interface DailyQueryWindow {
   hrFetchStart: string;
   /** Heart rate runs one day past the date, for effort after midnight and before bed. */
   hrFetchEnd: string;
+  /** Earlier nights to load SpO2 for: the baselines of the date and of a night carried into it. */
+  spo2Dates: string[];
   spo2BatchStart: string;
   spo2BatchEnd: string;
 }
@@ -56,7 +59,10 @@ export interface TrendsQueryWindow {
   hrFetchStart: string;
   /** Heart rate runs one day past the range, for effort after midnight and before bed. */
   hrFetchEnd: string;
-  /** Dates to load overnight SpO2 for: the evaluated ones and those a recovery can be carried from. */
+  /**
+   * Dates to load overnight SpO2 for: the evaluated ones, those a recovery can be carried from,
+   * and the baseline nights before them.
+   */
   spo2Dates: string[];
   spo2BatchStart: string;
   spo2BatchEnd: string;
@@ -81,6 +87,10 @@ export function planDailyQueryWindow(
   const historyStart = shiftIsoDate(baselineStart, -CARRY_EXTRA_DAYS);
   const sleepFetchStart = shiftIsoDate(historyStart, -1);
   const sleepFetchEnd = shiftIsoDate(effectiveDate, 1);
+  const spo2Dates = buildDateList(
+    shiftIsoDate(effectiveDate, -1),
+    VITALS_BASELINE_DAYS + CARRY_MAX_AWAKE_DATES,
+  );
   return {
     todayInTz,
     nowHourInTz,
@@ -94,7 +104,8 @@ export function planDailyQueryWindow(
     hrSummaryStart: shiftIsoDate(effectiveDate, -LOAD_HISTORY_DAYS),
     hrFetchStart: shiftIsoDate(effectiveDate, -CARRY_EXTRA_DAYS),
     hrFetchEnd: sleepFetchEnd,
-    spo2BatchStart: shiftIsoDate(baselineStart, -1),
+    spo2Dates,
+    spo2BatchStart: shiftIsoDate(spo2Dates[0], -1),
     spo2BatchEnd: shiftIsoDate(effectiveDate, 1),
   };
 }
@@ -117,7 +128,10 @@ export function planTrendsQueryWindow(
   const historyStart = shiftIsoDate(evalDates[0], -(60 + CARRY_EXTRA_DAYS));
   const sleepFetchStart = shiftIsoDate(historyStart, -1);
   const sleepFetchEnd = shiftIsoDate(endDate, 1);
-  const spo2Dates = buildDateList(endDate, evalDates.length + CARRY_MAX_AWAKE_DATES);
+  const spo2Dates = buildDateList(
+    endDate,
+    evalDates.length + CARRY_MAX_AWAKE_DATES + VITALS_BASELINE_DAYS,
+  );
   const todayInTz = formatDateInTz(nowSec, timeZone);
   const nowHourInTz = getLocalHourInTz(nowSec, timeZone);
   return {

@@ -7,17 +7,13 @@ import type {
 } from '../storage/types.js';
 import { buildDateList, formatDateInTz, getLocalHourInTz, getLocalMinutesOfDay, shiftIsoDate } from '../time/index.js';
 import {
-  collectDailyTzOffsets,
-  extractHrvFromPrimaryEpisode,
-  extractOvernightBreathRate,
   getEpisodeWindow,
   getOvernightEpisodeAvgHr,
   meanValidRhr,
-  medianRecoverySpo2,
-  resolveRecoveryHrDipPct,
   resolveRestingHr,
   resolveSleepRegularityForDate,
 } from './dashboardHelpers.js';
+import { createNightlyVitals } from './nightlyVitals.js';
 import { localTimeToEpochSec } from './notifications.js';
 import { calculateRecovery, recoveryZoneForScore, type RecoveryResult } from './recovery.js';
 import { sleepRatingPoints } from './sleepRating.js';
@@ -46,7 +42,6 @@ import {
   strainFromTrimp,
   type StrainResult,
 } from './strain.js';
-import { calculateTravelStatus } from './travel.js';
 import { tuningFor } from './tuningRows.js';
 
 /** Days of history each date's running strain is worked out from, so Today and Trends agree. */
@@ -144,6 +139,7 @@ export function createCarryover(data: CarryoverData): Carryover {
   const { profile, timeZone, sleepByDate, primaryEpisodeByDate, hrByDate } = data;
   const baseNeed = profile.baseSleepNeedMin;
   const rested = restedState(baseNeed);
+  const vitals = createNightlyVitals(data);
   const memo = <T>(fn: (key: string) => T) => {
     const cache = new Map<string, T>();
     return (key: string): T => {
@@ -405,34 +401,18 @@ export function createCarryover(data: CarryoverData): Carryover {
   /** The morning score for a date with sleep, built from the same inputs as Today and Trends. */
   const scoreMorning = (date: string, lossPoints: number): RecoveryResult => {
     const sessions = sleepByDate.get(date) ?? [];
-    const baselineDates = buildDateList(shiftIsoDate(date, -1), 60);
-    const nights = baselineDates.map((d) => primaryEpisodeByDate.get(d));
-    const present = (v: number | null | undefined): v is number => v != null;
     const debt = priorSleepDebtMin(date);
     const consistency = scoredConsistency(
       resolveSleepRegularityForDate(date, primaryEpisodeByDate, timeZone),
     );
-    const episode = primaryEpisodeByDate.get(date);
-    const travel = calculateTravelStatus(
-      collectDailyTzOffsets([...baselineDates, date], sleepByDate, primaryEpisodeByDate, data.workouts),
-      date,
-    );
     return calculateRecovery({
-      hrvMs: extractHrvFromPrimaryEpisode(episode).avg,
-      restingHrBpm: dailyRhr(date),
+      ...vitals.recoveryVitalsFor(date),
       sleepScore: calculateRecoverySleepScore(
         sessions,
         baseNeed,
         debt,
         calculateSleepAnalysis(sessions, baseNeed, debt, 0, consistency, profile.age),
       ),
-      spo2Avg: medianRecoverySpo2(data.overnightSpo2For(date)),
-      baselineHrvValues: nights.map((ep) => extractHrvFromPrimaryEpisode(ep).avg).filter(present),
-      baselineRhrValues: rhrBaselineValues(date),
-      jetLagProtection: travel.active,
-      breathRate: extractOvernightBreathRate(episode),
-      baselineBreathRates: nights.map((ep) => extractOvernightBreathRate(ep)).filter(present),
-      hrDipPct: resolveRecoveryHrDipPct(episode, hrOf(shiftIsoDate(date, -1)), hrOf(date)),
       sleepLossPenalty: lossPoints,
       sleepRating: data.sleepRatings?.get(date),
       tuning: tuning(date),
@@ -476,9 +456,12 @@ export function createCarryover(data: CarryoverData): Carryover {
         rhrComponent: null,
         sleepComponent: null,
         breathComponent: null,
-        hrDipComponent: null,
+        sleepHrComponent: null,
         hrvDeltaPct: null,
         rhrDeltaBpm: null,
+        hrvZScore: null,
+        rhrZScore: null,
+        weights: {},
         spo2Penalty: 0,
         sleepLossPenalty: 0,
         sleepRatingAdjustment,

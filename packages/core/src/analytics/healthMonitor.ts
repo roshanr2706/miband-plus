@@ -1,4 +1,6 @@
-import { computeStats } from './recovery.js';
+import { checkBreathRate, isValidBreathRate } from './breathing.js';
+import { computeStats, MIN_BASELINE_NIGHTS } from './recovery.js';
+import { isValidSpo2, SPO2_LOW_FOR_ANYONE, spo2DropSeverity, usualOvernightSpo2 } from './spo2.js';
 import { round1, round2 } from './stats.js';
 
 export type HealthSignalKey = 'rhr' | 'hrv' | 'spo2' | 'breath_rate';
@@ -7,6 +9,7 @@ export type HealthMonitorStatus = 'normal' | 'watch' | 'alert' | 'calibrating';
 export type HealthMonitorReasonCode =
   | 'rhr_hrv_strain'
   | 'low_spo2'
+  | 'spo2_under_90'
   | 'rhr_spike'
   | 'hrv_drop'
   | 'breath_rate_elevated';
@@ -15,6 +18,7 @@ export interface HealthMonitorSignal {
   key: HealthSignalKey;
   severity: HealthSignalSeverity;
   value: number | null;
+  /** Baseline mean; for SpO2 the person's usual level (a median). */
   baselineMean: number | null;
   zScore: number | null;
   /** Signed delta vs. baseline (bpm for RHR, % for HRV, % pts for SpO2, br/min for breath_rate). */
@@ -33,6 +37,8 @@ export interface HealthMonitorInput {
   baselineBreathRateValues?: number[];
   /** When true (active cross-timezone adaptation), suppresses marginal RHR/HRV-only `watch` alerts while keeping all `alert` & SpO2/breath alerts. */
   jetLagProtection?: boolean;
+  /** The last recorded night before this one, for the two-night rule. */
+  previousNight?: HealthMonitorResult | null;
 }
 
 export interface HealthMonitorResult {
@@ -44,15 +50,22 @@ export interface HealthMonitorResult {
   recommendRest: boolean;
 }
 
-const MIN_BASELINE_DAYS = 7;
+/** A resting HR rise (bpm) that alerts on the first night; the median rise in Mishra 2020. */
+const RHR_RISE_ALERT_AT_ONCE_BPM = 7;
+
+/** That night something had moved from the usual. A level that is always under 90% has not. */
+const wasUnusual = (night: HealthMonitorResult | null | undefined): boolean =>
+  night != null &&
+  (night.status === 'watch' || night.status === 'alert') &&
+  night.reasonCodes.some((code) => code !== 'spo2_under_90');
 
 /**
- * Evaluates early physiological anomaly / illness radar signals from rolling 60-day
- * personal baselines (RHR, ln(HRV), overnight SpO2 median, and optional respiratory rate).
+ * Compares the night's resting HR, ln(HRV), SpO2 and breathing rate with the person's own usual
+ * over the last 60 days. It says how unusual the night was, not why: hard training, alcohol, heat,
+ * travel, stress and illness all look alike here.
  *
- * Designed to avoid false alarms during the first-week calibration period (requires >= 7
- * baseline days for Z-score deviations) while catching classic autonomic stress signatures
- * such as RHR >= +2 SD combined with ln(HRV) <= -1.5 SD or low overnight SpO2 (< 94%).
+ * Deviations are judged from `MIN_BASELINE_NIGHTS` nights on. `alert` needs two recorded nights in
+ * a row (Alavi 2022 also waited for two), or one with a large resting HR rise and a second signal.
  */
 export function calculateHealthMonitor(input: HealthMonitorInput): HealthMonitorResult {
   const validRhr = input.baselineRhrValues.filter(
@@ -60,12 +73,6 @@ export function calculateHealthMonitor(input: HealthMonitorInput): HealthMonitor
   );
   const validHrv = input.baselineHrvValues.filter(
     (v) => Number.isFinite(v) && v >= 5 && v <= 300,
-  );
-  const validSpo2Base = (input.baselineSpo2Values ?? []).filter(
-    (v) => Number.isFinite(v) && v >= 70 && v <= 100,
-  );
-  const validBreathBase = (input.baselineBreathRateValues ?? []).filter(
-    (v) => Number.isFinite(v) && v >= 6 && v <= 40,
   );
 
   // 1. Resting Heart Rate signal
@@ -85,7 +92,7 @@ export function calculateHealthMonitor(input: HealthMonitorInput): HealthMonitor
     input.restingHrBpm <= 130
   ) {
     rhrSignal.value = round1(input.restingHrBpm);
-    if (validRhr.length >= MIN_BASELINE_DAYS) {
+    if (validRhr.length >= MIN_BASELINE_NIGHTS) {
       const stats = computeStats(validRhr, 2.5);
       if (stats) {
         rhrCalibrated = true;
@@ -122,7 +129,7 @@ export function calculateHealthMonitor(input: HealthMonitorInput): HealthMonitor
     input.hrvMs <= 300
   ) {
     hrvSignal.value = round1(input.hrvMs);
-    if (validHrv.length >= MIN_BASELINE_DAYS) {
+    if (validHrv.length >= MIN_BASELINE_NIGHTS) {
       const lnStats = computeStats(
         validHrv.map((v) => Math.log(v)),
         0.12,
@@ -146,7 +153,7 @@ export function calculateHealthMonitor(input: HealthMonitorInput): HealthMonitor
     }
   }
 
-  // 3. Overnight SpO2 median signal (always active when >= 3 overnight readings exist)
+  // 3. Overnight SpO2 median signal, judged against the person's own usual level
   const spo2Signal: HealthMonitorSignal = {
     key: 'spo2',
     severity: 'no_data',
@@ -156,30 +163,20 @@ export function calculateHealthMonitor(input: HealthMonitorInput): HealthMonitor
     delta: null,
   };
   let spo2Evaluated = false;
-  if (
-    input.overnightSpo2Median != null &&
-    Number.isFinite(input.overnightSpo2Median) &&
-    input.overnightSpo2Median >= 70 &&
-    input.overnightSpo2Median <= 100
-  ) {
-    spo2Evaluated = true;
+  let spo2Under90 = false;
+  let spo2Dropped = false;
+  if (isValidSpo2(input.overnightSpo2Median)) {
     const val = round1(input.overnightSpo2Median);
+    const usual = usualOvernightSpo2(input.baselineSpo2Values ?? []);
+    const drop = spo2DropSeverity(val, usual);
+    spo2Under90 = val < SPO2_LOW_FOR_ANYONE;
+    spo2Dropped = drop !== 'normal';
+    spo2Evaluated = usual != null || spo2Under90;
     spo2Signal.value = val;
-    const spo2Stats =
-      validSpo2Base.length >= MIN_BASELINE_DAYS ? computeStats(validSpo2Base, 0.8) : null;
-    if (spo2Stats) {
-      spo2Signal.baselineMean = round1(spo2Stats.mean);
-      spo2Signal.delta = round1(val - spo2Stats.mean);
-      spo2Signal.zScore = round2((val - spo2Stats.mean) / spo2Stats.std);
-    }
-    const personalDropAlert =
-      spo2Stats != null && val <= spo2Stats.mean - 2.5 && val < 95.5;
-    if (val < 94 || personalDropAlert) {
-      spo2Signal.severity = 'alert';
-    } else if (val < 95) {
-      spo2Signal.severity = 'elevated';
-    } else {
-      spo2Signal.severity = 'normal';
+    spo2Signal.baselineMean = usual;
+    spo2Signal.delta = usual != null ? round1(val - usual) : null;
+    if (spo2Evaluated) {
+      spo2Signal.severity = drop === 'normal' && spo2Under90 ? 'elevated' : drop;
     }
   }
 
@@ -193,46 +190,23 @@ export function calculateHealthMonitor(input: HealthMonitorInput): HealthMonitor
     delta: null,
   };
   let breathEvaluated = false;
-  if (
-    input.breathRate != null &&
-    Number.isFinite(input.breathRate) &&
-    input.breathRate >= 6 &&
-    input.breathRate <= 40
-  ) {
+  if (isValidBreathRate(input.breathRate)) {
     breathEvaluated = true;
-    const val = round1(input.breathRate);
-    breathSignal.value = val;
-    const breathStats =
-      validBreathBase.length >= MIN_BASELINE_DAYS ? computeStats(validBreathBase, 1.0) : null;
-    if (breathStats) {
-      breathSignal.baselineMean = round1(breathStats.mean);
-      breathSignal.delta = round1(val - breathStats.mean);
-      breathSignal.zScore = round2((val - breathStats.mean) / breathStats.std);
-    }
-    const personalSpikeAlert =
-      breathStats != null &&
-      breathSignal.zScore != null &&
-      breathSignal.zScore >= 2.0 &&
-      val - breathStats.mean >= 2.0;
-    const personalElevated =
-      breathStats != null &&
-      breathSignal.zScore != null &&
-      breathSignal.zScore >= 1.5 &&
-      val - breathStats.mean >= 1.5;
-
-    if (val >= 21 || personalSpikeAlert) {
-      breathSignal.severity = 'alert';
-    } else if (val >= 20 || personalElevated) {
-      breathSignal.severity = 'elevated';
-    } else {
-      breathSignal.severity = 'normal';
-    }
+    const check = checkBreathRate(input.breathRate, input.baselineBreathRateValues ?? []);
+    breathSignal.value = round1(input.breathRate);
+    breathSignal.baselineMean = check.usual;
+    breathSignal.delta = check.delta;
+    breathSignal.zScore = check.zScore;
+    breathSignal.severity =
+      check.level === 'high' ? 'alert' : check.level === 'elevated' ? 'elevated' : 'normal';
   }
 
   const signals: HealthMonitorSignal[] = [rhrSignal, hrvSignal, spo2Signal, breathSignal];
   const flaggedSignals = signals.filter(
     (s) => s.severity === 'alert' || s.severity === 'elevated',
   );
+  // A steady level under 90 is shown, but only a drop from the usual says tonight is different.
+  const unusualCount = flaggedSignals.length - (spo2Under90 && !spo2Dropped ? 1 : 0);
   const alertSignals = signals.filter((s) => s.severity === 'alert');
 
   const rhrAlert = rhrSignal.severity === 'alert';
@@ -251,26 +225,28 @@ export function calculateHealthMonitor(input: HealthMonitorInput): HealthMonitor
     if (hrvAlert) reasonCodes.push('hrv_drop');
   }
   if (spo2Alert) reasonCodes.push('low_spo2');
+  if (spo2Under90) reasonCodes.push('spo2_under_90');
   if (breathAlert) reasonCodes.push('breath_rate_elevated');
 
-  const isAlert =
+  const isVeryUnusual =
     (rhrAlert && hrvAlert) ||
     spo2Alert ||
     alertSignals.length >= 2 ||
-    (rhrSignal.zScore != null && rhrSignal.zScore >= 2.5 && flaggedSignals.length >= 2);
+    (rhrSignal.zScore != null && rhrSignal.zScore >= 2.5 && unusualCount >= 2);
+  const alertsAtOnce = (rhrSignal.delta ?? 0) >= RHR_RISE_ALERT_AT_ONCE_BPM && unusualCount >= 2;
+  const isAlert = isVeryUnusual && (alertsAtOnce || wasUnusual(input.previousNight));
 
-  const isWatch =
-    !isAlert &&
-    (input.jetLagProtection
-      ? breathAlert ||
-        (rhrSignal.zScore != null && rhrSignal.zScore >= 2.5 && (rhrSignal.delta ?? 0) >= 6.0) ||
-        (hrvSignal.zScore != null && hrvSignal.zScore <= -2.5) ||
-        (rhrAlert && hrvFlagged) ||
-        (hrvAlert && rhrFlagged)
-      : (rhrFlagged && hrvFlagged) ||
-        rhrAlert ||
-        breathAlert ||
-        (hrvSignal.zScore != null && hrvSignal.zScore <= -2.0));
+  const isUnusual = input.jetLagProtection
+    ? breathAlert ||
+      (rhrSignal.zScore != null && rhrSignal.zScore >= 2.5 && (rhrSignal.delta ?? 0) >= 6.0) ||
+      (hrvSignal.zScore != null && hrvSignal.zScore <= -2.5) ||
+      (rhrAlert && hrvFlagged) ||
+      (hrvAlert && rhrFlagged)
+    : (rhrFlagged && hrvFlagged) ||
+      rhrAlert ||
+      breathAlert ||
+      (hrvSignal.zScore != null && hrvSignal.zScore <= -2.0);
+  const isWatch = !isAlert && (isVeryUnusual || isUnusual || spo2Under90);
 
   const hasAnyEvaluated = rhrCalibrated || hrvCalibrated || spo2Evaluated || breathEvaluated;
 

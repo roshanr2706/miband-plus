@@ -39,8 +39,11 @@ const noHrvDay = {
     notes: ['no_hrv'],
     mode: 'no_hrv',
     breathComponent: 70,
-    hrDipComponent: 81,
+    sleepHrBpm: 61,
+    sleepHrComponent: 78,
+    sleepHrBaseline: 62.3,
     breathBaseline: 14.1,
+    weights: { rhr: 0.3, sleepHr: 0.25, sleep: 0.3, breath: 0.15 },
   },
 } as unknown as DailyOverview;
 
@@ -59,27 +62,35 @@ async function withDemo(partial: DailyOverview): Promise<DailyOverview> {
 const strip = (html: string) => html.replace(/<!--.*?-->/g, '');
 
 describe('Recovery for bands without HRV (web)', () => {
-  it('breakdown shows Resting HR 45%, Sleep 30%, Breathing Rate 15%, HR Low Point 10%', () => {
+  it('breakdown shows each part with the share of the score that core gave it', () => {
     const t = copy.en;
     const html = strip(
       renderToString(createElement(RecoveryBreakdownCard, { lang: 'en', data: noHrvDay })),
     );
     expect(html).not.toContain(t.hrvContrib);
     expect(html).toContain(t.breathContrib);
-    expect(html).toContain(t.hrDipContrib);
-    for (const w of ['45%', '30%', '15%', '10%']) expect(html).toContain(w);
-    expect(html).toContain('35% into the night');
+    expect(html).toContain(t.sleepHrContrib);
+    for (const w of ['30%', '25%', '15%']) expect(html).toContain(w);
+    expect(html).toContain('61 bpm');
+    expect(html).toContain('62.3 bpm');
+    expect(html).not.toContain('into the night');
   });
 
-  it('renormalizes when breathing rate is missing (Resting HR 53%, Sleep 35%, HR Low Point 12%)', () => {
+  it('shows a reading whose baseline is too short as calibrating, without a number or a share', () => {
     const day = {
       ...noHrvDay,
-      recovery: { ...noHrvDay.recovery, breathComponent: null },
+      recovery: {
+        ...noHrvDay.recovery,
+        breathComponent: null,
+        breathBaseline: null,
+        weights: { rhr: 0.353, sleepHr: 0.294, sleep: 0.353 },
+      },
     } as DailyOverview;
     const html = strip(
       renderToString(createElement(RecoveryBreakdownCard, { lang: 'en', data: day })),
     );
-    for (const w of ['53%', '35%', '12%']) expect(html).toContain(w);
+    for (const w of ['35%', '29%']) expect(html).toContain(w);
+    expect(html).toContain(copy.en.healthCalibratingShort);
   });
 
   it('replaces the HRV tile with breathing rate on Today', async () => {
@@ -103,7 +114,7 @@ describe('Recovery for bands without HRV (web)', () => {
     for (const { code } of SUPPORTED_LANGUAGES) {
       for (const key of [
         'breathContrib',
-        'hrDipContrib',
+        'sleepHrContrib',
         'hrDipIntoNight',
       ] as const) {
         expect(copy[code][key].length).toBeGreaterThan(0);

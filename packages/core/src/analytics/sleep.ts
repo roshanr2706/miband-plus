@@ -2,7 +2,7 @@ import { dedupeSleepRecords, mergedIntervalSec } from '../domain/dedupe.js';
 import type { HeartRateSample } from '../domain/types.js';
 import type { StoredSleepRow } from '../storage/types.js';
 import { getLocalMinutesWithOffset, isValidTzOffsetMin } from '../time/index.js';
-import { computeStats } from './recovery.js';
+import { checkBreathRate, usualBreathStats } from './breathing.js';
 import { median } from './stats.js';
 
 export type BreathStatus = 'normal' | 'elevated' | 'low' | 'watch';
@@ -308,43 +308,27 @@ function extractEpisodeBreathMetrics(episode: StoredSleepRow[]): {
   return { breathRate, breathQuality };
 }
 
-/**
- * Evaluates overnight breathing rate & quality against normal adult bounds (12–20 br/min)
- * and optional 60-day personal respiratory baseline.
- */
+/** Status of the night's breathing: the rate as in `checkBreathRate`, plus the band's quality. */
 export function evaluateBreathStatus(
   breathRate: number | null,
   breathQuality: number | null,
   baselineBreathRates: number[] = [],
 ): { breathRateBaseline: number | null; breathStatus: BreathStatus | null } {
-  const validBase = baselineBreathRates.filter((v) => Number.isFinite(v) && v >= 6 && v <= 40);
-  const stats = validBase.length >= 3 ? computeStats(validBase, 1.0) : null;
-  const breathRateBaseline = stats ? Math.round(stats.mean * 10) / 10 : null;
-
+  const usual = usualBreathStats(baselineBreathRates);
+  const breathRateBaseline = usual ? Math.round(usual.mean * 10) / 10 : null;
   if (breathRate == null && breathQuality == null) {
     return { breathRateBaseline, breathStatus: null };
   }
-  if (breathRate != null && breathRate < 10) {
-    return { breathRateBaseline, breathStatus: 'low' };
-  }
-  const z =
-    breathRate != null && stats && validBase.length >= 7
-      ? (breathRate - stats.mean) / stats.std
-      : null;
-  if (
-    breathRate != null &&
-    (breathRate >= 21 || (z != null && z >= 2.0 && stats != null && breathRate - stats.mean >= 2.0))
-  ) {
-    return { breathRateBaseline, breathStatus: 'elevated' };
-  }
-  if (
-    (breathQuality != null && breathQuality < 70) ||
-    (breathRate != null &&
-      (breathRate >= 20 || (z != null && z >= 1.5 && stats != null && breathRate - stats.mean >= 1.5)))
-  ) {
-    return { breathRateBaseline, breathStatus: 'watch' };
-  }
-  return { breathRateBaseline, breathStatus: 'normal' };
+  const level = breathRate != null ? checkBreathRate(breathRate, baselineBreathRates).level : null;
+  const breathStatus: BreathStatus =
+    level === 'low'
+      ? 'low'
+      : level === 'high'
+        ? 'elevated'
+        : level === 'elevated' || (breathQuality != null && breathQuality < 70)
+          ? 'watch'
+          : 'normal';
+  return { breathRateBaseline, breathStatus };
 }
 
 function circularMeanMin(minutesList: number[]): number {
@@ -461,14 +445,12 @@ export function calculateSleepRegularity(
 }
 
 /**
- * Evaluates overnight heart-rate dip timing within the primary overnight sleep window.
+ * Finds when heart rate was lowest within the primary overnight sleep window.
  * Smooths samples into 15-minute bins to ignore single-sample optical PPG dips, requiring
  * >= 12 valid samples across >= 4 bins covering at least 50% of the sleep span.
  *
- * Physiological interpretation:
- *  - `early` (nadir <= 50% of night): rapid parasympathetic dominance / restorative hammock curve.
- *  - `mid` (51–75% of night): typical overnight HR stabilization.
- *  - `late` (> 75% of night): delayed HR recovery (often seen after late meals, alcohol, or evening strain).
+ * Shown as a plain fact and in no score: no study was found that ties the timing of the low point
+ * to recovery. `status` is `early` up to 50% of the night, `mid` up to 75% and `late` after that.
  */
 export function calculateOvernightHrDip(
   hrSamples: HeartRateSample[],

@@ -27,6 +27,7 @@ export const TravelAndHealthBanners = memo(function TravelAndHealthBanners({
   const healthReasonMap: Record<HealthMonitorReasonCode, string> = {
     rhr_hrv_strain: t.healthReasonRhrHrv,
     low_spo2: t.healthReasonLowSpo2,
+    spo2_under_90: t.healthReasonSpo2Under90,
     rhr_spike: t.healthReasonRhrSpike,
     hrv_drop: t.healthReasonHrvDrop,
     breath_rate_elevated: t.healthReasonBreathElevated,

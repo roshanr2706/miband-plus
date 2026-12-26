@@ -501,16 +501,26 @@ describe('Timezone Normalization, Local Attribution & Cross-Timezone Travel Prot
     expect(arrivalStatus.originOffsetMin).toBe(480);
     expect(arrivalStatus.currentOffsetMin).toBe(-480);
     expect(arrivalStatus.daysSinceArrival).toBe(1);
-    expect(arrivalStatus.estimatedAdaptationDays).toBe(7);
-    expect(arrivalStatus.remainingAdaptationDays).toBe(6);
+    expect(arrivalStatus.estimatedAdaptationDays).toBe(8);
+    expect(arrivalStatus.remainingAdaptationDays).toBe(7);
 
-    // Day 7 after arrival (2026-12-11) -> fully adapted, inactive!
+    // Day 7 is the last one, day 8 after arrival (2026-12-12) -> fully adapted, inactive!
     const adaptedHistory = [
       ...tpeToLa,
       { date: '2026-12-10', tzOffsetMin: -480 },
       { date: '2026-12-11', tzOffsetMin: -480 },
+      { date: '2026-12-12', tzOffsetMin: -480 },
     ];
-    expect(calculateTravelStatus(adaptedHistory, '2026-12-11').active).toBe(false);
+    expect(calculateTravelStatus(adaptedHistory, '2026-12-11').remainingAdaptationDays).toBe(1);
+    expect(calculateTravelStatus(adaptedHistory, '2026-12-12').active).toBe(false);
+
+    // 11 h east would take 11 days at an hour a day: it stops at 10. 12 h counts as west, 8 days.
+    const daysFor = (tzOffsetMin: number) =>
+      calculateTravelStatus(
+        [1, 2, 3].map((d) => ({ date: `2026-12-0${d}`, tzOffsetMin: d < 3 ? 0 : tzOffsetMin })),
+        '2026-12-03',
+      ).estimatedAdaptationDays;
+    expect([180, 360, 540, 660, -180, -660].map(daysFor)).toEqual([3, 6, 9, 10, 2, 8]);
 
     // 2. LA -> Taipei: westward 8h -> ceil(8 / 1.5) = 6 days
     const laToTpe = [
@@ -666,7 +676,7 @@ describe('Timezone Normalization, Local Attribution & Cross-Timezone Travel Prot
     expect(marginalWatchNormal.status).toBe('watch');
     expect(marginalWatchProtected.status).toBe('normal');
 
-    // ...but severe multi-signal RHR+HRV illness OR low SpO2 STILL alerts immediately!
+    // ...but severe multi-signal RHR+HRV illness STILL alerts immediately, and low SpO2 is still shown
     const severeAlertProtected = calculateHealthMonitor({
       hrvMs: 44,
       restingHrBpm: 60,
@@ -683,9 +693,10 @@ describe('Timezone Normalization, Local Attribution & Cross-Timezone Travel Prot
       overnightSpo2Median: 92.5,
       baselineHrvValues: baseHrv,
       baselineRhrValues: baseRhr,
+      baselineSpo2Values: Array(20).fill(96),
       jetLagProtection: true,
     });
-    expect(lowSpo2Protected.status).toBe('alert');
+    expect(lowSpo2Protected.status).toBe('watch');
 
     // Elevated respiratory rate watch is ALSO preserved during travel
     const breathWatchProtected = calculateHealthMonitor({

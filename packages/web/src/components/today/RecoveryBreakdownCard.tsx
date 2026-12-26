@@ -14,36 +14,18 @@ export const RecoveryBreakdownCard = memo(function RecoveryBreakdownCard({
 }: RecoveryBreakdownCardProps) {
   const t = useCopy(lang);
 
-  // Mirror packages/core/src/analytics/recovery.ts asymmetric warm-up weighting:
-  // when one physiological baseline is established (>= 3d) and the other is still < 3d,
-  // omit the unestablished placeholder from active weights so percentages match the gauge.
-  const hrvEstablished =
-    data.recovery.hrvComponent != null && (data.recovery.hrvBaseline?.count ?? 0) >= 3;
-  const rhrEstablished =
-    data.recovery.rhrComponent != null && (data.recovery.rhrBaseline?.count ?? 0) >= 3;
-  const includeHrvWeight =
-    data.recovery.hrvComponent != null && (hrvEstablished || !rhrEstablished);
-  const includeRhrWeight =
-    data.recovery.rhrComponent != null && (rhrEstablished || !hrvEstablished);
-
-  // Bands that do not record HRV use the no-HRV formula (core `NO_HRV_RECOVERY_WEIGHTS`):
-  // Resting HR 45%, Sleep 30%, Breathing Rate 15%, HR Low Point 10%, renormalized over the
-  // components available tonight.
-  const noHrvBand = data.recovery.mode === 'no_hrv';
-
+  const weights = data.recovery.weights ?? {};
   const hrvRows = [
     {
-      key: 'hrv',
+      key: 'hrv' as const,
       label: t.hrvContrib,
       value: data.recovery.hrvComponent,
-      includedInScore: includeHrvWeight,
-      rawWeight: 0.45,
-      color: 'bg-emerald-500 dark:bg-emerald-400',
+      hasReading: data.hrvMs != null,
       detail:
         data.hrvMs != null ? (
           <>
             <span className="font-medium text-zinc-700 dark:text-zinc-200">{data.hrvMs} ms</span>
-            {data.recovery.hrvBaseline ? (
+            {data.recovery.hrvComponent != null && data.recovery.hrvBaseline ? (
               <>
                 {' '}
                 vs {t.baselineShort} {data.recovery.hrvBaseline.mean} ms
@@ -65,19 +47,17 @@ export const RecoveryBreakdownCard = memo(function RecoveryBreakdownCard({
         ) : null,
     },
     {
-      key: 'rhr',
+      key: 'rhr' as const,
       label: t.rhrContrib,
       value: data.recovery.rhrComponent,
-      includedInScore: includeRhrWeight,
-      rawWeight: 0.3,
-      color: 'bg-rose-500 dark:bg-rose-400',
+      hasReading: data.restingHrBpm != null,
       detail:
         data.restingHrBpm != null ? (
           <>
             <span className="font-medium text-zinc-700 dark:text-zinc-200">
               {data.restingHrBpm} bpm
             </span>
-            {data.recovery.rhrBaseline ? (
+            {data.recovery.rhrComponent != null && data.recovery.rhrBaseline ? (
               <>
                 {' '}
                 vs {t.baselineShort} {data.recovery.rhrBaseline.mean} bpm
@@ -99,12 +79,10 @@ export const RecoveryBreakdownCard = memo(function RecoveryBreakdownCard({
         ) : null,
     },
     {
-      key: 'sleep',
+      key: 'sleep' as const,
       label: t.sleepContrib,
       value: data.recovery.sleepComponent,
-      includedInScore: data.recovery.sleepComponent != null,
-      rawWeight: 0.25,
-      color: 'bg-indigo-500 dark:bg-indigo-400',
+      hasReading: false,
       detail:
         data.sleep.durationMin > 0 ? (
           <>
@@ -122,15 +100,33 @@ export const RecoveryBreakdownCard = memo(function RecoveryBreakdownCard({
 
   const [, rhrRow, sleepRow] = hrvRows;
   const noHrvRows = [
-    { ...rhrRow, includedInScore: data.recovery.rhrComponent != null, rawWeight: 0.45 },
-    { ...sleepRow, rawWeight: 0.3 },
+    rhrRow,
     {
-      key: 'breath',
+      key: 'sleepHr' as const,
+      label: t.sleepHrContrib,
+      value: data.recovery.sleepHrComponent ?? null,
+      hasReading: data.recovery.sleepHrBpm != null,
+      detail:
+        data.recovery.sleepHrBpm != null ? (
+          <>
+            <span className="font-medium text-zinc-700 dark:text-zinc-200">
+              {data.recovery.sleepHrBpm} bpm
+            </span>
+            {data.recovery.sleepHrBaseline != null && (
+              <>
+                {' '}
+                vs {t.baselineShort} {data.recovery.sleepHrBaseline} bpm
+              </>
+            )}
+          </>
+        ) : null,
+    },
+    sleepRow,
+    {
+      key: 'breath' as const,
       label: t.breathContrib,
       value: data.recovery.breathComponent ?? null,
-      includedInScore: data.recovery.breathComponent != null,
-      rawWeight: 0.15,
-      color: 'bg-sky-500 dark:bg-sky-400',
+      hasReading: data.sleep.breathRate != null,
       detail:
         data.sleep.breathRate != null ? (
           <>
@@ -146,31 +142,13 @@ export const RecoveryBreakdownCard = memo(function RecoveryBreakdownCard({
           </>
         ) : null,
     },
-    {
-      key: 'hrDip',
-      label: t.hrDipContrib,
-      value: data.recovery.hrDipComponent ?? null,
-      includedInScore: data.recovery.hrDipComponent != null,
-      rawWeight: 0.1,
-      color: 'bg-violet-500 dark:bg-violet-400',
-      detail:
-        data.sleep.hrDip != null ? (
-          <>
-            <span className="font-medium text-zinc-700 dark:text-zinc-200">
-              {data.sleep.hrDip.nadirBpm} bpm
-            </span>{' '}
-            {t.hrDipIntoNight.replace('{pct}', String(data.sleep.hrDip.nadirPct))}
-          </>
-        ) : null,
-    },
   ];
   // A night without HRV (sync gap or a band that skipped it) drops the HRV row instead of a blank.
   const hasHrvTonight = data.hrvMs != null || data.recovery.hrvComponent != null;
-  const rawRows = noHrvBand ? noHrvRows : hrvRows.filter((r) => r.key !== 'hrv' || hasHrvTonight);
-  const activeWeightSum = rawRows.reduce(
-    (sum, r) => sum + (r.includedInScore ? r.rawWeight : 0),
-    0,
-  );
+  const rows =
+    data.recovery.mode === 'no_hrv'
+      ? noHrvRows
+      : hrvRows.filter((r) => r.key !== 'hrv' || hasHrvTonight);
 
   return (
     <Card className="flex h-full flex-col justify-between">
@@ -179,11 +157,9 @@ export const RecoveryBreakdownCard = memo(function RecoveryBreakdownCard({
           <span>{t.recoveryBreakdown}</span>
         </h3>
         <div className="mt-3.5 space-y-3.5">
-          {rawRows.map((row) => {
-            const weightPct =
-              row.includedInScore && activeWeightSum > 0
-                ? Math.round((row.rawWeight / activeWeightSum) * 100)
-                : null;
+          {rows.map((row) => {
+            const weight = weights[row.key];
+            const weightPct = weight != null ? Math.round(weight * 100) : null;
             return (
               <div key={row.key} className="flex flex-col gap-2 rounded-xl bg-surface-mid px-3 py-2.5">
                 <div className="flex items-baseline justify-between gap-2">
@@ -207,7 +183,11 @@ export const RecoveryBreakdownCard = memo(function RecoveryBreakdownCard({
                           : 'text-stress-amber'
                     }`}
                   >
-                    {row.value != null ? `${row.value}%` : '—'}
+                    {row.value != null
+                      ? `${row.value}%`
+                      : row.hasReading
+                        ? t.healthCalibratingShort
+                        : '—'}
                   </span>
                 </div>
                 {/* Impact bar (collage): grows from the centre, right/green above 50, left/amber below. */}

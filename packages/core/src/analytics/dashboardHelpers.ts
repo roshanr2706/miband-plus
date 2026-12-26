@@ -24,9 +24,13 @@ import type { DailySummary } from './dailySummary.js';
 import { calculateHrEnergy, type MovementData, type SleepInterval } from './energy.js';
 import { type CardioFitnessResult, evaluateWorkoutVo2Detailed } from './fitness.js';
 import type { HealthMonitorResult } from './healthMonitor.js';
-import type { HrvStatusResult, RecoveryResult } from './recovery.js';
 import {
-  calculateOvernightHrDip,
+  computeStats,
+  type HrvStatusResult,
+  MIN_STD_RHR_BPM,
+  type RecoveryResult,
+} from './recovery.js';
+import {
   calculateSleepRegularity,
   clipOverlappingDurationMin,
   groupSleepEpisodes,
@@ -215,7 +219,7 @@ export interface DailySnapshot {
   hrSummaries: Map<string, DayHrSummary>;
   spo2Map: Map<string, number[]>;
   overnightSpo2Vals: number[];
-  /** When timestamped SpO2 is available, maps each baseline date to its overnight sleep-window SpO2 values. */
+  /** SpO2 readings during the main sleep of each earlier night a baseline needs. */
   baselineOvernightSpo2ByDate?: Map<string, number[]>;
   todayStressSamples: StressSample[];
   stepsMap: Map<string, number>;
@@ -554,6 +558,15 @@ export function meanValidRhr(vals: number[]): number | null {
   return Math.round((valid.reduce((a, b) => a + b, 0) / valid.length) * 10) / 10;
 }
 
+/** Usual resting HR (bpm): the 60-day baseline mean over nights from every source, or null. */
+export function usualRestingHrBpm(vals: number[]): number | null {
+  const stats = computeStats(
+    vals.filter((v) => Number.isFinite(v) && v >= 30 && v <= 130),
+    MIN_STD_RHR_BPM,
+  );
+  return stats ? Math.round(stats.mean * 10) / 10 : null;
+}
+
 /** Mean SpO2 (%) rounded to 0.1; null for an empty list. */
 export function averageSpo2(vals: number[]): number | null {
   if (vals.length === 0) return null;
@@ -677,8 +690,11 @@ export function resolveDetectedActivitiesForDate(params: {
   };
 }
 
+/** Where a night's resting HR came from. The three run at different levels for the same person. */
+export type RestingHrSource = 'band' | 'steady' | 'average';
+
 /**
- * Resting HR (bpm) for `date`, first available of:
+ * Resting HR (bpm) for `date` with its source, first available of:
  * 1. the band's own resting HR for that date;
  * 2. the night's stored sleep resting HR (lowest steady 15-minute stretch, `getOvernightEpisodeRestHr`);
  * 3. the night's average sleeping HR (bands whose HR is too sparse for 2).
@@ -687,22 +703,31 @@ export function resolveDetectedActivitiesForDate(params: {
  * of a day spent awake sit well above a sleeping resting HR, so they would show as a sudden rise
  * and lift the 60-day baseline. Strain and calories use that baseline on such a date.
  */
+export function resolveRestingHrReading(
+  date: string,
+  explicitRhrMap: Map<string, number>,
+  sessions: StoredSleepRow[],
+): { bpm: number; source: RestingHrSource } | null {
+  const explicit = explicitRhrMap.get(date);
+  if (isValidPhysiologicalRhr(explicit)) return { bpm: explicit, source: 'band' };
+  // Band sends no resting HR: lowest steady 15-minute stretch of the night's sleeping HR.
+  const sleepRestHr = getOvernightEpisodeRestHr(sessions);
+  if (isValidPhysiologicalRhr(sleepRestHr)) return { bpm: sleepRestHr, source: 'steady' };
+  // Pick the longest sleep episode (including split nights) with valid average HR.
+  const overnightHr = getOvernightEpisodeAvgHr(sessions);
+  if (isValidPhysiologicalRhr(overnightHr)) {
+    return { bpm: overnightHr, source: 'average' };
+  }
+  return null;
+}
+
+/** The value of `resolveRestingHrReading` alone, for uses where the source makes no difference. */
 export function resolveRestingHr(
   date: string,
   explicitRhrMap: Map<string, number>,
   sessions: StoredSleepRow[],
 ): number | null {
-  const explicit = explicitRhrMap.get(date);
-  if (isValidPhysiologicalRhr(explicit)) return explicit;
-  // Band sends no resting HR: lowest steady 15-minute stretch of the night's sleeping HR.
-  const sleepRestHr = getOvernightEpisodeRestHr(sessions);
-  if (isValidPhysiologicalRhr(sleepRestHr)) return sleepRestHr;
-  // Pick the longest sleep episode (including split nights) with valid average HR.
-  const overnightHr = getOvernightEpisodeAvgHr(sessions);
-  if (isValidPhysiologicalRhr(overnightHr)) {
-    return overnightHr;
-  }
-  return null;
+  return resolveRestingHrReading(date, explicitRhrMap, sessions)?.bpm ?? null;
 }
 
 /** The 20th percentile of heart rate while awake, or null with less than 4 hours of readings. */
@@ -941,21 +966,6 @@ export function collectDailyTzOffsets(
     }
   }
   return out;
-}
-
-/**
- * Heart-rate low point timing (% of the night) used by the no-HRV recovery formula. Uses the
- * primary overnight episode only, with the previous day's and the day's HR so a night that
- * starts before midnight is covered. Shared by Today and Trends so both score it the same.
- */
-export function resolveRecoveryHrDipPct(
-  primaryEpisode: StoredSleepRow[] | null | undefined,
-  prevDayHr: HeartRateSample[],
-  dayHr: HeartRateSample[],
-): number | null {
-  if (!primaryEpisode || primaryEpisode.length === 0) return null;
-  const win = getEpisodeWindow(primaryEpisode);
-  return calculateOvernightHrDip([...prevDayHr, ...dayHr], win.startTime, win.endTime)?.nadirPct ?? null;
 }
 
 /**

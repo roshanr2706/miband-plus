@@ -120,21 +120,15 @@ export const SleepStagesCard = memo(function SleepStagesCard({
   }
   if (sleep.hrDip != null) {
     const dip = sleep.hrDip;
-    const dipSub =
-      dip.status === 'early'
-        ? t.hrDipEarly
-        : dip.status === 'mid'
-          ? t.hrDipMid
-          : t.hrDipLate;
     tiles.push({
       key: 'hr_dip',
       label: t.hrDipLabel,
       value: `${dip.nadirBpm} bpm`,
-      sub: dipSub,
+      sub: t.hrDipIntoNight.replace('{pct}', String(dip.nadirPct)),
       tip: t.tipHrDipDetail
         .replace('{pct}', String(dip.nadirPct))
         .replace('{bpm}', String(dip.nadirBpm)),
-      tone: dip.status === 'early' ? 'emerald' : dip.status === 'late' ? 'amber' : 'neutral',
+      tone: 'neutral',
     });
   }
 

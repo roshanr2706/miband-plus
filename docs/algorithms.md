@@ -28,7 +28,7 @@ All calculations live in `packages/core/src/analytics/`. They are pure functions
 
 - Mean and sample standard deviation (SD) of the previous 60 days, never including today.
 - With 7 or more values, the list is first Winsorized: values further than 3 robust SDs from the median are pulled in to that limit. The robust SD is `1.4826 × median absolute deviation`, the factor that makes it match the SD of normally distributed data. One fever or loose-strap night therefore cannot widen the SD for weeks and hide real fatigue.
-- The SD never falls below a floor per metric (HRV 5 ms, ln HRV 0.12, resting HR 2.5 bpm, breathing 1.0 breaths/min, SpO2 0.8 %), so a very steady person's tiny night-to-night changes do not turn into big Z-scores.
+- The SD never falls below a floor per metric (HRV 5 ms, ln HRV 0.12, resting and sleeping HR 2.5 bpm, breathing 0.7 breaths/min in Recovery and 1.0 in the health monitor), so a very steady person's tiny night-to-night changes do not turn into big Z-scores.
 
 **Z-scores** are `(today − baseline mean) / baseline SD`. HRV is compared in log space (ln RMSSD, the Plews and Buchheit method) because HRV is skewed; its "percent from baseline" uses the geometric mean `exp(mean(ln HRV))` so it always has the same sign as the Z-score.
 
@@ -53,6 +53,8 @@ For each date, the first available of:
 3. The night's duration-weighted average sleeping heart rate (main sleep only).
 
 Values outside 30–130 bpm are ignored everywhere.
+
+The three run at different levels for the same person, so each value keeps its source. Recovery and the health monitor compare a night only with nights from its own source. Strain, stress, calories and fitness use all of them.
 
 A date with no sleep has no resting heart rate. The lowest readings of a day spent awake are well above a sleeping resting heart rate, so using them would look like a sudden rise and would lift the 60-day baseline. Strain, stress and calories use the 60-day average on such a date. Today shows the last recorded value with its date (`lastRestingHr`).
 
@@ -177,8 +179,8 @@ Circular SDs treat 23:50 and 00:10 as 20 minutes apart. Each night is read in th
 
 ### Other sleep values
 
-- **Breathing rate**: normal adult range 12–20 breaths/min, also compared with the 60-day personal baseline.
-- **Overnight heart-rate low point** (`calculateOvernightHrDip`): where the night's lowest 15-minute heart rate falls, as a share of the night. Early (first 50 %) is typical of a restful night; late (after 75 %) often follows late meals, alcohol or evening training.
+- **Breathing rate** (`checkBreathRate` in `breathing.ts`): compared with your own usual once 7 earlier nights have one; "watch" and "high" use the same limits as the [health monitor](#health-monitor). Under 10 breaths/min is "low" when it is also at least 1.5 under your usual. Until 7 nights, 10, 20 and 21 are the limits for everyone.
+- **Overnight heart-rate low point** (`calculateOvernightHrDip`): where the night's lowest 15-minute heart rate falls, as a share of the night. Shown as a plain fact and in no score.
 
 ## Recovery
 
@@ -188,8 +190,8 @@ Circular SDs treat 23:50 and 00:10 as 20 minutes apart. Each night is read in th
 
 | Component | Weight |
 | --- | --- |
-| Overnight ln HRV Z-score | 45 % |
-| Resting HR Z-score (lower is better) | 30 % |
+| Overnight ln HRV Z-score | 37.5 % |
+| Resting HR Z-score (lower is better) | 37.5 % |
 | Sleep score for Recovery | 25 % |
 
 Each Z-score becomes a 5–100 sub-score centered on 70 at baseline:
@@ -199,12 +201,13 @@ z ≥ 0: 70 + 15 × z   (z capped at +2.0 → 100)
 z < 0: 70 + 26 × z   (z capped at −2.5 → 5)
 ```
 
-The steeper negative slope makes real illness or fatigue reach the red zone reliably.
+The steeper negative slope makes real illness or fatigue reach the red zone reliably. The mapping is this app's own choice.
 
-- With fewer than 3 prior nights in a baseline, its component sits at 70 instead of swinging on a baseline that is mostly noise.
-- While one baseline is established (3 or more nights) and the other is not, the unestablished one is left out of the average, so a placeholder 70 cannot dilute a real signal.
-- During jet-lag adaptation, negative HRV and resting-HR Z-scores are multiplied by 0.65.
-- Missing components drop out and the remaining weights are rescaled to 100 %.
+- **Baseline**: the 60 nights before, never the night itself (Quer et al. 2021 used up to 60 days). A component counts once its baseline has 7 nights. For over 80 % of people a usual resting HR was settled after seven nights (Alavi et al. 2022, PMC8799466).
+- **Resting HR**: compared only with nights whose value came from the same [source](#resting-heart-rate). The band's own value and the average over the night can differ by 10 bpm for the same person, and mixing them looked like a jump. After a lasting change of source, a new baseline builds up over 7 nights and resting HR is left out until then.
+- During jet-lag adaptation, HRV and resting-HR Z-scores that count against you are multiplied by 0.65.
+- Missing components drop out and the remaining weights are rescaled to 100 %. `calculateRecovery` returns the share each one got, and takes other weights if a caller passes them.
+- **Why these weights**: no study gives weights, and no band maker has published its own (Doherty et al. 2025). HRV and resting HR count the same because studies disagree on which one says more: resting HR for illness and alcohol (Altini and Plews 2021, PMC8659706) and training overload (Nuuttila et al. 2024, PMC11541970), HRV for how people say they feel (Flatt et al. 2018, PMC6162498).
 
 ### Bands without HRV
 
@@ -212,21 +215,35 @@ Used when there is no HRV tonight and none in the baseline, for example on a Xia
 
 | Component | Weight |
 | --- | --- |
-| Resting HR Z-score | 45 % |
+| Resting HR Z-score (lower is better) | 30 % |
+| Average sleeping HR Z-score (lower is better) | 25 % |
 | Sleep score for Recovery | 30 % |
-| Breathing rate Z-score (lower is better; needs 3 prior nights) | 15 % |
-| Heart-rate low point timing | 10 % |
+| Breathing rate Z-score (lower is better) | 15 % |
 
-Timing sub-score: 85 when the low point falls in the first 40 % of the night, then 0.75 points lower per percentage point later, down to 40.
+- **Average sleeping HR** is the mean over the main sleep, against your own 60 nights. After training overload it rose along with slower running times (Nuuttila et al. 2024), and it rose by 1.4 to 8.7 bpm with low to high alcohol intake (Pietilä et al. 2018, PMC5878366). It shares the heart part of the score with resting HR; the split is this app's own choice.
+- **Breathing rate** uses an SD of at least 0.7 breaths/min: people's nights differ by 0.51 ± 0.20 (Miller et al. 2020, PMC7728254).
+- The time of the heart-rate low point used to count for 10 %. It was removed: no study was found that ties it to recovery, and in over 25,000 nights it hardly followed heart rate level (Fudolig et al. 2024).
 
 ### Final score and zone
 
-- **SpO2 penalty**: if the overnight SpO2 average is under 94 %, subtract `min(15, (94 − SpO2) × 5)`.
+- **SpO2 penalty**: see [Usual SpO2](#usual-spo2).
 - **Lost sleep**: subtract up to 45 points for sleep lost over the past weeks (see [Lost sleep](#lost-sleep)).
 - **Your own rating**: add −8, −4, 0, +2 or +4 for how you say you feel (see [How you feel](#how-you-feel)).
 - **What was learned from your answers**: up to 8 points either way, off until it has proved itself (see [Learning from your answers](#learning-from-your-answers)).
-- **Zone**: 67 or more is green, 34–66 yellow, below 34 red. The zone is "calibrating" until a baseline has 3 nights.
-- **Calibrating label**: shown until 7 nights of history.
+- **Zone**: 67 or more is green, 34–66 yellow, below 34 red. The cut-offs split the scale in thirds and are this app's own choice.
+- **Calibrating**: until one baseline has 7 nights there is nothing to compare with, so there is no score and Recovery reads "calibrating". The label stays until the baselines in use have 14 nights (this app's own choice).
+
+### Usual SpO2
+
+`spo2.ts`, used by Recovery and the health monitor. A night's value is the median of 3 or more readings during the main sleep. **Usual** is the median of those values over the previous 60 days, once there are 14 nights.
+
+```
+usual known, tonight under 94 %:  points off = min(15, max(0, 5 × (usual − 2 − tonight)))
+usual not known yet:              points off = min(15, max(0, 5 × (90 − tonight)))
+```
+
+- Why not one cut-off for everyone: the average night in 33,080 watch users was 95.4 ± 1.5 % (https://www.nature.com/articles/s41746-023-00851-6), readings run lower with age (95.1 ± 2.0 over 60, https://pubmed.ncbi.nlm.nih.gov/8989066/) and at altitude (86.9 % at 2,761 m, PMC8035920), and wrist sensors can be 2 to 4 points off (PMC10674783). Someone who always sleeps at 92 % loses nothing; someone who usually sleeps at 96 % still loses 5 points at 93 %.
+- The 14 nights, the 2 points of slack, 5 points per % and the limit of 15 are this app's own choice. No study links wrist SpO2 to next-day recovery, and no accuracy study was found for Xiaomi bands.
 
 ### Lost sleep
 
@@ -309,7 +326,7 @@ References: [1] Rajdev et al. 2013, J Theor Biol. [2] Ramakrishnan et al. 2016, 
 - **Feeling good is not enough to raise the score.** A day where you feel better than the score only counts when daytime and overnight resting heart rate are no more than 1 SD above your median of the 28 days before. Daytime resting heart rate is the 20th percentile while awake. Feeling worse always counts.
 - **The fit is least squares pulled towards no change**, so a few answers, or noisy ones, move it little.
 - **It stays off until it has proved itself**: 21 answers, answers that rise and fall with the score (so the same answer every day teaches nothing), and at least 5 % less error than the plain score when each answer is predicted from only the ones before it. It switches off again when it stops helping.
-- **A learned bonus is held back** while points are taken off for lost sleep or low SpO₂, or when resting heart rate, HRV or breathing is 1 SD worse than usual.
+- **A learned bonus is held back** while points are taken off for lost sleep or low SpO₂, or when resting heart rate, sleeping heart rate, HRV or breathing is 1 SD worse than usual.
 - **Past scores do not change.** Each day's numbers are worked out once, from earlier days only, and stored. Reset learning on the Recovery tab forgets earlier answers from the next day on.
 - In a simulation of 300 people for 120 days each, people whose answers already agreed with the score had learning switched on 4 % of the time, with a mean error of 0.1 points. A score 8 points too kind was corrected to 2.4 points off. One 8 points too harsh was corrected less, to 6.9, because raising the score needs more proof.
 - The limits, the scores each answer stands for and the pull towards no change are this app's own choice.
@@ -336,7 +353,11 @@ Neighbouring bins are lightly smoothed with weights 0.2, 0.6 and 0.2, never acro
 
 **Levels**: under 30 relaxed, 30–59 normal, 60–79 moderate, 80 and above high.
 
-**Balance score**: `100 − 0.85 × average − min(20, 0.5 × % high + 0.2 × % moderate)`. 67 or more is restorative, 40 or more balanced, lower strained.
+**Balance score**: `100 − 0.85 × average − min(20, 0.5 × % high + 0.2 × % moderate)`. 67 or more is restorative, 40 or more balanced, lower strained. It restates the average and the time spent high.
+
+**What it can and cannot say.** The score shows how high heart rate runs while you are not exercising. Coffee, heat, illness, standing and excitement raise it as well. In 730 students a watch's stress score hardly followed how stressed they said they were (Siepe and Fried 2025), and in 657 workers HRV from a watch explained about 1 % of it (PMC9389384). Every number in the formula is this app's own choice, and two people's scores cannot be compared.
+
+**Stress and next-night HRV** (`calculateStressHrvCorrelation`): days split at a stress of 45, or at your own median when too few fall on one side. It needs 21 days with an HRV reading the night after and 7 on each side, and says "lower" or "higher" only when the gap in mean ln HRV is more than 2 standard errors. Otherwise it says there is no clear difference. The 7 is this app's own choice; the 21 matches the habit journal.
 
 ## Energy (calories)
 
@@ -444,18 +465,22 @@ Each value sits at the middle of its decade (24.5, 34.5 and so on) with straight
 
 ## Health monitor
 
-`calculateHealthMonitor` in `healthMonitor.ts`. Each signal needs 7 baseline days before it is judged.
+`calculateHealthMonitor` in `healthMonitor.ts`. It says how far the night was from your own usual, not why: in the study behind the two-night rule, alerts also came from stress, hard exercise, alcohol, travel and vaccines (Alavi et al. 2022, PMC8799466). It is not a test for illness. Resting HR and HRV need 7 earlier nights before they are judged, and resting HR is compared only with nights from the same [source](#resting-heart-rate).
 
 | Signal | Elevated | Alert |
 | --- | --- | --- |
 | Resting HR | Z ≥ 1.5 and +3 bpm | Z ≥ 2.0 and +4 bpm |
 | ln HRV | Z ≤ −1.0 | Z ≤ −1.5 |
-| Overnight SpO2 (median of 3 or more readings) | below 95 % | below 94 %, or 2.5 points under your baseline and below 95.5 % |
-| Breathing rate | 20 or more, or Z ≥ 1.5 and +1.5 | 21 or more, or Z ≥ 2.0 and +2.0 |
+| Overnight SpO2 | 2 points under your [usual](#usual-spo2) and below 95 %, or any night below 90 % | 2.5 points under your usual and below 94 % |
+| Breathing rate | Z ≥ 1.5 and +1.5 breaths/min | Z ≥ 2.0 and +2.0 breaths/min |
 
-The SpO2 signal is judged against the absolute thresholds as soon as there are 3 readings; the personal-baseline part needs 7 days.
+The +3 and +4 bpm come from Alavi et al. 2022. The Z limits beside them, and those for HRV and breathing, are this app's own choice.
 
-**Status: alert.** Any one of these:
+Breathing uses fixed limits of 20 and 21 breaths/min only until there are 7 earlier nights. 90 % of healthy adults sleep at 11.8 to 19.2 (Natarajan et al. 2021, PMC8443549), so for some people more than 20 is normal every night.
+
+SpO2 needs 14 earlier nights before it is compared with your usual level. A night below 90 % is flagged from the first night on, because it is far under what healthy sleepers show even when it is usual for you. By itself it gives "watch" with a suggestion to talk to a doctor if it keeps happening, not a rest day every day.
+
+**Status: alert.** It takes two recorded nights in a row (at most 3 days apart): tonight meets one of the rules below, and the night before was at least "watch" for something other than a steady SpO2 under 90 %. One night is enough when resting HR is 7 bpm or more above usual, the median rise in Mishra et al. 2020 (PMC9020268), and a second signal is off. A first night shows as "watch".
 
 - Resting HR and HRV both at alert.
 - SpO2 at alert.
@@ -464,6 +489,8 @@ The SpO2 signal is judged against the absolute thresholds as soon as there are 3
 
 **Status: watch.**
 
+- A first night that meets an alert rule.
+- SpO2 below 90 %.
 - Normally: resting HR and HRV both flagged, resting HR at alert, breathing at alert, or HRV Z ≤ −2.0.
 - During jet-lag adaptation the watch rules are stricter, so the time-zone change alone does not raise it.
 
@@ -473,7 +500,7 @@ The SpO2 signal is judged against the absolute thresholds as soon as there are 3
 
 `calculateTravelStatus` in `travel.ts`. Travel is detected when the recorded UTC offset shifts by 3 hours or more from a time zone held for at least 2 days, so 1-hour DST changes and short hops are ignored.
 
-The adaptation window is `ceil(hours / 1.2)` days eastward and `ceil(hours / 1.5)` days westward, each clamped to 2–7 days. During it, Recovery and the health monitor soften negative signals as described above.
+The adaptation window is one day per hour eastward and `ceil(hours / 1.5)` days westward, each clamped to 2–10 days. The body clock shifts by about 57 minutes a day after flying east and 92 after flying west (PMC2829880); the CDC gives 1 and 1.5 hours. The 10-day limit is this app's own choice. During it, Recovery and the health monitor soften negative signals as described above.
 
 ## Coaching features
 
@@ -501,10 +528,9 @@ bedtime = wake time − time in bed, rounded to 5 minutes
 
 ### Daily summary
 
-`buildDailySummary` in `dailySummary.ts`. A headline from Recovery, up to two reasons, and one piece of advice from the health monitor and strain target. A reason is mentioned only when it is beyond normal noise:
+`buildDailySummary` in `dailySummary.ts`. A headline from Recovery, up to two reasons, and one piece of advice from the health monitor and strain target. The reasons, strongest first:
 
-- HRV 10 % or more from baseline.
-- Resting HR 3 bpm or more from baseline.
+- HRV or resting HR at least 1 SD from your usual. A fixed 10 % or 3 bpm would be an ordinary night for many people: HRV varies by about 27 % from night to night in the same person (Miller et al. 2020, PMC7728254) and resting HR by about 3 bpm (Quer et al. 2020, PMC7001906). 1 SD is this app's own choice.
 - Sleep debt of 60 minutes or more.
 - Awake for 20 hours or more.
 - A sleep score of 85 or more.

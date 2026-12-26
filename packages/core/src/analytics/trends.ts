@@ -12,20 +12,16 @@ import {
   attachWorkoutVo2Estimates,
   averageSpo2,
   buildPrimaryOvernightMap,
-  collectDailyTzOffsets,
   dayRestingHr,
   dedupeWorkoutRows,
   extractHrvFromPrimaryEpisode,
-  extractOvernightBreathRate,
   extractSleepEnvelopeIntervalsForDate,
   extractSleepIntervalsForDate,
   getEpisodeWindow,
   groupSleepRowsByDate,
   isPartialDayForHr,
   meanValidRhr,
-  medianRecoverySpo2,
   resolveActiveCalories,
-  resolveRecoveryHrDipPct,
   type DatedDetectedActivity,
   resolveDetectedActivitiesForDate,
   resolveRestingHr,
@@ -33,6 +29,7 @@ import {
   xiaomiActivityWindowStart,
   resolveSleepRegularityForDate,
   summarizeWorkoutSpO2,
+  usualRestingHrBpm,
   type TrendPoint,
   type TrendsResponse,
   type TrendsSnapshot,
@@ -42,6 +39,7 @@ import { calculateBmrKcal, totalBurnKcal } from './energy.js';
 import { calculateCardioFitness } from './fitness.js';
 import { loadDayHrSummaries, loadDayHrSummariesAsync } from './hrSummary.js';
 import { createLoadHistory } from './loadHistory.js';
+import { createNightlyVitals } from './nightlyVitals.js';
 import {
   assembleTrendsSpo2FromBatch,
   planTrendsQueryWindow,
@@ -63,7 +61,6 @@ import {
   calculateTrainingLoad,
   TRAINING_LOAD_EWMA_DAYS,
 } from './trainingLoad.js';
-import { calculateTravelStatus } from './travel.js';
 
 /**
  * Builds the Trends payload from a `TrendsSnapshot` that already holds every row the range needs
@@ -127,21 +124,19 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
   const endDateMaxHr = maxHrFor(endDate);
 
   const allDatesInFetch = buildDateList(endDate, evalDates.length + 60);
-  const allDailyTzOffsets = collectDailyTzOffsets(
-    allDatesInFetch,
+  const nightlyVitals = createNightlyVitals({
     sleepByDate,
     primaryEpisodeByDate,
-    allWorkouts,
-  );
+    rhrMap,
+    workouts: allWorkouts,
+    overnightSpo2For: (date) => overnightSpo2ByDate.get(date) ?? [],
+  });
   const dailyHrv = new Map<string, number>();
   const dailyRhr = new Map<string, number>();
-  const dailyBreath = new Map<string, number>();
   for (const d of allDatesInFetch) {
     const sess = sleepByDate.get(d) ?? [];
     const hrv = extractHrvFromPrimaryEpisode(primaryEpisodeByDate.get(d)).avg;
     if (hrv != null) dailyHrv.set(d, hrv);
-    const breath = extractOvernightBreathRate(primaryEpisodeByDate.get(d));
-    if (breath != null) dailyBreath.set(d, breath);
     const rhr = resolveRestingHr(d, rhrMap, sess);
     if (rhr != null) dailyRhr.set(d, rhr);
   }
@@ -150,14 +145,9 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     const winStart = shiftIsoDate(targetDate, -60);
     const vals: number[] = [];
     for (const [bd, val] of dailyRhr.entries()) {
-      if (bd >= winStart && bd < targetDate && Number.isFinite(val) && val >= 30 && val <= 130) {
-        vals.push(val);
-      }
+      if (bd >= winStart && bd < targetDate) vals.push(val);
     }
-    const stats = computeStats(vals, 2.5);
-    return stats
-      ? Math.round(stats.mean * 10) / 10
-      : (dailyRhr.get(targetDate) ?? null);
+    return usualRestingHrBpm(vals) ?? dailyRhr.get(targetDate) ?? null;
   };
 
   // Compute Cardio Fitness using the exact same 60-day RHR baseline ending on endDate
@@ -223,17 +213,9 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
   const detectedByDate = new Map<string, DatedDetectedActivity[]>();
   const allEvalPoints: TrendPoint[] = evalDates.map((d) => {
     const baselineStart = shiftIsoDate(d, -60);
-    const baseHrv: number[] = [];
     const baseRhr: number[] = [];
-    for (const [bd, val] of dailyHrv.entries()) {
-      if (bd >= baselineStart && bd < d) baseHrv.push(val);
-    }
     for (const [bd, val] of dailyRhr.entries()) {
       if (bd >= baselineStart && bd < d) baseRhr.push(val);
-    }
-    const baseBreath: number[] = [];
-    for (const [bd, val] of dailyBreath.entries()) {
-      if (bd >= baselineStart && bd < d) baseBreath.push(val);
     }
     const dayRhrBaseline = meanValidRhr(baseRhr);
 
@@ -242,6 +224,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     const hrvMs = dailyHrv.get(d) ?? null;
     const restingHrBpm = dailyRhr.get(d) ?? null;
     const effectiveRhr = restingHrBpm ?? dayRhrBaseline;
+    const usualRestingHr = usualRestingHrBpm(baseRhr) ?? restingHrBpm;
     const dayMaxHr = maxHrFor(d);
     // Today(d) scores yesterday's strain with d's max HR and, when yesterday has no resting HR (no
     // sleep), d's own baseline, on d's ceiling; re-score it if any differs.
@@ -280,11 +263,8 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       ceilingTrimp: strainCeiling,
     });
     const overnightSpo2 = overnightSpo2ByDate.get(d) ?? [];
-    const recoverySpo2Avg = medianRecoverySpo2(overnightSpo2);
-    const dayTravelStatus = calculateTravelStatus(allDailyTzOffsets, d);
     const morningRecovery = calculateRecovery({
-      hrvMs,
-      restingHrBpm,
+      ...nightlyVitals.recoveryVitalsFor(d),
       // Same strain-free sleep score as buildDailyOverview (see calculateRecoverySleepScore).
       sleepScore: calculateRecoverySleepScore(
         sess,
@@ -293,17 +273,6 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
         sleep,
         consistencyScore,
         profile.age,
-      ),
-      spo2Avg: recoverySpo2Avg,
-      baselineHrvValues: baseHrv,
-      baselineRhrValues: baseRhr,
-      jetLagProtection: dayTravelStatus.active,
-      breathRate: dailyBreath.get(d) ?? null,
-      baselineBreathRates: baseBreath,
-      hrDipPct: resolveRecoveryHrDipPct(
-        primaryEpisodeByDate.get(d),
-        hrByDate.get(shiftIsoDate(d, -1)) ?? [],
-        hr,
       ),
       sleepLossPenalty: carryover.sleepLossPenalty(d),
       sleepRating: sleepRatings?.get(d),
@@ -323,7 +292,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
           sex: profile.sex,
           customMaxHr: dayMaxHr,
           weightKg: profile.weightKg,
-          restingHrBaseline: recovery.rhrBaseline?.mean ?? restingHrBpm,
+          restingHrBaseline: usualRestingHr,
           workouts: dayWorkouts,
         });
         if (
@@ -342,7 +311,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       ...(workoutsByDate.get(prevDate) ?? []),
       ...(workoutsByDate.get(d) ?? []),
     ];
-    const dayStressBaselineRhr = recovery.rhrBaseline?.mean ?? restingHrBpm;
+    const dayStressBaselineRhr = usualRestingHr;
     const dayDetected = resolveDetectedActivitiesForDate({
       date: d,
       dayHr: hr,
@@ -454,14 +423,12 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
   // baselines match Today 100% and never jump when toggling 7D / 30D / 60D.
   const hrvBaselinePrior60d: number[] = [];
   const hrvRecent7d: number[] = [];
-  const rhrBaselinePrior60d: number[] = [];
+  // Same nights as Today's resting HR baseline: only those from the source of the latest value.
+  const rhrBaselinePrior60d = nightlyVitals.recoveryVitalsFor(endDate).baselineRhrValues;
   const recent7dStart = shiftIsoDate(endDate, -6);
   for (const [bd, val] of dailyHrv.entries()) {
     if (bd >= fitnessWindowStart && bd < endDate) hrvBaselinePrior60d.push(val);
     if (bd >= recent7dStart && bd <= endDate) hrvRecent7d.push(val);
-  }
-  for (const [bd, val] of dailyRhr.entries()) {
-    if (bd >= fitnessWindowStart && bd < endDate) rhrBaselinePrior60d.push(val);
   }
   const effectiveHrvBase = (hrvBaselinePrior60d.length > 0 ? hrvBaselinePrior60d : hrvList).filter(
     (v) => Number.isFinite(v) && v >= 5 && v <= 300,

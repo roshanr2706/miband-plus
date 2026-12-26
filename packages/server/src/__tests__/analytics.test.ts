@@ -43,8 +43,10 @@ describe('Physiology Analytics Engine', () => {
   });
 
   it('computes Recovery score from ln(HRV) & RHR Z-scores and handles missing HRV', () => {
-    const baselineHrv = [55, 58, 60, 57, 62, 59, 61, 56, 60, 58];
-    const baselineRhr = [54, 55, 53, 54, 55, 54, 53, 55, 54, 54];
+    const tenHrv = [55, 58, 60, 57, 62, 59, 61, 56, 60, 58];
+    const tenRhr = [54, 55, 53, 54, 55, 54, 53, 55, 54, 54];
+    const baselineHrv = [...tenHrv, ...tenHrv];
+    const baselineRhr = [...tenRhr, ...tenRhr];
 
     const strongDay = calculateRecovery({
       hrvMs: 74,

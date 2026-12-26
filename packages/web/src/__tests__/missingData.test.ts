@@ -38,7 +38,7 @@ async function skippedNight(): Promise<DailyOverview> {
       rhrComponent: null,
       sleepComponent: null,
       breathComponent: null,
-      hrDipComponent: null,
+      sleepHrComponent: null,
       hrvDeltaPct: null,
       rhrDeltaBpm: null,
     },

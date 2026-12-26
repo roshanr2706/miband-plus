@@ -56,7 +56,7 @@ export const RecoveryPanel = memo(function RecoveryPanel({
     rec.rhrComponent,
     rec.sleepComponent,
     rec.breathComponent,
-    rec.hrDipComponent,
+    rec.sleepHrComponent,
   ].some((v) => v != null);
 
   const s = data.sleep;
@@ -131,7 +131,7 @@ export const RecoveryPanel = memo(function RecoveryPanel({
                               {rec.hrvDeltaPct}%)
                             </span>
                           )}
-                          {rec.hrvBaseline
+                          {rec.hrvDeltaPct != null && rec.hrvBaseline
                             ? ` · ${t.baselineShort} ${rec.hrvBaseline.mean} ms`
                             : ''}
                           <br />
@@ -151,7 +151,7 @@ export const RecoveryPanel = memo(function RecoveryPanel({
                               {rec.rhrDeltaBpm})
                             </span>
                           )}
-                          {rec.rhrBaseline
+                          {rec.rhrDeltaBpm != null && rec.rhrBaseline
                             ? ` · ${t.baselineShort} ${rec.rhrBaseline.mean} bpm`
                             : ''}
                         </>

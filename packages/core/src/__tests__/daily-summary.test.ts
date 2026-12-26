@@ -28,12 +28,12 @@ describe('buildDailySummary', () => {
   it('gives at most two reasons, strongest first', () => {
     const s = buildDailySummary(
       input({
-        recovery: { score: 31, zone: 'red', hrvDeltaPct: -24, rhrDeltaBpm: 4.6 },
+        recovery: { score: 31, zone: 'red', hrvDeltaPct: -24, hrvZScore: -1.7, rhrDeltaBpm: 4.6, rhrZScore: 1.5 },
         sleep: { debtMin: 95 },
       }),
     );
     expect(s.headline?.code).toBe('recovery_red');
-    // weights: HRV 2.4, sleep 1.58, RHR 1.53
+    // weights: HRV 1.7, sleep 1.58, RHR 1.5
     expect(s.reasons).toEqual([
       { code: 'hrv_low', values: { pct: 24 } },
       { code: 'sleep_short', values: { debtMin: 95 } },
@@ -53,13 +53,20 @@ describe('buildDailySummary', () => {
     expect(awake(17.5)).toEqual([]);
   });
 
-  it('ignores small changes and mentions good sleep', () => {
+  it('ignores changes within the person’s normal range and mentions good sleep', () => {
+    // Big numbers for a steady person, ordinary for this one.
     const s = buildDailySummary(
-      input({ recovery: { hrvDeltaPct: 9, rhrDeltaBpm: -2.9 }, sleep: { score: 90, debtMin: 10 } }),
+      input({
+        recovery: { hrvDeltaPct: -22, hrvZScore: -0.9, rhrDeltaBpm: 4.5, rhrZScore: 0.95 },
+        sleep: { score: 90, debtMin: 10 },
+      }),
     );
     expect(s.reasons).toEqual([{ code: 'sleep_good', values: { score: 90 } }]);
-    const up = buildDailySummary(input({ recovery: { hrvDeltaPct: 15, rhrDeltaBpm: -4 } }));
-    expect(up.reasons.map((r) => r.code)).toEqual(['hrv_high', 'rhr_low']);
+    const up = buildDailySummary(input({ recovery: { hrvDeltaPct: 12, hrvZScore: 1.4, rhrDeltaBpm: -2.6, rhrZScore: -1.04 } }));
+    expect(up.reasons).toEqual([
+      { code: 'hrv_high', values: { pct: 12 } },
+      { code: 'rhr_low', values: { bpm: 3 } },
+    ]);
   });
 
   it('says rest when the health monitor recommends it, and done when the target is met', () => {
@@ -71,7 +78,7 @@ describe('buildDailySummary', () => {
 
   it('gives reasons and advice before Recovery is ready, without a headline, and flags calibration', () => {
     const early = buildDailySummary(
-      input({ sleep: { hasOvernight: false }, recovery: { score: null, zone: 'pending', rhrDeltaBpm: 5 } }),
+      input({ sleep: { hasOvernight: false }, recovery: { score: null, zone: 'pending', rhrDeltaBpm: 5, rhrZScore: 2 } }),
     );
     expect(early.headline).toBeNull();
     expect(early.reasons).toEqual([{ code: 'rhr_high', values: { bpm: 5 } }]);
