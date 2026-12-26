@@ -42,6 +42,8 @@ import { buildDailySummary } from './dailySummary.js';
 import { calculateBmrKcal } from './energy.js';
 import { calculateCardioFitness } from './fitness.js';
 import { calculateHealthMonitor } from './healthMonitor.js';
+import { loadDayHrSummaries, loadDayHrSummariesAsync } from './hrSummary.js';
+import { createLoadHistory } from './loadHistory.js';
 import {
   assembleDailySpo2FromBatch,
   planDailyQueryWindow,
@@ -60,7 +62,6 @@ import { resolveDailyStress } from './stress.js';
 import {
   calculateTargetStrain,
   calculateTrainingLoad,
-  type DailyLoadEntry,
   TRAINING_LOAD_EWMA_DAYS,
 } from './trainingLoad.js';
 import { calculateTravelStatus } from './travel.js';
@@ -84,6 +85,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     primaryEpisodeByDate,
     rhrMap,
     hrByDate,
+    hrSummaries,
     spo2Map,
     overnightSpo2Vals,
     baselineOvernightSpo2ByDate,
@@ -110,7 +112,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
   const effectiveMaxHr = resolveEffectiveMaxHrForDate(
     profile.age,
     profile.customMaxHr,
-    allRecentWorkouts,
+    carryWorkouts,
     effectiveDate,
   );
   const hrProfile = { ...profile, customMaxHr: effectiveMaxHr };
@@ -148,6 +150,17 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
   }
   const rhrBaselineMean = meanValidRhr(baselineRhrValues);
 
+  const maxHrFor = (date: string) =>
+    resolveEffectiveMaxHrForDate(profile.age, profile.customMaxHr, carryWorkouts, date);
+  // Past loads and which days the band was worn, for training load.
+  const loadHistory = createLoadHistory({
+    profile,
+    summaries: hrSummaries,
+    restingHrFor: (date) =>
+      dailyRhrCache.get(date) ?? resolveRestingHr(date, rhrMap, sleepByDate.get(date) ?? []),
+    maxHrFor,
+  });
+
   // Strain, sleep debt and recovery left over from short, broken or skipped nights.
   const carryover = createCarryover({
     profile,
@@ -160,8 +173,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     hrByDate,
     workouts: carryWorkouts,
     overnightSpo2For: (date) => baselineOvernightSpo2ByDate?.get(date) ?? [],
-    maxHrFor: (date) =>
-      resolveEffectiveMaxHrForDate(profile.age, profile.customMaxHr, carryWorkouts, date),
+    maxHrFor,
     sleepRatings,
     tunings: recoveryTunings,
   });
@@ -272,59 +284,10 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
   });
 
   // 56-day EWMA lookback for converged 7d/28d Training Load Balance & Recovery-guided Target Strain
-  const loadDates = buildDateList(effectiveDate, TRAINING_LOAD_EWMA_DAYS);
-  const loadEntries: DailyLoadEntry[] = loadDates.map((d) => {
-    if (d === effectiveDate) {
-      return {
-        date: d,
-        rawTrimp: todayStrain.rawTrimp,
-        strainPct: todayStrain.strainPct,
-        aerobicMin:
-          todayStrain.zones.zone2 +
-          todayStrain.zones.zone3 +
-          todayStrain.zones.zone4 +
-          todayStrain.zones.zone5,
-        hasHrData: todayHr.length > 0,
-        isPartialDay: isPartialDayForHr(d, todayInTz, todayHr, nowHourInTz),
-      };
-    }
-    if (d === yesterday) {
-      return {
-        date: d,
-        rawTrimp: yStrain.rawTrimp,
-        strainPct: yStrain.strainPct,
-        aerobicMin:
-          yStrain.zones.zone2 +
-          yStrain.zones.zone3 +
-          yStrain.zones.zone4 +
-          yStrain.zones.zone5,
-        hasHrData: yHr.length > 0,
-        isPartialDay: isPartialDayForHr(d, todayInTz, yHr, nowHourInTz),
-      };
-    }
-    const dayHr = hrByDate.get(d) ?? [];
-    if (dayHr.length === 0) {
-      return { date: d, rawTrimp: 0, strainPct: 0, aerobicMin: 0, hasHrData: false };
-    }
-    const dayRhr = dailyRhrCache.get(d) ?? null;
-    const dayStrain = calculateDailyStrain(dayHr, {
-      age: profile.age,
-      sex: profile.sex,
-      customMaxHr: effectiveMaxHr,
-      restingHr: dayRhr ?? rhrBaselineMean,
-    });
-    return {
-      date: d,
-      rawTrimp: dayStrain.rawTrimp,
-      strainPct: dayStrain.strainPct,
-      aerobicMin:
-        dayStrain.zones.zone2 +
-        dayStrain.zones.zone3 +
-        dayStrain.zones.zone4 +
-        dayStrain.zones.zone5,
-      hasHrData: true,
-      isPartialDay: isPartialDayForHr(d, todayInTz, dayHr, nowHourInTz),
-    };
+  const loadEntries = loadHistory.loadEntries(effectiveDate, TRAINING_LOAD_EWMA_DAYS, {
+    strain: todayStrain,
+    hasHr: todayHr.length > 0,
+    isPartialDay: isPartialDayForHr(effectiveDate, todayInTz, todayHr, nowHourInTz),
   });
   const trainingLoad = calculateTrainingLoad(loadEntries);
   const targetStrain = calculateTargetStrain({
@@ -502,7 +465,8 @@ export function buildDailyOverview(
 
   const sleepRows = db.getSleepSessionsByDateRange(win.sleepFetchStart, win.sleepFetchEnd, userId);
   const rhrMap = db.getRestingHrRange(win.historyStart, win.hrFetchEnd, userId);
-  const hrByDate = db.getHeartRateByDateRange(win.loadStart, win.hrFetchEnd, userId);
+  const hrByDate = db.getHeartRateByDateRange(win.hrFetchStart, win.hrFetchEnd, userId);
+  const hrSummaries = loadDayHrSummaries(db, win.hrSummaryStart, win.effectiveDate, userId);
   const hasBatchedSpo2 = typeof db.getSpO2SamplesWithTimestampsByDateRange === 'function';
   const spo2Map = db.getSpO2ByDateRange(
     hasBatchedSpo2 ? win.effectiveDate : win.baselineStart,
@@ -588,6 +552,7 @@ export function buildDailyOverview(
     primaryEpisodeByDate,
     rhrMap,
     hrByDate,
+    hrSummaries,
     spo2Map,
     overnightSpo2Vals,
     baselineOvernightSpo2ByDate,
@@ -634,11 +599,12 @@ export async function buildDailyOverviewAsync(
     standHoursByDate,
     caloriesMap,
     rawCarryWorkouts,
+    hrSummaries,
   ] = await Promise.all([
     db.getUserProfile(userId),
     db.getSleepSessionsByDateRange(win.sleepFetchStart, win.sleepFetchEnd, userId),
     db.getRestingHrRange(win.historyStart, win.hrFetchEnd, userId),
-    db.getHeartRateByDateRange(win.loadStart, win.hrFetchEnd, userId),
+    db.getHeartRateByDateRange(win.hrFetchStart, win.hrFetchEnd, userId),
     db.getSpO2ByDateRange(
       hasBatchedSpo2 ? win.effectiveDate : win.baselineStart,
       win.effectiveDate,
@@ -670,6 +636,7 @@ export async function buildDailyOverviewAsync(
       : Promise.resolve(undefined),
     db.getCaloriesByDateRange(win.effectiveDate, win.effectiveDate, userId),
     db.getWorkoutsByDateRange(win.workoutStart, win.effectiveDate, userId),
+    loadDayHrSummariesAsync(db, win.hrSummaryStart, win.effectiveDate, userId),
   ]);
   const carryWorkouts = dedupeWorkoutRows(rawCarryWorkouts);
   const allRecentWorkouts = carryWorkouts.filter((w) => w.date >= win.baselineStart);
@@ -747,6 +714,7 @@ export async function buildDailyOverviewAsync(
     primaryEpisodeByDate,
     rhrMap,
     hrByDate,
+    hrSummaries,
     spo2Map,
     overnightSpo2Vals,
     baselineOvernightSpo2ByDate,

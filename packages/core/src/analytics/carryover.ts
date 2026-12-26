@@ -63,7 +63,7 @@ const LOOKS_ASLEEP_SEC = 3 * 3600;
 const LOOKS_ASLEEP_MARGIN_BPM = 5;
 const BUCKET_SEC = 1800;
 
-/** Sleep covering this share of base need clears the whole load (when it was good sleep). */
+/** Sleep covering this share of base need counts as a full night (when it was good sleep). */
 const FULL_PAYDOWN_NEED_SHARE = 0.9;
 
 export interface CarryoverData {
@@ -101,9 +101,9 @@ export interface Carryover {
 }
 
 /**
- * Share of the running load (0–1) that a sleep clears: how long it was against 90 % of base need,
- * lowered by up to half when it held very little deep and REM sleep or was badly broken. Base need
- * is used, not the raised need, so one full night always clears everything.
+ * Share (0–1) of what one night can clear that a sleep did clear: how long it was against 90 % of
+ * base need, lowered by up to half when it held very little deep and REM sleep or was badly broken.
+ * Base need is used, not the raised need, so a full night always has a share of 1.
  */
 export function sleepPaydown(sleep: SleepAnalysisResult): { share: number; duration: number } {
   const duration = Math.min(
@@ -264,6 +264,9 @@ export function createCarryover(data: CarryoverData): Carryover {
 
   const stateOf = memo((target): CarryState => {
     const maxHr = data.maxHrFor(target);
+    // One full night clears at most a load that scores 100 %. More takes longer, as after a
+    // marathon (direction from Hynynen 2010 and Stanley 2013; the size is the app's own choice).
+    const nightlyClearance = strainCeiling(target);
     let load = 0;
     let loss = rested;
     let missedDates = 0;
@@ -286,10 +289,17 @@ export function createCarryover(data: CarryoverData): Carryover {
       if (sleep.hasOvernight) {
         const late = countsLoad ? Math.min(dayTrimp, trimpBeforeSleep(date, maxHr)) : 0;
         const paid = sleepPaydown(sleep);
-        carried = (load + late) * (1 - paid.share);
+        const beforeSleep = load + late;
+        carried = beforeSleep - paid.share * Math.min(beforeSleep, nightlyClearance);
         sinceWaking = dayTrimp - late;
         status =
-          paid.share >= 0.995 ? 'rested' : paid.duration < 1 ? 'short_sleep' : 'poor_sleep';
+          paid.share < 0.995
+            ? paid.duration < 1
+              ? 'short_sleep'
+              : 'poor_sleep'
+            : beforeSleep > nightlyClearance
+              ? 'heavy_load'
+              : 'rested';
 
         const wakeTs = lastWakeOf(date);
         const win = windowOf(date);

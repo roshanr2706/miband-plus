@@ -8,9 +8,11 @@ import {
 import {
   ActivityLabel,
   AsyncPulseDataReader,
+  buildDayHrSummarySql,
   buildLegacyDropIndexStatements,
   buildMetricUpsertSpecs,
   createEmptySyncResult,
+  DayHrSummary,
   DEFAULT_USER_PROFILE,
   EMPTY_SYNC_STATUS,
   encodeCaloriesParams,
@@ -28,12 +30,14 @@ import {
   formatDateWithTzOffset,
   HeartRateSample,
   isActivityKind,
+  mapDayHrSummaryRow,
   mapSleepRow,
   mapWorkoutRow,
   mergeSleepRowInMemory,
   mergeWorkoutRowInMemory,
   normalizeUserProfilePatch,
   ParsedSyncBatch,
+  RawDayHrSummaryRow,
   RawSleepSqlRow,
   RawWorkoutSqlRow,
   type RecoveryTuningDbRow,
@@ -54,14 +58,19 @@ import {
   UserProfileSettings,
   WORKOUT_COLUMN_ADDITIONS,
   resolveSleepRestHrForStorage,
+  summarizeDayHr,
 } from '@miband-pulse/core';
 
 const DB_NAME = 'miband_pulse';
+const DAY_HR_SUMMARY_SQL = buildDayHrSummarySql({ multiUser: false });
 const TARGET_SCHEMA_VERSION = SCHEMA_VERSION;
-/** Keep 155d of dense HR/SpO2/Stress samples so 90D Trends + 60d rolling baselines have full server parity. */
-const SAMPLE_RETENTION_DAYS = 155;
-/** Keep 365d of lightweight daily/summary tables (sleep, RHR, workouts, hourly steps/calories). */
-const DAILY_RETENTION_DAYS = 365;
+/** Keep 180d of dense HR/SpO2/Stress samples: 90D Trends plus the 85 days of load behind its first day. */
+const SAMPLE_RETENTION_DAYS = 180;
+/**
+ * Keep 460d of lightweight daily/summary tables (sleep, RHR, workouts, hourly steps/calories): the
+ * year of workouts behind the observed max HR, for the first day of 90D Trends too.
+ */
+const DAILY_RETENTION_DAYS = 460;
 /** Max SQLite bind parameters per multi-row INSERT statement (SQLite limit is 999). */
 const MAX_SQL_VARS = 850;
 const STATEMENTS_PER_TX = 8;
@@ -596,6 +605,12 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
       arr.push({ timestamp: r.ts, bpm: r.bpm, source: r.source });
     }
     return map;
+  }
+
+  async getDayHrSummaryByDateRange(startDate: string, endDate: string): Promise<DayHrSummary[]> {
+    const db = await this.ensureDb();
+    const res = await db.query(DAY_HR_SUMMARY_SQL, [startDate, endDate]);
+    return ((res.values ?? []) as RawDayHrSummaryRow[]).map(mapDayHrSummaryRow);
   }
 
   async getRestingHrRange(startDate: string, endDate: string): Promise<Map<string, number>> {
@@ -1153,6 +1168,12 @@ export class InMemoryHealthStore implements MobileHealthStore {
       arr.push(r.sample);
     }
     return map;
+  }
+
+  async getDayHrSummaryByDateRange(startDate: string, endDate: string): Promise<DayHrSummary[]> {
+    return [...(await this.getHeartRateByDateRange(startDate, endDate))]
+      .map(([date, samples]) => summarizeDayHr(date, samples))
+      .sort((a, b) => a.date.localeCompare(b.date));
   }
 
   async getRestingHrRange(startDate: string, endDate: string): Promise<Map<string, number>> {

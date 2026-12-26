@@ -39,7 +39,7 @@ All calculations live in `packages/core/src/analytics/`. They are pure functions
 `resolveEffectiveMaxHr` and `resolveEffectiveMaxHrForDate` in `strain.ts`. Used by strain, zones, stress, energy and VO2 max.
 
 1. A max heart rate you enter in Settings (120–230 bpm) always wins.
-2. Otherwise, the second-highest `maxHr` among workouts of at least 10 minutes in the 60 days up to the evaluated date, when it is higher than the age formula. The second-highest is used so one optical spike cannot set it. It may exceed the age formula by at most 25 bpm and never exceeds 220 bpm.
+2. Otherwise, the second-highest `maxHr` among workouts of at least 10 minutes in the 365 days up to the evaluated date, when it is higher than the age formula. A year is safe because max heart rate only falls about 0.7 bpm a year (Tanaka 2001), and it keeps two easy months from changing every score. The second-highest is used so one optical spike cannot set it. It may exceed the age formula by at most 25 bpm and never exceeds 220 bpm.
 3. Otherwise the Tanaka (2001) formula: `208 − 0.7 × age`.
 
 Workouts after a date never change that date's max heart rate, so past days are not rewritten by later training.
@@ -62,7 +62,9 @@ A date with no sleep has no resting heart rate. The lowest readings of a day spe
 
 **Heart-rate reserve.** `%HRR = (HR − resting HR) / (max HR − resting HR)`, clamped to 0–1.05. The reserve is never taken as less than 40 bpm. Resting HR falls back to 60 bpm when missing.
 
-**Zones** (Karvonen %HRR, Swain and Leutholtz 1997): zone 1 50–60 %, zone 2 60–70 %, zone 3 70–80 %, zone 4 80–90 %, zone 5 90 % and above. Aerobic minutes are zones 2–5.
+**Zones** (% HRR): zone 1 50–60 %, zone 2 60–70 %, zone 3 70–80 %, zone 4 80–90 %, zone 5 90 % and above. Swain and Leutholtz (1997) support using % HRR as a measure of effort; the cut points are this app's own choice.
+
+**Cardio minutes** (`whoCardioMinutes`): minutes at 40–59 % HRR + 2 × minutes at 60 % HRR and up. ACSM calls 40–59 % HRR moderate and 60 % and up vigorous, and the WHO (2020) counts one vigorous minute as two moderate ones.
 
 **TRIMP** (Banister 1991). For each heart-rate sample:
 
@@ -76,7 +78,7 @@ dTRIMP = minutes × weight × %HRR × a × exp(k × %HRR)
 | Female | 0.86 | 1.67 |
 | Other / not set | 0.75 | 1.80 |
 
-- Only samples above 25 % HRR count. The weight ramps smoothly from 0.12 at 25 % HRR to 1.0 at 50 % HRR (`0.12 + 0.88 × t²`, where `t` goes from 0 to 1 across that range), so everyday movement adds a little without a step at the threshold.
+- Only effort above 30 % HRR counts, with a weight of `0.12 + 0.88 × t²` where `t` goes from 0 at 30 % HRR to 1 at 40 %, and full weight above that. The 30 % floor and a lower weight below 40 % follow Google's Cardio Load paper (2025), which also scores wrist heart rate all day; 40 % is where moderate effort starts (ACSM). The 0.12 and the square are this app's own choice. Sitting usually stays under 30 % HRR, so a desk day adds little or nothing.
 - A sample covers the time since the previous one, up to 10 minutes. For gaps over 1 minute the midpoint heart rate is used, so one spike does not stretch across the whole gap. A gap over 15 minutes is treated as the band being off the wrist and only credits a single minute.
 
 **Strain percent and index.** The day's TRIMP is compressed on a log scale:
@@ -88,7 +90,9 @@ strain index (0–21) = strain % / 100 × 21
 
 **Personal ceiling** (`resolveStrainCeiling`). 240 TRIMP is 100 % unless your training shows you can do more: the ceiling is your second-hardest day of logged workouts in the 90 days before, never below 240 and at most 960. The same long run is then less strain for someone who often does them. The second-hardest is used so that one event does not set it, and only logged workouts count, because a long or sleepless day does not make you fitter.
 
-A quiet office day (about 5–10 TRIMP) lands around 10–18 %; a 45–60 minute run (about 60–120 TRIMP) lands around 56–75 %.
+On the ordinary ceiling an hour's brisk walk at 45 % HRR (about 40 TRIMP) lands around 47 %; a 45–60 minute run (about 60–120 TRIMP) lands around 57–78 %. The log curve, 14 and 240 are this app's own choice.
+
+**Worn day** (`wornLoadDays`): 10 hours or more of heart rate, where a gap adds 15 minutes at most, or a TRIMP at least as high as your chronic load so far (30 before there is one). On other days the load is unknown, not 0. Ten hours is the usual rule in studies with movement sensors (CDC review, 2012); the TRIMP rule is this app's own choice.
 
 This is the effort of one calendar day. Training load, calories, sleep need and the weekly plan use it. The strain you see on Today, Trends, the widget and in the strain target is the running strain below.
 
@@ -97,12 +101,12 @@ This is the effort of one calendar day. Training load, calories, sleep need and 
 `createCarryover` in `carryover.ts`. Strain does not restart at midnight. It is a running TRIMP total that effort adds to and sleep clears:
 
 ```
-after a sleep:   carried = (total before sleep) × (1 − cleared)
+after a sleep:   carried = total before sleep − cleared × min(total before sleep, ceiling)
 without a sleep: carried = total so far
 running strain = strain %(carried + effort since)
 ```
 
-**How much a sleep clears.** `cleared = min(1, sleep / (0.9 × base need)) × quality`. Quality is 1 for a normal night. It drops by up to 0.3 when deep and REM are under half their target shares, and by up to 0.2 when efficiency is under 85 % (all of it at 75 %). One full, normal night always clears everything.
+**How much a sleep clears.** `cleared = min(1, sleep / (0.9 × base need)) × quality`. Quality is 1 for a normal night. It drops by up to 0.3 when deep and REM are under half their target shares, and by up to 0.2 when efficiency is under 85 % (all of it at 75 %). A full, normal night clears up to your ceiling, the load that scores 100 % for you, so every ordinary day is gone by morning. What is above that, as after a marathon, stays for the next night. Measurements in runners support the direction (Hynynen 2010: the night after a marathon looked far less recovered than after moderate exercise; Stanley 2013: hard sessions need more than a day). The size of one night is this app's own choice.
 
 **When there was no sleep.** The total is carried only if the band was on. The app looks at heart rate from 18:00 the evening before (or your last wake-up, if later) until noon:
 
@@ -344,7 +348,7 @@ Neighbouring bins are lightly smoothed with weights 0.2, 0.6 and 0.2, never acro
 
 - Acute: 7 days, `λ = 2 / 8`.
 - Chronic: 28 days, `λ = 2 / 29`, computed over 56 days so the result has converged.
-- Gaps of up to 7 days without the band pause the decay instead of counting as rest.
+- Days that were not [worn days](#strain-and-heart-rate-zones) are left out, however long the gap, instead of counting as rest. Coming back to normal training after weeks without the band therefore does not look like a sudden rise.
 
 **Acute:chronic ratio.** `ACWR = acute / max(8, chronic)`. It is shown once there are 8 worn days, 4 of them in the last week; the status stays "calibrating" until 14 worn days.
 
@@ -355,7 +359,7 @@ Neighbouring bins are lightly smoothed with weights 0.2, 0.6 and 0.2, never acro
 | Productive | ACWR 1.0 or more |
 | Maintaining | Otherwise |
 
-**Weekly aerobic minutes** are compared with the WHO goal of 150 minutes.
+**Weekly cardio minutes** (see [Strain and heart-rate zones](#strain-and-heart-rate-zones)) in the last 7 days are compared with the WHO goal for adults of 150 moderate-equivalent minutes.
 
 **Strain target** (percent range for today, compared with the running strain):
 
@@ -487,8 +491,8 @@ It shows an association in your own data, not proof of cause.
 
 | Target | Default | Measured as |
 | --- | --- | --- |
-| Cardio | 150 minutes | Aerobic minutes (zones 2–5) |
-| Average strain | 35 % | Average over finished days that have heart rate |
+| Cardio | 150 minutes | Cardio minutes: moderate once, vigorous twice |
+| Average strain | 35 % | Average over finished days on which the band was worn (see [Strain and heart-rate zones](#strain-and-heart-rate-zones)) |
 | Bedtime spread | 30 minutes | Circular SD of bedtimes over the last 7 nights, needs 3 |
 
 The bedtime spread always uses the latest 7 nights with sleep, whichever week they fall in, so it does not restart on Monday. Nights without sleep are passed over, looking back at most 14 days. The card says how many nights it used. A finished week counts back from its Sunday.
@@ -518,7 +522,7 @@ body age = start + sum of factors, factors clamped to ±8 years in total,
 | Resting HR | (resting HR − 60) / 5, clamped to ±3 |
 | Sleep regularity | (70 − regularity) / 15, clamped to ±2 |
 | Steps | above 7000: −(steps − 7000) / 2000, at most −1.5; below 7000: (7000 − steps) / 2000, at most +2 |
-| Cardio minutes per week (left out for a week with no heart rate) | 1 − minutes / 75, clamped to −2 – +1 |
+| Vigorous minutes per week, zones 2–5 (left out for a week with no heart rate) | 1 − minutes / 75, clamped to −2 – +1 |
 
 ## Data quality rules
 
@@ -533,5 +537,6 @@ These ranges are applied everywhere a value is read. Anything outside is treated
 | SpO2 | 70–100 % |
 | Main overnight sleep | 3 hours or more |
 | Band off the wrist | a heart-rate gap over 15 minutes |
+| Worn day, for load and average strain | 10 hours of heart rate, or a load as high as usual |
 
 **Nothing new from the band.** After a successful sync, the app compares the sync time with the newest heart-rate reading or end of sleep. If that is 6 hours old or more, a banner says since when and asks the user to open Mi Fitness, because a band that was worn but not synced looks the same as one that was off. No value is estimated for the gap. Dismissing it covers that gap for the rest of the day. It is not shown when the band has recorded nothing in the loaded days.

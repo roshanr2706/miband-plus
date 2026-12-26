@@ -64,12 +64,15 @@ describe('resolveEffectiveMaxHr', () => {
 });
 
 describe('resolveEffectiveMaxHrForDate', () => {
-  it('only counts workouts from the 60 days ending on the date, never later ones', () => {
-    const workouts = [w(201, 30, '2026-04-01'), w(199, 30, '2026-04-02'), w(198, 30, '2026-06-20')];
-    // 2026-06-10: the April workouts are more than 60 days old, the June 20 one is in the future.
-    expect(resolveEffectiveMaxHrForDate(AGE, null, workouts, '2026-06-10')).toBe(TANAKA_30);
-    // 2026-05-30: the window starts 2026-03-31, so both April workouts count.
-    expect(resolveEffectiveMaxHrForDate(AGE, null, workouts, '2026-05-30')).toBe(199);
+  it('only counts workouts from the 365 days ending on the date, never later ones', () => {
+    const workouts = [w(201, 30, '2026-04-01'), w(199, 30, '2026-04-02'), w(198, 30, '2027-06-20')];
+    // Two easy months do not bring the max back to the age formula.
+    expect(resolveEffectiveMaxHrForDate(AGE, null, workouts, '2026-06-10')).toBe(199);
+    expect(resolveEffectiveMaxHrForDate(AGE, null, workouts, '2027-04-01')).toBe(199);
+    // 2027-04-02: only one of them is still inside the year.
+    expect(resolveEffectiveMaxHrForDate(AGE, null, workouts, '2027-04-02')).toBe(TANAKA_30);
+    // Before the first workout nothing is known yet.
+    expect(resolveEffectiveMaxHrForDate(AGE, null, workouts, '2026-03-31')).toBe(TANAKA_30);
   });
 });
 
@@ -195,9 +198,23 @@ describe('effective max HR wiring in buildDailyOverview and buildTrends', () => 
     expect(withWorkouts.strain.strainPct).toBeLessThan(baseline.strain.strainPct);
   });
 
+  it('remembers a max seen most of a year ago, on Today and in Trends', () => {
+    const workouts = [workout(shiftIso(endDate, -300), 199), workout(shiftIso(endDate, -290), 197)];
+    const reader = buildReader(endDate, workouts, profile);
+    const today = buildDailyOverview(reader, endDate, tz);
+    expect(today.strain.maxHrUsed).toBe(197);
+    const points = buildTrends(reader, 30, endDate, 'default', tz).points;
+    expect(points[points.length - 1].rawTrimp).toBe(today.strain.rawTrimp);
+    const first = buildDailyOverview(reader, points[0].date, tz);
+    expect(first.strain.maxHrUsed).toBe(197);
+    expect(points[0].rawTrimp).toBe(first.strain.rawTrimp);
+    // The year of workouts is for max HR only; "recent" still means 60 days.
+    expect(today.hasRecentWorkouts).toBe(false);
+  });
+
   it('keeps every Trends point identical to Today for that date while max HR changes mid-range', () => {
     // The second qualifying workout lands 10 days before endDate, so earlier dates use Tanaka
-    // and later ones use 197. Dates within 60 days of the first workout keep it in their window.
+    // and later ones use 197. Every date in the range has the first workout in its window.
     const workouts = [workout(shiftIso(endDate, -25), 199), workout(shiftIso(endDate, -10), 197)];
     const reader = buildReader(endDate, workouts, profile);
     const trends = buildTrends(reader, 30, endDate, 'default', tz);

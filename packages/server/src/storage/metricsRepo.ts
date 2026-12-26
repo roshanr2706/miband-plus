@@ -3,8 +3,10 @@ import {
   type ActiveMinuteRecord,
   type ActivityLabel,
   isActivityKind,
+  buildDayHrSummarySql,
   buildMetricUpsertSpecs,
   type CaloriesRecord,
+  type DayHrSummary,
   DEFAULT_USER_ID,
   encodeActiveMinuteParams,
   encodeCaloriesParams,
@@ -18,11 +20,13 @@ import {
   encodeStressParams,
   encodeWorkoutParams,
   type HeartRateSample,
+  mapDayHrSummaryRow,
   mapSleepRow,
   mapWorkoutRow,
   resolveSleepRestHrForStorage,
   type MiCredentials,
   type MinuteStepsRecord,
+  type RawDayHrSummaryRow,
   type RawSleepSqlRow,
   type RawWorkoutSqlRow,
   type RestingHrSample,
@@ -43,6 +47,7 @@ import type { CredentialsRepository } from './credentialsRepo.js';
 import type { KvRepository } from './kvRepo.js';
 
 const SERVER_UPSERTS = buildMetricUpsertSpecs(true);
+const DAY_HR_SUMMARY_SQL = buildDayHrSummarySql({ multiUser: true });
 
 const METRIC_TABLES = [
   'heart_rate_samples',
@@ -390,6 +395,18 @@ export class MetricsRepository {
       arr.push({ timestamp: r.ts, bpm: r.bpm, source: r.source });
     }
     return map;
+  }
+
+  /** Heart rate summed up per date in one query (see `buildDayHrSummarySql`). */
+  getDayHrSummaryByDateRange(
+    startDate: string,
+    endDate: string,
+    userId = DEFAULT_USER_ID,
+  ): DayHrSummary[] {
+    const rows = this.db
+      .prepare(DAY_HR_SUMMARY_SQL)
+      .all(userId, startDate, endDate) as unknown as RawDayHrSummaryRow[];
+    return rows.map(mapDayHrSummaryRow);
   }
 
   getRestingHrRange(

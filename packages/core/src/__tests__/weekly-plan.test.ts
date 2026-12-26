@@ -19,7 +19,7 @@ import {
 // Synthetic fixtures only. 2026-12-13 is a Sunday.
 const TZ = 'Asia/Taipei';
 
-function point(date: string, aerobicMin: number, strainPct: number): TrendPoint {
+function point(date: string, cardioMin: number, strainPct: number): TrendPoint {
   return {
     date,
     recoveryScore: 70,
@@ -27,7 +27,9 @@ function point(date: string, aerobicMin: number, strainPct: number): TrendPoint 
     strainPct,
     strainIndex: 10,
     rawTrimp: 50,
-    aerobicMin,
+    // The week counts `cardioMin`; plain vigorous minutes stay out of it.
+    aerobicMin: 1000,
+    cardioMin,
     sleepScore: 80,
     sleepDurationMin: 450,
     hrvMs: 50,

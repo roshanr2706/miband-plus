@@ -7,6 +7,7 @@ import type {
 } from '../domain/types.js';
 import type {
   RecoveryTuningRow,
+  DayHrSummary,
   StoredSleepRow,
   StoredWorkoutRow,
   UserProfileSettings,
@@ -138,6 +139,8 @@ export interface TrendPoint {
    * missing data and not a rest day.
    */
   hasHrData?: boolean;
+  /** False when the band was on too briefly to know the day's load (see `wornLoadDays`). */
+  worn?: boolean;
   /** The calendar day's own effort. */
   strainPct: number;
   strainIndex: number;
@@ -145,7 +148,10 @@ export interface TrendPoint {
   runningStrainPct: number;
   runningStrainIndex: number;
   rawTrimp: number;
+  /** Vigorous minutes (60 % HRR and up), counted once. Body age uses these. */
   aerobicMin: number;
+  /** Cardio minutes on the WHO scale (see `whoCardioMinutes`), for the weekly goal. */
+  cardioMin: number;
   sleepScore: number | null;
   sleepDurationMin: number;
   hrvMs: number | null;
@@ -199,6 +205,8 @@ export interface DailySnapshot {
   primaryEpisodeByDate: Map<string, StoredSleepRow[]>;
   rhrMap: Map<string, number>;
   hrByDate: Map<string, HeartRateSample[]>;
+  /** Heart rate summed up per date, further back than `hrByDate` (see `createLoadHistory`). */
+  hrSummaries: Map<string, DayHrSummary>;
   spo2Map: Map<string, number[]>;
   overnightSpo2Vals: number[];
   /** When timestamped SpO2 is available, maps each baseline date to its overnight sleep-window SpO2 values. */
@@ -218,7 +226,7 @@ export interface DailySnapshot {
   activityLabels?: ActivityLabel[];
   caloriesMap: Map<string, number>;
   allRecentWorkouts: StoredWorkoutRow[];
-  /** `allRecentWorkouts` plus the earlier days `createCarryover` looks back over. */
+  /** `allRecentWorkouts` plus the rest of the year searched for an observed max HR. */
   carryWorkouts?: StoredWorkoutRow[];
   todayWorkouts: WorkoutSummary[];
 }
@@ -236,6 +244,8 @@ export interface TrendsSnapshot {
   primaryEpisodeByDate: Map<string, StoredSleepRow[]>;
   rhrMap: Map<string, number>;
   hrByDate: Map<string, HeartRateSample[]>;
+  /** Heart rate summed up per date, further back than `hrByDate` (see `createLoadHistory`). */
+  hrSummaries: Map<string, DayHrSummary>;
   spo2Map: Map<string, number[]>;
   overnightSpo2ByDate: Map<string, number[]>;
   stressByDate: Map<string, StressSample[]>;

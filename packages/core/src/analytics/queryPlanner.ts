@@ -13,8 +13,8 @@ import {
   type WorkoutSummary,
 } from './dashboardHelpers.js';
 import { CARRY_EXTRA_DAYS, CARRY_MAX_AWAKE_DATES } from './carryover.js';
-import { STRAIN_CEILING_WINDOW_DAYS } from './strain.js';
-import { TRAINING_LOAD_EWMA_DAYS } from './trainingLoad.js';
+import { LOAD_HISTORY_DAYS } from './wornDays.js';
+import { OBSERVED_MAX_HR_WINDOW_DAYS } from './strain.js';
 
 export interface DailyQueryWindow {
   todayInTz: string;
@@ -22,13 +22,16 @@ export interface DailyQueryWindow {
   effectiveDate: string;
   baselineStart: string;
   baselineDates: string[];
-  /** First day of sleep, resting HR and workouts to load: the baseline plus the carry look-back. */
+  /** First day of sleep and resting HR to load: the baseline plus the carry look-back. */
   historyStart: string;
-  /** First day of workouts to load: far enough back for the strain ceiling. */
+  /** First day of workouts to load: far enough back for the observed max HR and the strain ceiling. */
   workoutStart: string;
   sleepFetchStart: string;
   sleepFetchEnd: string;
-  loadStart: string;
+  /** First day of daily heart-rate summaries: the load history behind strain and training load. */
+  hrSummaryStart: string;
+  /** First day of raw heart rate: the carry look-back. */
+  hrFetchStart: string;
   /** Heart rate runs one day past the date, for effort after midnight and before bed. */
   hrFetchEnd: string;
   spo2BatchStart: string;
@@ -41,13 +44,15 @@ export interface TrendsQueryWindow {
   nowHourInTz: number;
   dates: string[];
   evalDates: string[];
-  /** First day of sleep, resting HR and workouts to load: the baselines plus the carry look-back. */
+  /** First day of sleep and resting HR to load: the baselines plus the carry look-back. */
   historyStart: string;
-  /** First day of workouts to load: far enough back for the strain ceiling. */
+  /** First day of workouts to load: far enough back for the observed max HR and the strain ceiling of the first date. */
   workoutStart: string;
   sleepFetchStart: string;
   sleepFetchEnd: string;
-  loadStart: string;
+  /** First day of daily heart-rate summaries: the load history of the first evaluated date. */
+  hrSummaryStart: string;
+  /** First day of raw heart rate: the carry look-back of the first evaluated date. */
   hrFetchStart: string;
   /** Heart rate runs one day past the range, for effort after midnight and before bed. */
   hrFetchEnd: string;
@@ -57,15 +62,10 @@ export interface TrendsQueryWindow {
   spo2BatchEnd: string;
 }
 
-function workoutStartFor(firstDate: string, historyStart: string): string {
-  const ceilingStart = shiftIsoDate(firstDate, -STRAIN_CEILING_WINDOW_DAYS);
-  return ceilingStart < historyStart ? ceilingStart : historyStart;
-}
-
 /**
  * Date ranges the Today screen needs for `targetDate` (empty means today in `timeZone`): the
- * 60-day baseline before it, sleep one day either side so split nights are whole, the training
- * load window (`TRAINING_LOAD_EWMA_DAYS`) and a matching SpO2 batch range. `nowSec` is injectable
+ * 60-day baseline before it, sleep one day either side so split nights are whole, the load
+ * history (`LOAD_HISTORY_DAYS`, summarised) and a matching SpO2 batch range. `nowSec` is injectable
  * for tests.
  */
 export function planDailyQueryWindow(
@@ -79,10 +79,8 @@ export function planDailyQueryWindow(
   const baselineStart = shiftIsoDate(effectiveDate, -60);
   const baselineDates = buildDateList(shiftIsoDate(effectiveDate, -1), 60);
   const historyStart = shiftIsoDate(baselineStart, -CARRY_EXTRA_DAYS);
-  const workoutStart = workoutStartFor(effectiveDate, historyStart);
   const sleepFetchStart = shiftIsoDate(historyStart, -1);
   const sleepFetchEnd = shiftIsoDate(effectiveDate, 1);
-  const loadStart = shiftIsoDate(effectiveDate, -(TRAINING_LOAD_EWMA_DAYS - 1));
   return {
     todayInTz,
     nowHourInTz,
@@ -90,10 +88,11 @@ export function planDailyQueryWindow(
     baselineStart,
     baselineDates,
     historyStart,
-    workoutStart,
+    workoutStart: shiftIsoDate(effectiveDate, -OBSERVED_MAX_HR_WINDOW_DAYS),
     sleepFetchStart,
     sleepFetchEnd,
-    loadStart,
+    hrSummaryStart: shiftIsoDate(effectiveDate, -LOAD_HISTORY_DAYS),
+    hrFetchStart: shiftIsoDate(effectiveDate, -CARRY_EXTRA_DAYS),
     hrFetchEnd: sleepFetchEnd,
     spo2BatchStart: shiftIsoDate(baselineStart, -1),
     spo2BatchEnd: shiftIsoDate(effectiveDate, 1),
@@ -116,12 +115,8 @@ export function planTrendsQueryWindow(
   const dates = buildDateList(endDate, clampedDays);
   const evalDates = buildDateList(endDate, Math.max(clampedDays, 31));
   const historyStart = shiftIsoDate(evalDates[0], -(60 + CARRY_EXTRA_DAYS));
-  const workoutStart = workoutStartFor(evalDates[0], historyStart);
   const sleepFetchStart = shiftIsoDate(historyStart, -1);
   const sleepFetchEnd = shiftIsoDate(endDate, 1);
-  const loadStart = shiftIsoDate(endDate, -(TRAINING_LOAD_EWMA_DAYS - 1));
-  const carryStart = shiftIsoDate(evalDates[0], -CARRY_EXTRA_DAYS);
-  const hrFetchStart = loadStart < carryStart ? loadStart : carryStart;
   const spo2Dates = buildDateList(endDate, evalDates.length + CARRY_MAX_AWAKE_DATES);
   const todayInTz = formatDateInTz(nowSec, timeZone);
   const nowHourInTz = getLocalHourInTz(nowSec, timeZone);
@@ -132,11 +127,11 @@ export function planTrendsQueryWindow(
     dates,
     evalDates,
     historyStart,
-    workoutStart,
+    workoutStart: shiftIsoDate(evalDates[0], -OBSERVED_MAX_HR_WINDOW_DAYS),
     sleepFetchStart,
     sleepFetchEnd,
-    loadStart,
-    hrFetchStart,
+    hrSummaryStart: shiftIsoDate(evalDates[0], -LOAD_HISTORY_DAYS),
+    hrFetchStart: shiftIsoDate(evalDates[0], -CARRY_EXTRA_DAYS),
     hrFetchEnd: sleepFetchEnd,
     spo2Dates,
     spo2BatchStart: shiftIsoDate(spo2Dates[0], -1),

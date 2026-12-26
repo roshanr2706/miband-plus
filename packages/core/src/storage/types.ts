@@ -107,7 +107,7 @@ function normalizeNotificationPrefs(v: unknown, current: NotificationPrefs): Not
 
 /** Weekly plan targets. */
 export interface WeeklyTargets {
-  /** Zone 2–5 minutes per week. */
+  /** Cardio minutes per week on the WHO scale: moderate once, vigorous twice. */
   cardioMin: number;
   /** Average daily strain (%) to reach. */
   avgStrainPct: number;
@@ -406,6 +406,15 @@ export interface ParsedSyncBatch {
   failedStreams?: Array<{ name: string; error: string }>;
 }
 
+/** One date's heart rate, small enough to load for months (see `trimpFromSummary`). */
+export interface DayHrSummary {
+  date: string;
+  /** Minutes the band was reading: the gaps between readings, each counted as at most 15 minutes. */
+  wornMin: number;
+  /** Minutes at each heart rate, cut up as `forEachHrSlice` does. */
+  minutesByBpm: Array<[bpm: number, minutes: number]>;
+}
+
 export interface PulseDataReader {
   getUserProfile(userId?: string): UserProfileSettings;
   getSleepSessionsByDateRange(
@@ -423,6 +432,15 @@ export interface PulseDataReader {
     endDate: string,
     userId?: string,
   ): Map<string, HeartRateSample[]>;
+  /**
+   * Optional: heart rate summed up per date, oldest first, only dates with readings. Readers
+   * without it are asked for the raw readings instead.
+   */
+  getDayHrSummaryByDateRange?(
+    startDate: string,
+    endDate: string,
+    userId?: string,
+  ): DayHrSummary[];
   getSpO2ByDateRange(
     startDate: string,
     endDate: string,

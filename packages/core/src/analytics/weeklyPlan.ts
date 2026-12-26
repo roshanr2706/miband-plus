@@ -23,11 +23,11 @@ export interface WeekSummary {
   weekEnd: string;
   /** Days of the week up to and including today (7 for a finished week). */
   daysElapsed: number;
-  /** Zone 2–5 minutes, summed. */
+  /** Cardio minutes on the WHO scale (vigorous minutes count twice), summed. */
   cardioMin: number;
   /**
    * Mean daily strain (%) over the week's finished days; today counts only if it is the only day.
-   * Days without any heart rate (band off) are left out; `null` when that leaves none.
+   * Days the band was off or on too briefly are left out; `null` when that leaves none.
    */
   avgStrainPct: number | null;
   /** Circular standard deviation of bedtimes (minutes); `null` below 3 nights. */
@@ -97,9 +97,11 @@ export function summarizeWeek(
     dates.push(d);
   }
   const pts = dates.map((d) => points.get(d)).filter((p): p is TrendPoint => p != null);
-  const cardioMin = Math.round(pts.reduce((s, p) => s + p.aerobicMin, 0));
+  const cardioMin = Math.round(pts.reduce((s, p) => s + p.cardioMin, 0));
   const finished = pts.filter((p) => p.date < today);
-  const strainPts = (finished.length > 0 ? finished : pts).filter((p) => p.hasHrData !== false);
+  const strainPts = (finished.length > 0 ? finished : pts).filter(
+    (p) => p.hasHrData !== false && (p.worn !== false || p.date === today),
+  );
   const avgStrainPct = avg(strainPts.map((p) => p.strainPct));
   const nights = dates.filter((d) => bedtimes.has(d)).length;
   // Always the latest 7 nights up to today (or the end of a finished week). Counting only the

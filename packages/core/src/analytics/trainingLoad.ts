@@ -11,8 +11,11 @@ export type TrainingLoadStatus =
 export interface DailyLoadEntry {
   date: string;
   rawTrimp: number;
-  strainPct: number;
+  /** Not used by the training load. */
+  strainPct?: number;
+  /** Cardio minutes on the WHO scale (see `whoCardioMinutes`). */
   aerobicMin: number;
+  /** False when the band was off or on too briefly (see `wornLoadDays`): the load is unknown. */
   hasHrData: boolean;
   isPartialDay?: boolean;
 }
@@ -55,6 +58,7 @@ export interface TargetStrainGuidance {
   capacityPct: number;
 }
 
+/** Moderate-equivalent minutes a week for adults (WHO 2020). */
 const WEEKLY_AEROBIC_GOAL_MIN = 150;
 /**
  * Lookback span fed into Williams et al. (2017) EWMA chronic load (λc = 2/29 ≈ 0.06897).
@@ -64,13 +68,8 @@ const WEEKLY_AEROBIC_GOAL_MIN = 150;
  */
 export const TRAINING_LOAD_EWMA_DAYS = 56;
 const LAMBDA_ACUTE = 2 / (7 + 1); // 0.25
-const LAMBDA_CHRONIC = 2 / (28 + 1); // ~0.06897
-/**
- * Pause EWMA decay for short non-wear gaps (<= 7 consecutive days, e.g. charging or travel
- * without band — no meaningful aerobic detraining occurs within a week) so returning to
- * normal training never triggers false overreaching. Longer gaps (> 7d) decay normally.
- */
-const MAX_NON_WEAR_PAUSE_DAYS = 7;
+/** Weight of one day in the 28-day chronic load, 2/(N+1) (Williams 2017). */
+export const CHRONIC_LOAD_LAMBDA = 2 / (28 + 1); // ~0.06897
 
 /**
  * Zero-bias (bias-corrected) Williams et al. (2017) EWMA recurrence:
@@ -79,6 +78,8 @@ const MAX_NON_WEAR_PAUSE_DAYS = 7;
  *   EWMA_t = S_t / W_t
  * Eliminates Day-1 anchor bias on short histories while converging asymptotically
  * to exact Williams (2017) EWMA as n grows.
+ * Days the band was not worn are missing data, so they are left out, however long the gap. A load
+ * of 0 would read as rest and make normal training afterwards look like a sudden rise.
  */
 function computeBiasCorrectedEwma(entries: DailyLoadEntry[]): { acute: number; chronic: number } {
   const firstActiveIdx = entries.findIndex((e) => e.hasHrData);
@@ -88,26 +89,15 @@ function computeBiasCorrectedEwma(entries: DailyLoadEntry[]): { acute: number; c
   let denA = 0;
   let numC = 0;
   let denC = 0;
-  let consecMissing = 0;
 
   for (let i = firstActiveIdx; i < entries.length; i++) {
     const e = entries[i];
-    if (!e.hasHrData) {
-      consecMissing += 1;
-      if (consecMissing > MAX_NON_WEAR_PAUSE_DAYS && denC > 0) {
-        numA = (1 - LAMBDA_ACUTE) * numA;
-        denA = LAMBDA_ACUTE + (1 - LAMBDA_ACUTE) * denA;
-        numC = (1 - LAMBDA_CHRONIC) * numC;
-        denC = LAMBDA_CHRONIC + (1 - LAMBDA_CHRONIC) * denC;
-      }
-      continue;
-    }
-    consecMissing = 0;
+    if (!e.hasHrData) continue;
     const x = Number.isFinite(e.rawTrimp) && e.rawTrimp > 0 ? e.rawTrimp : 0;
     numA = LAMBDA_ACUTE * x + (1 - LAMBDA_ACUTE) * numA;
     denA = LAMBDA_ACUTE + (1 - LAMBDA_ACUTE) * denA;
-    numC = LAMBDA_CHRONIC * x + (1 - LAMBDA_CHRONIC) * numC;
-    denC = LAMBDA_CHRONIC + (1 - LAMBDA_CHRONIC) * denC;
+    numC = CHRONIC_LOAD_LAMBDA * x + (1 - CHRONIC_LOAD_LAMBDA) * numC;
+    denC = CHRONIC_LOAD_LAMBDA + (1 - CHRONIC_LOAD_LAMBDA) * denC;
   }
 
   return {
@@ -119,11 +109,14 @@ function computeBiasCorrectedEwma(entries: DailyLoadEntry[]): { acute: number; c
 /**
  * Computes 7-day acute vs. 28-day chronic Banister TRIMP balance (ACWR) using
  * Williams et al. (2017) bias-corrected Exponentially Weighted Moving Averages (EWMA)
- * plus weekly Zone 2–5 aerobic minutes.
+ * plus the week's cardio minutes on the WHO scale.
  */
 export function calculateTrainingLoad(entries: DailyLoadEntry[]): TrainingLoadSummary {
   const window56 = entries.slice(-TRAINING_LOAD_EWMA_DAYS);
   const window28 = window56.slice(-28);
+  // Cardio minutes were done even on a day the band was on too briefly for its load to count.
+  const cardioMinutes = (days: DailyLoadEntry[]): number =>
+    Math.round(days.reduce((sum, e) => sum + e.aerobicMin, 0));
   const firstActiveIdx = window28.findIndex((e) => e.hasHrData);
   if (firstActiveIdx === -1) {
     return {
@@ -135,7 +128,7 @@ export function calculateTrainingLoad(entries: DailyLoadEntry[]): TrainingLoadSu
       wornDays: 0,
       calibrating: true,
       weeklyTrimpTotal: 0,
-      weeklyAerobicMin: 0,
+      weeklyAerobicMin: cardioMinutes(window56.slice(-7)),
       weeklyAerobicGoalMin: WEEKLY_AEROBIC_GOAL_MIN,
     };
   }
@@ -156,7 +149,7 @@ export function calculateTrainingLoad(entries: DailyLoadEntry[]): TrainingLoadSu
   let acuteTrimp7d = round1(currentEwma.acute);
   let chronicTrimp28d = round1(currentEwma.chronic);
   let weeklyTrimpTotal = round1(acuteSum);
-  let weeklyAerobicMin = Math.round(acuteSlice.reduce((sum, e) => sum + e.aerobicMin, 0));
+  let weeklyAerobicMin = cardioMinutes(window56.slice(-7));
   let effectiveAcuteWornDays = acuteWornDays;
   let effectiveChronicWornDays = chronicWornDays;
 
@@ -171,9 +164,7 @@ export function calculateTrainingLoad(entries: DailyLoadEntry[]): TrainingLoadSu
       (sum, e) => sum + (e.hasHrData ? e.rawTrimp : 0),
       0,
     );
-    const completedAerobic = Math.round(
-      completedAcute.reduce((sum, e) => sum + e.aerobicMin, 0),
-    );
+    const completedAerobic = cardioMinutes(completed56.slice(-7));
     const completedEwma = computeBiasCorrectedEwma(completed56);
 
     // Always preserve full 7-day rolling totals when today is still partial/unsynced.

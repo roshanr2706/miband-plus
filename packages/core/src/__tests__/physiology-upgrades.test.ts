@@ -75,7 +75,7 @@ describe('Physiology algorithm upgrades (EWMA ACWR, Karvonen %HRR, Flex-HR/NEAT,
     expect(dec13.calibrating).toBe(false);
     expect(dec13.status).toBe('productive');
 
-    // Prolonged non-wear (>7 consecutive days) decays chronic load instead of freezing fitness forever
+    // Days without the band are unknown, not rest: a three-week gap leaves the usual load alone
     const detraining: DailyLoadEntry[] = [
       ...Array.from({ length: 28 }, (_, i) => ({
         date: shiftIsoDate('2026-10-01', i),
@@ -94,7 +94,8 @@ describe('Physiology algorithm upgrades (EWMA ACWR, Karvonen %HRR, Flex-HR/NEAT,
       { date: '2026-11-19', rawTrimp: 50, strainPct: 55, aerobicMin: 30, hasHrData: true },
     ];
     const detrainRes = calculateTrainingLoad(detraining);
-    expect(detrainRes.chronicTrimp28d).toBeLessThan(30);
+    expect(detrainRes.chronicTrimp28d).toBe(50);
+    expect(detrainRes.acuteTrimp7d).toBe(50);
     // Calibration & wornDays stay strictly scoped to the trailing 28 days (<= 28)
     expect(detrainRes.wornDays).toBe(7);
     expect(detrainRes.calibrating).toBe(true);

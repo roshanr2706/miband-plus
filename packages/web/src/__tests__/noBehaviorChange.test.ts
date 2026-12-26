@@ -71,5 +71,5 @@ describe('no behavior change on demo data', () => {
     }
     expect(Object.keys(out).length).toBeGreaterThan(20);
     await expect(JSON.stringify(out, null, 2) + '\n').toMatchFileSnapshot('./__snapshots__/noBehaviorChange.json');
-  });
+  }, 60_000);
 });

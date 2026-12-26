@@ -3,6 +3,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
   type CaloriesRecord,
+  type DayHrSummary,
   DEFAULT_USER_ID,
   DEFAULT_USER_PROFILE,
   type HeartRateSample,
@@ -369,6 +370,14 @@ export class PulseDatabase implements PulseDataReader {
     userId = DEFAULT_USER_ID,
   ): Map<string, HeartRateSample[]> {
     return this.metrics.getHeartRateByDateRange(startDate, endDate, userId);
+  }
+
+  getDayHrSummaryByDateRange(
+    startDate: string,
+    endDate: string,
+    userId = DEFAULT_USER_ID,
+  ): DayHrSummary[] {
+    return this.metrics.getDayHrSummaryByDateRange(startDate, endDate, userId);
   }
 
   getRestingHrRange(

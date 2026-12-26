@@ -115,7 +115,7 @@ describe('Recovery does not count yesterday strain twice', () => {
 
   it('gives the same recovery after a 90% and a 10% strain day, with different sleep need', () => {
     const hardReader = reader(target, 150, 178);
-    const easyReader = reader(target, 20, 112);
+    const easyReader = reader(target, 20, 104);
     const hardYesterday = buildDailyOverview(hardReader, yesterday, tz).strain.strainPct;
     const easyYesterday = buildDailyOverview(easyReader, yesterday, tz).strain.strainPct;
     expect(hardYesterday).toBeGreaterThanOrEqual(85);
