@@ -342,8 +342,8 @@ export function whoCardioMinutes(effort: { zones: HrZonesMinutes; moderateMin: n
  *
  * Only effort above 30% HRR counts; `weight` ramps quadratically from 0.12 there to 1.0 at 40% HRR,
  * where moderate effort starts. How readings turn into minutes is in `forEachHrSlice`. The day's
- * TRIMP is log-compressed on the wearer's own scale to a 0–100% strain
- * (`ln(1 + T/(14 × scale)) / ln(1 + 240/14)`) and a 0–21 index. Also returns minutes per %HRR zone
+ * TRIMP is log-compressed against the wearer's own ceiling to a 0–100% strain
+ * (`ln(1 + T/14) / ln(1 + ceiling/14)`) and a 0–21 index. Also returns minutes per %HRR zone
  * (50/60/70/80/90%) and moderate minutes (40–59%). See docs/algorithms.md.
  */
 export function calculateDailyStrain(
@@ -399,7 +399,7 @@ export function calculateDailyStrain(
   });
   const effort = meter.result();
 
-  // On the common scale a 45-60m run (~60-120 TRIMP) scores 57-78% (12-16).
+  // On the ordinary ceiling of 240 a 45-60m run (~60-120 TRIMP) scores 57-78% (12-16).
   const { strainPct, strainIndex } = strainFromTrimp(
     effort.trimp,
     options.ceilingTrimp,
