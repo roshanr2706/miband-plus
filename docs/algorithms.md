@@ -6,7 +6,7 @@ All calculations live in `packages/core/src/analytics/`. They are pure functions
 
 ## Where the numbers come from
 
-There is no agreed formula for a recovery score. Wearable makers don't publish their weights, and no study gives any (Doherty et al. 2025, [doi 10.1515/teb-2025-0001](https://doi.org/10.1515/teb-2025-0001)). So the scores here mix two kinds of numbers, and each section says which is which.
+There is no agreed formula for a recovery score. Most wearable makers don't publish their weights, and there is little independent testing of these scores (review of 14 by Doherty et al. 2025, [doi 10.1515/teb-2025-0001](https://doi.org/10.1515/teb-2025-0001)). We found no study that gives weights to use. So the scores here mix two kinds of numbers, and each section says which is which.
 
 **Parts with studies behind them:**
 
@@ -233,7 +233,7 @@ The steeper negative slope makes real illness or fatigue reach the red zone reli
 - **Resting HR**: compared only with nights whose value came from the same [source](#resting-heart-rate). The band's own value and the average over the night can differ by 10 bpm for the same person, and mixing them looked like a jump. Until there are 7 nights from tonight's source, the average sleeping HR is compared with its own earlier nights instead, so a sick night still shows on one odd night or in the first week with another band. The app stores no name of the band with its readings, so a new band that measures the same way but reads higher or lower still looks like a change in you for some weeks.
 - During jet-lag adaptation, HRV and resting-HR Z-scores that count against you are multiplied by 0.65.
 - Missing components drop out and the remaining weights are rescaled to 100 %. `calculateRecovery` returns the share each one got, and takes other weights if a caller passes them.
-- **Why these weights**: no study gives weights, and no band maker has published its own (Doherty et al. 2025). HRV and resting HR count the same because studies disagree on which one says more: resting HR for illness and alcohol (Altini and Plews 2021, PMC8659706) and training overload (Nuuttila et al. 2024, PMC11541970), HRV for how people say they feel (Flatt et al. 2018, PMC6162498).
+- **Why these weights**: they are the app's own choice. Most makers don't publish theirs (Doherty et al. 2025), and we found no study that gives any. HRV and resting HR count the same because studies disagree on which one says more: resting HR for illness and alcohol (Altini and Plews 2021, PMC8659706) and training overload (Nuuttila et al. 2024, PMC11541970), HRV for how people say they feel (Flatt et al. 2018, PMC6162498).
 
 ### Bands without HRV
 
@@ -650,7 +650,7 @@ body age = age + clamp(V + R + S + A, −8, 8), never below min(15, age)
 | S, sleep regularity | below 70: (70 − regularity) / 15, at most +3; above: −(regularity − 70) / 40 | Hazard ratios by fifth, 1 / 0.80 / 0.75 / 0.72 / 0.70 (PMC10782501) |
 | A, activity | mean of the steps and cardio years below; the one that is known when the other is missing | |
 | Steps a day | 3500: +5.5, 5800: +0.5, 7000: 0, 7800: −0.4, 10900: −1.9 | Hazard ratios 1 / 0.60 / 0.55 / 0.47 at 3,553 / 5,801 / 7,842 / 10,901 steps (PubMed 35247352) |
-| Cardio minutes a week (60 % HRR or more) | 0: +3.7, 37.5: +1.1, 75: 0, 150: −0.4 | Risk ratios 0.77 / 0.69 / 0.66 at 4.375 / 8.75 / 17.5 MET hours a week ([pooled analysis](https://ora.ox.ac.uk/objects/uuid:c40754db-0077-4fbc-9d17-4bc9a65a8d9b/files/rfx719p96m)) |
+| Cardio minutes a week (a hard minute counts as two, as on Activity) | 0: +3.7, 75: +1.1, 150: 0, 300: −0.4 | Risk ratios 0.77 / 0.69 / 0.66 at 4.375 / 8.75 / 17.5 MET hours a week ([pooled analysis](https://ora.ox.ac.uk/objects/uuid:c40754db-0077-4fbc-9d17-4bc9a65a8d9b/files/rfx719p96m)) |
 
 Steps and cardio follow straight lines between the points and stay flat outside them.
 
@@ -660,7 +660,7 @@ Steps and cardio follow straight lines between the points and stay flat outside 
 
 - Adding effects from separate studies. They overlap, they are not proof of cause, and the sum is rough.
 - Counting steps and cardio as one factor, because they measure the same behaviour.
-- The neutral points of 70 for regularity, 7,000 steps and 75 minutes, all the limits, and the lowest body age of 15. The app's regularity score is not the index the study used, so only the size of the effect matches.
+- The neutral points of 70 for regularity, 7,000 steps and 150 cardio minutes, all the limits, and the lowest body age of 15. The app's regularity score is not the index the study used, so only the size of the effect matches.
 - A resting HR of 65 is neutral, close to the mean of 65.5 bpm in 92,457 adults with a wearable (PMC7001906). Without a resting HR from the band the app uses one from sleep, which is lower, so those users get a bonus of under a year.
 - Low step counts partly reflect existing illness, so +5.5 is an upper bound.
 

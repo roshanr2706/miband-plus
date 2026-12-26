@@ -109,8 +109,8 @@ export function recoveryZoneForScore(score: number): 'green' | 'yellow' | 'red' 
 }
 
 /**
- * HRV formula weights; they renormalize over what is available. App's own choice: no study gives
- * weights (Doherty 2025). HRV and resting HR count the same because studies disagree on which
+ * HRV formula weights; they renormalize over what is available. App's own choice: we found no
+ * study that gives weights, and most makers don't publish theirs (Doherty 2025). HRV and resting HR count the same because studies disagree on which
  * says more (Altini and Plews 2021, Nuuttila 2024, Flatt 2018).
  */
 export const HRV_RECOVERY_WEIGHTS = { hrv: 0.375, rhr: 0.375, sleep: 0.25 } as const;

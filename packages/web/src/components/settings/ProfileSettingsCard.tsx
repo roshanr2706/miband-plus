@@ -425,6 +425,7 @@ export function ProfileSettingsCard({
             type="button"
             disabled={profileSaving}
             onClick={() => void handleUseSleepNeed(suggestedNeedMin)}
+            aria-label={`${t.sleepNeedOfferUse}: ${formatMinutes(suggestedNeedMin)}`}
             className="font-semibold text-zinc-800 underline underline-offset-2 disabled:opacity-60 dark:text-zinc-100"
           >
             {t.sleepNeedOfferUse}

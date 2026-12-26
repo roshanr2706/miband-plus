@@ -105,7 +105,7 @@ export const zhTW = {
   customMaxHr: '自訂最大心率（留空自動推算）',
   baseSleepNeed: '目標睡眠時間',
   sleepNeedOffer: '依你自己的睡眠，目標可設為 {need}。',
-  sleepNeedGuideline: '你這個年齡的建議睡眠時間：{need}。',
+  sleepNeedGuideline: '你這個年齡的建議睡眠時間，中間值為 {need}。',
   sleepNeedOfferUse: '使用',
   heightCmLabel: '身高 (cm，選填)',
   weightKgLabel: '體重 (kg，選填)',
@@ -398,7 +398,7 @@ export const zhTW = {
   summarySleepShort: '睡眠比所需少了 {debt}。',
   summaryAwakeLong: '你已經清醒 {hours} 小時。',
   summarySleepGood: '睡得很好（睡眠分數 {score}）。',
-  summaryAdviceRest: '出現多項警訊，今天請放輕鬆。',
+  summaryAdviceRest: '身體出現警訊，今天請放輕鬆。',
   summaryAdviceTrain: '今天適合訓練：目標負荷 {min}–{max}%。',
   summaryAdviceEasy: '今天以輕鬆為主，負荷保持在 {max}% 以下。',
   summaryAdviceDone: '已達成今日負荷目標（{strain}%），再多就是額外的了。',
@@ -481,7 +481,7 @@ export const zhTW = {
   standaloneBadge: '本機 SQLite',
   standaloneStorageSummary: '健康紀錄存於手機本機 SQLite，憑證加密保存於系統 Keychain / Keystore。',
   standaloneStorageHint:
-    '本機 SQLite 保留近 180 天高頻心率／血氧／壓力與一年份睡眠／運動紀錄，小米登入憑證加密存放於系統 Keychain / Keystore（僅限本機、不進雲端備份）。開啟 App 或切回前景時會依設定間隔自動同步。',
+    '本機 SQLite 保留近 180 天高頻心率／血氧／壓力與約 15 個月的睡眠／運動紀錄，小米登入憑證加密存放於系統 Keychain / Keystore（僅限本機、不進雲端備份）。開啟 App 或切回前景時會依設定間隔自動同步。',
   standaloneDetailsSummary: '查看儲存與同步說明',
   clearLocalCacheBtn: '清除本機健康快取',
   clearLocalCacheConfirm:

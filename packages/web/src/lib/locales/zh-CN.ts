@@ -107,7 +107,7 @@ export const zhCN: CopyDict = {
   customMaxHr: '自定义最大心率（留空自动推算）',
   baseSleepNeed: '目标睡眠时长',
   sleepNeedOffer: '根据你自己的睡眠，目标可设为 {need}。',
-  sleepNeedGuideline: '你这个年龄的建议睡眠时长：{need}。',
+  sleepNeedGuideline: '你这个年龄的建议睡眠时长，中间值为 {need}。',
   sleepNeedOfferUse: '使用',
   heightCmLabel: '身高 (cm，选填)',
   weightKgLabel: '体重 (kg，选填)',
@@ -400,7 +400,7 @@ export const zhCN: CopyDict = {
   summarySleepShort: '睡眠比所需少了 {debt}。',
   summaryAwakeLong: '你已经清醒 {hours} 小时。',
   summarySleepGood: '睡得很好（睡眠分数 {score}）。',
-  summaryAdviceRest: '出现多项警讯，今天请放轻松。',
+  summaryAdviceRest: '身体出现警讯，今天请放轻松。',
   summaryAdviceTrain: '今天适合训练：目标负荷 {min}–{max}%。',
   summaryAdviceEasy: '今天以轻松为主，负荷保持在 {max}% 以下。',
   summaryAdviceDone: '已达成今日负荷目标（{strain}%），再多就是额外的了。',
@@ -483,7 +483,7 @@ export const zhCN: CopyDict = {
   standaloneBadge: '本地 SQLite',
   standaloneStorageSummary: '健康记录保存在手机本地 SQLite，登录凭证加密存储于系统 Keychain / Keystore。',
   standaloneStorageHint:
-    '本地 SQLite 保留近 180 天高频心率 / 血氧 / 压力与一年份睡眠 / 运动记录，小米登录凭证加密存于系统 Keychain / Keystore（仅限本机、不进入云备份）。打开 App 或切回前台时会按设定间隔自动同步。',
+    '本地 SQLite 保留近 180 天高频心率 / 血氧 / 压力与约 15 个月的睡眠 / 运动记录，小米登录凭证加密存于系统 Keychain / Keystore（仅限本机、不进入云备份）。打开 App 或切回前台时会按设定间隔自动同步。',
   standaloneDetailsSummary: '查看存储与同步说明',
   clearLocalCacheBtn: '清除本地健康缓存',
   clearLocalCacheConfirm:

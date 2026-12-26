@@ -56,7 +56,7 @@ describe('sleep goal in Settings', () => {
     expect(render({ age: 11 }, null)).toContain('<option value="660">');
   });
 
-  const GUIDELINE = 'Guideline for your age:';
+  const GUIDELINE = 'The middle of the guideline for your age is';
   const saved = (age: number, baseSleepNeedMin: number) => ({ age, baseSleepNeedMin, sleepNeedFromAge: undefined });
 
   it('shows the guideline for the age when the saved goal is at least 30 minutes below it', () => {

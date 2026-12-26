@@ -158,9 +158,9 @@ export interface TrendPoint {
   runningStrainPct: number;
   runningStrainIndex: number;
   rawTrimp: number;
-  /** Vigorous minutes (60 % HRR and up), counted once. Body age uses these. */
+  /** Vigorous minutes (60 % HRR and up), counted once. */
   aerobicMin: number;
-  /** Cardio minutes on the WHO scale (see `whoCardioMinutes`), for the weekly goal. */
+  /** Cardio minutes on the WHO scale (see `whoCardioMinutes`), for the weekly goal and body age. */
   cardioMin: number;
   sleepScore: number | null;
   sleepDurationMin: number;

@@ -34,10 +34,10 @@ describe('factorYears', () => {
     expect(factorYears('steps', 10900)).toBe(-1.9);
     expect(factorYears('steps', 30000)).toBe(-1.9);
     expect(factorYears('cardio', 0)).toBe(3.7);
-    expect(factorYears('cardio', 37.5)).toBe(1.1);
-    expect(factorYears('cardio', 75)).toBe(0);
-    expect(factorYears('cardio', 150)).toBe(-0.4);
-    expect(factorYears('cardio', 600)).toBe(-0.4);
+    expect(factorYears('cardio', 75)).toBe(1.1);
+    expect(factorYears('cardio', 150)).toBe(0);
+    expect(factorYears('cardio', 300)).toBe(-0.4);
+    expect(factorYears('cardio', 900)).toBe(-0.4);
   });
 });
 
@@ -75,10 +75,10 @@ describe('estimateBodyAge', () => {
     // Worked out by hand from the formula in docs/algorithms.md, without rounding on the way. The
     // app rounds each row to 0.1 before adding, which can move the total by up to 0.2.
     const near = (got: number, exact: number) => expect(Math.abs(got - exact)).toBeLessThan(0.2);
-    near(est(21, 'male', 46, 58, 8000, 90), 21.06); // +0.95 −0.60 −0.29
-    near(est(35, 'female', 30, 63, 6500, 60), 34.55); // −0.60 −0.17 +0.32
-    near(est(35, 'female', 42, 52, 9000, 120), 28.71); // −4.56 −1.12 −0.61
-    near(est(45, 'male', null, null, 5500, 30), 46.39); // +1.39
+    near(est(21, 'male', 46, 58, 8000, 180), 21.06); // +0.95 −0.60 −0.29
+    near(est(35, 'female', 30, 63, 6500, 120), 34.55); // −0.60 −0.17 +0.32
+    near(est(35, 'female', 42, 52, 9000, 240), 28.71); // −4.56 −1.12 −0.61
+    near(est(45, 'male', null, null, 5500, 60), 46.39); // +1.39
     near(est(45, 'male', 30, 72, 3500, null), 52.75); // +1.65 +0.60 +5.50
   });
 
@@ -196,6 +196,27 @@ describe('buildBodyAge', () => {
       TZ,
     ).current!;
     expect(cur.contributions.find((c) => c.factor === 'steps')!.value).toBe(9000);
+  });
+
+  it('counts a brisk walk, one hard minute as two, like the weekly cardio card', () => {
+    const walk = (date: string) => {
+      const t0 = Math.floor(Date.parse(`${date}T18:00:00+08:00`) / 1000);
+      return Array.from({ length: 60 }, (_, i) => ({ timestamp: t0 + i * 60, bpm: 116 }));
+    };
+    const walker: PulseDataReader = {
+      ...reader,
+      getHeartRateByDateRange: (s, e) =>
+        new Map(
+          dates
+            .filter((d) => d >= s && d <= e)
+            .map((d) => [d, [...hrDay(d, 80), ...walk(d)].sort((a, b) => a.timestamp - b.timestamp)]),
+        ),
+    };
+    const cardio = buildBodyAge(walker, TODAY, 'default', TZ).current!.contributions.find((c) => c.factor === 'cardio')!;
+    const week = buildTrends(walker, 7, TODAY, 'default', TZ).points.reduce((sum, p) => sum + p.cardioMin, 0);
+    expect(week).toBeGreaterThan(300);
+    expect(cardio.value).toBe(Math.round(week));
+    expect(cardio.years).toBeLessThanOrEqual(0);
   });
 
   it('needs four finished worn days in the week before it judges steps or cardio', () => {

@@ -81,7 +81,7 @@
 
 ## 快速開始（Android / iOS 手機 App）
 
-直接在手機安裝即可使用。近 180 天高頻心率／血氧／壓力與一年份睡眠／運動紀錄皆保存在手機本機 SQLite，小米登入憑證加密存放於 **Android Keystore（AES-256-GCM）／ iOS 僅限本機 Keychain**。
+直接在手機安裝即可使用。近 180 天高頻心率／血氧／壓力與約 15 個月的睡眠／運動紀錄皆保存在手機本機 SQLite，小米登入憑證加密存放於 **Android Keystore（AES-256-GCM）／ iOS 僅限本機 Keychain**。
 
 ### Android（`.apk`）
 - 👉 **[前往 GitHub Releases 下載最新正式簽章 Android APK](https://github.com/chiehmin/miband-pulse/releases/latest)** · ✨ **[一鍵加入 Obtainium 正式版自動更新](https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522dev.cmwang.mibandpulse%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fchiehmin%252Fmiband-pulse%2522%252C%2522author%2522%253A%2522chiehmin%2522%252C%2522name%2522%253A%2522MiBand%2520Pulse%2522%252C%2522additionalSettings%2522%253A%2522%257B%255C%2522includePrereleases%255C%2522%253Afalse%252C%255C%2522fallbackToOlderReleases%255C%2522%253Atrue%252C%255C%2522apkFilterRegEx%255C%2522%253A%255C%2522miband-pulse-%255B0-9%255D%252B%255C%255C%255C%255C.%255B0-9%255D%252B%255C%255C%255C%255C.%255B0-9%255D%252B-android%255C%255C%255C%255C.apk%2524%255C%2522%257D%2522%257D)**

@@ -43,11 +43,12 @@ const REGULARITY_NEUTRAL = 70;
  */
 const STEPS_YEARS = { at: [3500, 5800, 7000, 7800, 10900], years: [5.5, 0.5, 0, -0.4, -1.9] } as const;
 /**
- * Years by weekly minutes at 60 % of heart rate reserve or more. From risk ratios of
+ * Years by weekly cardio minutes as the WHO counts them (`whoCardioMinutes`: a hard minute is two), which
+ * is what Activity shows. 75 of them are about 4.4 MET hours. From risk ratios of
  * 0.77 / 0.69 / 0.66 at 4.375 / 8.75 / 17.5 MET hours a week against none (Oxford pooled analysis,
- * link in docs/algorithms.md), set to 0 at 75 minutes.
+ * link in docs/algorithms.md), set to 0 at 150 minutes.
  */
-const CARDIO_YEARS = { at: [0, 37.5, 75, 150], years: [3.7, 1.1, 0, -0.4] } as const;
+const CARDIO_YEARS = { at: [0, 75, 150, 300], years: [3.7, 1.1, 0, -0.4] } as const;
 /** Finished days of 10 hours of heart rate or more (`WORN_DAY_MIN`) a week needs before steps or cardio are judged (app's own choice: over half). */
 export const BODY_AGE_MIN_WEEK_DAYS = 4;
 /** Days of trend data fetched (8 weeks plus most of a 60-day resting HR baseline). */
@@ -214,7 +215,7 @@ function assemble(
       // A week with the band mostly off has no cardio reading; it is not a week with no cardio.
       weeklyCardioMin:
         week.length === 7 && wornDays.length >= BODY_AGE_MIN_WEEK_DAYS
-          ? week.reduce((s, p) => s + p.aerobicMin, 0)
+          ? week.reduce((s, p) => s + p.cardioMin, 0)
           : null,
     });
     if (est.factorsAvailable > 0 || est.baseSource === 'fitness_age') weeks.push(est);

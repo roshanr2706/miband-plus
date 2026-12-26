@@ -11,7 +11,7 @@ describe('notification text', () => {
     expect(notificationTextFor(copy.en, { kind: 'strain_target', values: { strain: 48, min: 40, max: 60 } }).body).toBe(
       "Strain 48% is in today's target of 40–60%.",
     );
-    expect(notificationTextFor(copy.en, { kind: 'warning_signs', values: { count: 3 } }).body).toContain('3 body signals');
+    expect(notificationTextFor(copy.en, { kind: 'warning_signs', values: { count: 3 } }).body).toContain('your baseline: 3.');
     expect(
       notificationTextFor(copy.en, { kind: 'bedtime', values: { bedtime: 1330, wake: 405, need: 450 } }).body,
     ).toBe('Bed by 22:10 gets you 7h 30m of sleep before 06:45.');
