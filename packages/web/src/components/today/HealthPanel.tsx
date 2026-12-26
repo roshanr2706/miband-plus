@@ -119,7 +119,7 @@ export const HealthPanel = memo(function HealthPanel({
                     </span>
                   ) : (
                     <span className="mt-1 max-w-[150px] font-body text-body-sm text-on-variant">
-                      {t.cardioFitnessUncalibratedTitle}
+                      {cf.roughEstimate ? t.fitnessAgeNeedsRun : t.cardioFitnessUncalibratedTitle}
                     </span>
                   )}
                 </FitnessOrb>
@@ -141,6 +141,9 @@ export const HealthPanel = memo(function HealthPanel({
                     <span className="font-label text-label-sm uppercase text-on-variant">
                       VO₂ max
                     </span>
+                    {cf.roughEstimate && (
+                      <span className="font-body text-body-sm text-on-variant">{t.roughEstimate}</span>
+                    )}
                   </div>
                   {rhr && (
                     <div className="flex flex-col gap-1">

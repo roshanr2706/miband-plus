@@ -27,6 +27,7 @@ import {
   shiftIsoDate,
   StoredSleepRow,
   StoredWorkoutRow,
+  trustedVo2Max,
   WorkoutRecord,
   WorkoutVo2Context,
 } from '../index.js';
@@ -279,15 +280,49 @@ describe('Elevation-Filtered VO2 max (Zero Misjudgment & Zero Regression)', () =
     expect(slowJog.vo2Max).toBeCloseTo(32.6, 1);
   });
 
-  it('uses the walk test only from age 30, the youngest age it was built on', () => {
+  it('takes a walk from age 18, as a rough estimate under 30, the youngest age the test was built on', () => {
     const at = (actualAge: number) =>
       evaluateWorkoutVo2Detailed(makeWalkWorkout({}), { ...DEFAULT_VO2_CTX, actualAge });
-    expect(at(29).estimate).toBeNull();
-    expect(at(29).excludedByElevation).toBe(false);
-    expect(at(30).estimate?.method).toBe('walking_calibrated');
-    expect(at(75).estimate?.method).toBe('walking_calibrated');
+    expect(at(17).estimate).toBeNull();
+    expect(at(17).excludedByElevation).toBe(false);
+    for (const age of [18, 29]) {
+      expect(at(age).estimate).toMatchObject({ method: 'walking_calibrated', roughEstimate: true });
+    }
+    for (const age of [30, 75]) {
+      expect(at(age).estimate?.method).toBe('walking_calibrated');
+      expect(at(age).estimate?.roughEstimate).toBeUndefined();
+    }
     // Runs are not affected.
-    expect(evaluateWorkoutVo2Detailed(makeRunWorkout({}), { ...DEFAULT_VO2_CTX, actualAge: 19 }).estimate).not.toBeNull();
+    const run = evaluateWorkoutVo2Detailed(makeRunWorkout({}), { ...DEFAULT_VO2_CTX, actualAge: 19 }).estimate;
+    expect(run?.method).toBe('running_calibrated');
+    expect(run?.roughEstimate).toBeUndefined();
+  });
+
+  it('shows a rough VO2 max from walks under 30, with no rating or fitness age, until there is a run', () => {
+    for (const sex of ['male', 'female', 'other'] as const) {
+      const at = (age: number, workouts: WorkoutRecord[]) =>
+        calculateCardioFitness({ age, sex, weightKg: 70, restingHrBaseline: 60, workouts });
+      const young = at(22, [makeWalkWorkout({})]);
+      expect(young).toMatchObject({
+        method: 'walking_calibrated', roughEstimate: true, rating: null, fitnessAge: null, ageDelta: null, calibratedRunsCount: 1,
+      });
+      expect(young.vo2Max).toBeGreaterThan(20);
+      expect(trustedVo2Max(young)).toBeNull();
+
+      const thirty = at(30, [makeWalkWorkout({})]);
+      expect(thirty.roughEstimate).toBeUndefined();
+      expect(thirty.rating).not.toBeNull();
+      expect(thirty.fitnessAge).not.toBeNull();
+      expect(trustedVo2Max(thirty)).toBe(thirty.vo2Max);
+
+      const later = Math.floor(Date.parse('2026-12-11T00:00:00Z') / 1000);
+      const both = at(22, [makeRunWorkout({}), makeWalkWorkout({ startTime: later })]);
+      expect(both.method).toBe('running_calibrated');
+      expect(both.roughEstimate).toBeUndefined();
+      expect(both.fitnessAge).not.toBeNull();
+      expect(trustedVo2Max(both)).toBe(both.vo2Max);
+    }
+    expect(trustedVo2Max(calculateCardioFitness({ age: 22, sex: 'male', restingHrBaseline: 60, workouts: [] }))).toBeNull();
   });
 });
 

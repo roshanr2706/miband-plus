@@ -109,6 +109,7 @@ export const en: CopyDict = {
   customMaxHr: 'Max HR (auto if blank)',
   baseSleepNeed: 'Sleep Goal',
   sleepNeedOffer: 'Your own nights suggest a goal of {need}.',
+  sleepNeedGuideline: 'Guideline for your age: {need}.',
   sleepNeedOfferUse: 'Use it',
   heightCmLabel: 'Height (cm)',
   weightKgLabel: 'Weight (kg)',
@@ -265,6 +266,8 @@ export const en: CopyDict = {
   selectDate: 'Select date',
   cardioFitnessTitle: 'Cardio Fitness',
   estimatedBadge: 'Est.',
+  roughEstimate: 'Rough estimate',
+  fitnessAgeNeedsRun: 'Needs an outdoor run',
   vo2MaxLabel: 'Est. VO₂ max',
   fitnessAgeLabel: 'Fitness Age',
   yearsUnit: 'yrs',
@@ -292,9 +295,9 @@ export const en: CopyDict = {
   methodWalkingCalibrated: 'Walk calibrated',
   cardioFitnessUncalibratedTitle: 'Record outdoor cardio to unlock',
   cardioFitnessCalibrating:
-    'No qualifying outdoor cardio yet. Track a 15+ min flat outdoor run (≥ 1.5 km) or brisk outdoor walk (≥ 1.6 km, ≥ 5 km/h; from age 30, requires weight in Settings) with your band to unlock VO₂ max and Fitness Age.',
+    'No qualifying outdoor cardio yet. Track a 15+ min flat outdoor run (≥ 1.5 km) or brisk outdoor walk (≥ 1.6 km, ≥ 5 km/h; from age 18, requires weight in Settings) with your band to unlock VO₂ max and Fitness Age. Under 30, a walk gives only a rough VO₂ max and Fitness Age needs a run.',
   tipCardioFitness:
-    'Calibrated from real outdoor cardio in the past 60 days using recency-weighted EWMA smoothing: ACSM for flat outdoor runs (≥15 min, ≥1.5 km) or Rockport for brisk outdoor walks (≥15 min, ≥1.6 km, ≥5 km/h; from age 30, requires weight in Settings), filtering hilly terrain and forgotten-timer sessions, and mapping VO₂ max to FRIEND norms for Fitness Age.',
+    'Calibrated from real outdoor cardio in the past 60 days using recency-weighted EWMA smoothing: ACSM for flat outdoor runs (≥15 min, ≥1.5 km) or Rockport for brisk outdoor walks (≥15 min, ≥1.6 km, ≥5 km/h; from age 18, a rough estimate with no Fitness Age under 30, requires weight in Settings), filtering hilly terrain and forgotten-timer sessions, and mapping VO₂ max to FRIEND norms for Fitness Age.',
   detectedActivitiesTitle: 'Auto-tracked',
   detectedCadence: '{n} steps/min',
   detectedSaveFailed: 'Could not save. Try again.',
@@ -487,7 +490,7 @@ export const en: CopyDict = {
   standaloneBadge: 'SQLite',
   standaloneStorageSummary: 'History stays in local SQLite; tokens stay encrypted in Keychain / Keystore.',
   standaloneStorageHint:
-    'On-device SQLite stores 155 days of high-frequency HR/SpO₂/stress and 1 year of sleep/workout history locally, with Xiaomi session tokens encrypted in device-only Keychain / Keystore. Syncs automatically on launch and foreground resume.',
+    'On-device SQLite stores 180 days of high-frequency HR/SpO₂/stress and 1 year of sleep/workout history locally, with Xiaomi session tokens encrypted in device-only Keychain / Keystore. Syncs automatically on launch and foreground resume.',
   standaloneDetailsSummary: 'Storage & sync details',
   clearLocalCacheBtn: 'Clear Local Cache',
   clearLocalCacheConfirm:
@@ -662,7 +665,7 @@ export const en: CopyDict = {
   activityTitle: 'Activity & Training',
   comparisonTitle: 'Today vs. 7D vs. 30D',
   tipComparison:
-    'Compares today against your prior 7-day (D-7..D-1) and 30-day (D-30..D-1) personal averages (excluding today). Changes within your usual day-to-day range stay neutral, and in-progress daily totals (steps, burn, strain) are not penalized mid-day.',
+    'Compares today against your prior 7-day (D-7..D-1) and 30-day (D-30..D-1) personal averages (excluding today). Small changes, judged by your own day-to-day variation, stay neutral, and in-progress daily totals (steps, burn, strain) are not penalized mid-day.',
   comparisonColToday: 'Today',
   comparisonCol7d: '7D Avg',
   comparisonCol30d: '30D Avg',

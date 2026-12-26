@@ -82,7 +82,7 @@ Every metric is implemented in [`packages/core/src/analytics/`](packages/core/sr
 | **Today vs. 7D vs. 30D Comparison** | Leakage-free `[D-7..D-1]` & `[D-30..D-1]` comparison table across 9 recovery & activity metrics with polarity-aware deltas |
 | **Elevation-Aware VO₂ max & Fitness Age** | Flat outdoor run (ACSM) & brisk walk (Rockport) calibration with automatic hill & forgotten-timer filtering, per-workout VO₂ max & FRIEND age norms |
 | **Automatic Activity Detection** | Finds exercise you didn't log: 10+ minutes at or above 50% of heart rate reserve (dips under 3 min don't break it; sleep & logged workouts skipped), with strain, zones, average HR, a walk/run/cardio guess from step cadence and the band's own active-minute check; confirm, change type or dismiss each one |
-| **Training Load (ACWR) & Workouts** | 7-day acute vs. 28-day chronic balance, weekly Z2+ cardio goal, sport-filterable workout logs with expandable HR zones/pace/elevation/SpO₂ & Flex-HR calorie burn |
+| **Training Load (ACWR) & Workouts** | 7-day acute vs. 28-day chronic balance, weekly cardio-minutes goal, sport-filterable workout logs with expandable HR zones/pace/elevation/SpO₂ & Flex-HR calorie burn |
 
 > **Not a medical device.** MiBand+ is a wellness and training tool. Its numbers are estimates.
 

@@ -38,7 +38,7 @@ import { planBedtime } from './bedtimePlanner.js';
 import { createCarryover } from './carryover.js';
 import { buildDailySummary } from './dailySummary.js';
 import { calculateBmrKcal, totalBurnKcal } from './energy.js';
-import { calculateCardioFitness } from './fitness.js';
+import { calculateCardioFitness, trustedVo2Max } from './fitness.js';
 import { calculateHealthMonitor } from './healthMonitor.js';
 import { loadDayHrSummaries, loadDayHrSummariesAsync } from './hrSummary.js';
 import { createLoadHistory } from './loadHistory.js';
@@ -57,7 +57,7 @@ import {
   scoredConsistency,
   type SleepAnalysisResult,
 } from './sleep.js';
-import { resolveSleepHabits } from './sleepHabits.js';
+import { resolveSleepHabits, resolveUsualWakeMin } from './sleepHabits.js';
 import { calculateDailyStrain, resolveEffectiveMaxHrForDate } from './strain.js';
 import { resolveDailyStress } from './stress.js';
 import {
@@ -192,7 +192,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
   const effectiveTodayRhr = todayRhr ?? rhrBaselineMean;
   // 14-day Sleep Regularity (circular bedtime/wake SD + Social Jetlag); its score is the
   // consistency part of the sleep score.
-  const sleepRegularity = resolveSleepRegularityForDate(effectiveDate, primaryEpisodeByDate, timeZone);
+  const sleepRegularity = resolveSleepRegularityForDate(effectiveDate, sleepByDate, timeZone);
   const baseTodaySleep = calculateSleepAnalysis(
     todaySessions,
     profile.baseSleepNeedMin,
@@ -300,10 +300,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     hrProfile,
     () => cardioFitness.restingHrUsed,
   );
-  const calibratedVo2 =
-    cardioFitness.method === 'running_calibrated' || cardioFitness.method === 'walking_calibrated'
-      ? cardioFitness.vo2Max
-      : null;
+  const calibratedVo2 = trustedVo2Max(cardioFitness);
   const workoutKcalFallback = todayWorkouts.reduce((sum, w) => sum + (w.calories ?? 0), 0);
   const todaySleepIntervals = extractSleepIntervalsForDate(effectiveDate, sleepByDate);
   const todaySteps = stepsMap.get(effectiveDate) ?? 0;
@@ -370,7 +367,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
           // The debt tomorrow's sleep will be scored with, so plan and score ask for the same.
           debtMin: carryover.priorSleepDebtMin(shiftIsoDate(effectiveDate, 1)),
           strainPct: todayStrain.strainPct,
-          usualWakeMin: sleepRegularity?.avgWakeTimeMin ?? null,
+          usualWakeMin: resolveUsualWakeMin(effectiveDate, sleepByDate, timeZone),
           plannedWake: profile.plannedWake ?? null,
           ...resolveSleepHabits(effectiveDate, primaryEpisodeByDate),
         })

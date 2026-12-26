@@ -30,6 +30,8 @@ interface Day {
   /** Band off all day, or worn only from 9:00 for this many hours (no sleep recorded). */
   off?: boolean;
   onlyHours?: number;
+  /** Band on only for the session. */
+  onlySession?: boolean;
   noRhr?: boolean;
   sleepMin?: number;
 }
@@ -48,15 +50,19 @@ function reader(p: Person): PulseDataReader {
     const date = shiftIsoDate(END, i - p.days.length + 1);
     if (day.off) return;
     const samples: HeartRateSample[] = [];
-    const start = at(date, day.onlyHours != null ? 9 : 0);
-    const end = day.onlyHours != null ? start + day.onlyHours * 3600 : at(date, 24);
+    const start = at(date, day.onlySession ? 17 : day.onlyHours != null ? 9 : 0);
+    const end = day.onlySession
+      ? start + (day.train ?? 0) * 60
+      : day.onlyHours != null
+        ? start + day.onlyHours * 3600
+        : at(date, 24);
     const session = [at(date, 17), at(date, 17) + (day.train ?? 0) * 60];
     for (let t = start; t < end; t += 60) {
       const bpm = t >= session[0] && t < session[1] ? (day.bpm ?? 150) : t < at(date, 7) ? 52 : 74;
       samples.push({ timestamp: t, bpm });
     }
     hr.set(date, samples);
-    if (day.onlyHours != null) return;
+    if (day.onlyHours != null || day.onlySession) return;
     const durationMin = day.sleepMin ?? 450;
     const wake = at(date, 7);
     sleep.push({
@@ -126,6 +132,26 @@ describe('days without the band', () => {
     // The short day still shows its own effort.
     const shortDay = today({ days: [...ATHLETE, { onlyHours: 9, train: 30 }] });
     expect(shortDay.strain.rawTrimp).toBeGreaterThan(30);
+  });
+
+  it('keeps the training load of someone who wears the band under ten hours a day', () => {
+    // Four sessions a week of 30 to 70 minutes at 140 to 157 bpm, band on for nothing else.
+    const workoutsOnly = today({
+      days: repeat(119, (i) =>
+        [0, 2, 4, 5].includes(i % 7)
+          ? { onlySession: true, train: 30 + ((i * 13) % 41), bpm: 140 + ((i * 7) % 18) }
+          : { off: true },
+      ),
+    });
+    expect(workoutsOnly.trainingLoad).toMatchObject({ wornDays: 16, calibrating: false });
+    expect(workoutsOnly.trainingLoad.chronicTrimp28d).toBeGreaterThan(50);
+    expect(workoutsOnly.trainingLoad.chronicTrimp28d).toBeLessThan(110);
+    expect(workoutsOnly.trainingLoad.acwr).toBeGreaterThan(0.7);
+    expect(workoutsOnly.trainingLoad.acwr).toBeLessThan(1.4);
+
+    // 9:00 to 18:45, training every second day.
+    const office = today({ days: repeat(119, (i) => ({ onlyHours: 9.75, train: i % 2 ? 0 : 50 })) });
+    expect(office.trainingLoad.calibrating).toBe(false);
   });
 
   it('leaves days without the band out of the load, however long the gap', () => {

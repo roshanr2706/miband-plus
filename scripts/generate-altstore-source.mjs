@@ -247,7 +247,7 @@ export function buildAltStoreSource(releases, repo = DEFAULT_REPO) {
     subtitle: 'HRV Recovery, Anomaly Radar, Strain, Stress & VO₂ max',
     localizedDescription:
       'Unlock the full physiology potential of your Xiaomi Mi Band — with zero home server and zero subscriptions.\n\n' +
-      'MiBand Pulse connects directly to Xiaomi Mi Fitness Cloud from your iPhone, stores 155+ days of history in on-device SQLite (credentials encrypted in device-only iOS Keychain), and computes transparent, unit-tested sports-science metrics across 4 dedicated tabs (Today, Trends, Activity, Settings):\n' +
+      'MiBand Pulse connects directly to Xiaomi Mi Fitness Cloud from your iPhone, stores 180 days of history in on-device SQLite (credentials encrypted in device-only iOS Keychain), and computes transparent, unit-tested sports-science metrics across 4 dedicated tabs (Today, Trends, Activity, Settings):\n' +
       '• Recovery Score (0–100%) & 7-Day HRV Status from overnight ln(HRV), Resting HR, Sleep & SpO₂ vs. your 30–60 day personal baseline\n' +
       '• Health Monitor (Body Anomaly Radar): screens overnight RHR, ln(HRV), median SpO₂ & breath rate for early illness/fatigue alerts, auto-capping daily target strain at 0–25% with cross-timezone jet-lag protection\n' +
       '• Cardiovascular Strain (0–100% & 0–21) via Banister exponential TRIMP, daily target zone & HR curve with hourly steps overlay\n' +

@@ -51,7 +51,7 @@ export function suggestSleepNeed(
   if (own < currentNeedMin + OFFER_STEP_MIN) return null;
   const { min, max } = sleepNeedRange(age);
   const needMin = Math.min(max, Math.round(own / OFFER_STEP_MIN) * OFFER_STEP_MIN);
-  return needMin >= min && needMin > currentNeedMin ? needMin : null;
+  return needMin >= min && needMin >= currentNeedMin + OFFER_STEP_MIN ? needMin : null;
 }
 
 /**

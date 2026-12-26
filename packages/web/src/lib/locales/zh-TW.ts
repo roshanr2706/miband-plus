@@ -105,6 +105,7 @@ export const zhTW = {
   customMaxHr: '自訂最大心率（留空自動推算）',
   baseSleepNeed: '目標睡眠時間',
   sleepNeedOffer: '依你自己的睡眠，目標可設為 {need}。',
+  sleepNeedGuideline: '你這個年齡的建議睡眠時間：{need}。',
   sleepNeedOfferUse: '使用',
   heightCmLabel: '身高 (cm，選填)',
   weightKgLabel: '體重 (kg，選填)',
@@ -255,6 +256,8 @@ export const zhTW = {
   selectDate: '選擇日期',
   cardioFitnessTitle: '心肺適能與體能年齡',
   estimatedBadge: '推估值',
+  roughEstimate: '粗略推估',
+  fitnessAgeNeedsRun: '需要一次戶外跑步',
   vo2MaxLabel: '最大攝氧量 (VO₂ max)',
   fitnessAgeLabel: '體能年齡',
   yearsUnit: '歲',
@@ -282,9 +285,9 @@ export const zhTW = {
   methodWalkingCalibrated: '戶外快走校正',
   cardioFitnessUncalibratedTitle: '完成戶外有氧運動以解鎖推估',
   cardioFitnessCalibrating:
-    '尚無合格的戶外有氧紀錄。佩戴手環完成一次 15 分鐘以上平地戶外跑步（≥ 1.5 km）或戶外快走（≥ 1.6 km、時速 ≥ 5 km/h，需年滿 30 歲並於「設定」填寫體重）後，即可推算 VO₂ max 與體能年齡。',
+    '尚無合格的戶外有氧紀錄。佩戴手環完成一次 15 分鐘以上平地戶外跑步（≥ 1.5 km）或戶外快走（≥ 1.6 km、時速 ≥ 5 km/h，需年滿 18 歲並於「設定」填寫體重）後，即可推算 VO₂ max 與體能年齡。未滿 30 歲時，快走只能得出粗略的 VO₂ max，體能年齡需要跑步紀錄。',
   tipCardioFitness:
-    '依近 60 天真實戶外有氧運動推算並採近因加權 EWMA 平滑：有戶外跑步（≥15 分、≥1.5 km）採 ACSM 跑步公式；否則改採戶外快走（≥15 分、≥1.6 km、時速 ≥5 km/h，需年滿 30 歲並先於設定填寫體重）Rockport 公式，自動排除坡度起伏與忘記停錶等異常紀錄，再依同齡常模換算體能年齡。',
+    '依近 60 天真實戶外有氧運動推算並採近因加權 EWMA 平滑：有戶外跑步（≥15 分、≥1.5 km）採 ACSM 跑步公式；否則改採戶外快走（≥15 分、≥1.6 km、時速 ≥5 km/h，需年滿 18 歲並先於設定填寫體重；未滿 30 歲僅為粗略推估，不換算體能年齡）Rockport 公式，自動排除坡度起伏與忘記停錶等異常紀錄，再依同齡常模換算體能年齡。',
   detectedActivitiesTitle: '自動記錄',
   detectedCadence: '每分鐘 {n} 步',
   detectedSaveFailed: '無法儲存，請再試一次。',
@@ -477,7 +480,7 @@ export const zhTW = {
   standaloneBadge: '本機 SQLite',
   standaloneStorageSummary: '健康紀錄存於手機本機 SQLite，憑證加密保存於系統 Keychain / Keystore。',
   standaloneStorageHint:
-    '本機 SQLite 保留近 155 天高頻心率／血氧／壓力與一年份睡眠／運動紀錄，小米登入憑證加密存放於系統 Keychain / Keystore（僅限本機、不進雲端備份）。開啟 App 或切回前景時會依設定間隔自動同步。',
+    '本機 SQLite 保留近 180 天高頻心率／血氧／壓力與一年份睡眠／運動紀錄，小米登入憑證加密存放於系統 Keychain / Keystore（僅限本機、不進雲端備份）。開啟 App 或切回前景時會依設定間隔自動同步。',
   standaloneDetailsSummary: '查看儲存與同步說明',
   clearLocalCacheBtn: '清除本機健康快取',
   clearLocalCacheConfirm:
@@ -643,7 +646,7 @@ export const zhTW = {
   activityTitle: '活動與訓練',
   comparisonTitle: '今日 vs. 7 天 vs. 30 天',
   tipComparison:
-    '將今日指標與過去 7 天（D-7～D-1）及 30 天（D-30～D-1）個人均值對比（排除今日避免自我稀釋）。在你平日波動範圍內的變化維持中性色；今日進行中的累積指標（步數、熱量、負荷）低於全日均值時不標紅字。',
+    '將今日指標與過去 7 天（D-7～D-1）及 30 天（D-30～D-1）個人均值對比（排除今日避免自我稀釋）。較小的變化（依你自己的日常波動判斷）維持中性色；今日進行中的累積指標（步數、熱量、負荷）低於全日均值時不標紅字。',
   comparisonColToday: '今日',
   comparisonCol7d: '7 天均',
   comparisonCol30d: '30 天均',

@@ -5,6 +5,7 @@ import {
   type BodyAgeInput,
   buildBodyAge,
   buildBodyAgeAsync,
+  buildDailyOverview,
   buildTrends,
   DEFAULT_USER_PROFILE,
   estimateBodyAge,
@@ -71,11 +72,14 @@ describe('estimateBodyAge', () => {
   it('matches the worked examples for five kinds of user', () => {
     const est = (actualAge: number, sex: 'male' | 'female', vo2Max: number | null, rhr: number | null, steps: number, cardio: number | null) =>
       estimateBodyAge({ date: '2026-12-12', actualAge, sex, vo2Max, restingHrBpm: rhr, sleepRegularityScore: null, avgSteps: steps, weeklyCardioMin: cardio }).bodyAge;
-    expect(est(21, 'male', 46, 58, 8000, 90)).toBeCloseTo(21.1, 0);
-    expect(est(35, 'female', 30, 63, 6500, 60)).toBeCloseTo(34.7, 0);
-    expect(est(35, 'female', 42, 52, 9000, 120)).toBeCloseTo(28.7, 0);
-    expect(est(45, 'male', null, null, 5500, 30)).toBeCloseTo(46.4, 0);
-    expect(est(45, 'male', 30, 72, 3500, null)).toBeCloseTo(52.9, 0);
+    // Worked out by hand from the formula in docs/algorithms.md, without rounding on the way. The
+    // app rounds each row to 0.1 before adding, which can move the total by up to 0.2.
+    const near = (got: number, exact: number) => expect(Math.abs(got - exact)).toBeLessThan(0.2);
+    near(est(21, 'male', 46, 58, 8000, 90), 21.06); // +0.95 −0.60 −0.29
+    near(est(35, 'female', 30, 63, 6500, 60), 34.55); // −0.60 −0.17 +0.32
+    near(est(35, 'female', 42, 52, 9000, 120), 28.71); // −4.56 −1.12 −0.61
+    near(est(45, 'male', null, null, 5500, 30), 46.39); // +1.39
+    near(est(45, 'male', 30, 72, 3500, null), 52.75); // +1.65 +0.60 +5.50
   });
 
   it('is finite and sensible at every age, and never makes a child younger than 15', () => {
@@ -136,10 +140,63 @@ describe('buildBodyAge', () => {
     Object.entries(reader).map(([k, fn]) => [k, async (...a: unknown[]) => (fn as (...x: unknown[]) => unknown)(...a)]),
   ) as unknown as AsyncPulseDataReader;
 
-  const hrDay = (date: string, bpm: number) => {
-    const t0 = Math.floor(Date.parse(`${date}T09:00:00+08:00`) / 1000);
-    return Array.from({ length: 180 }, (_, i) => ({ timestamp: t0 + i * 60, bpm }));
+  /** Heart rate every 10 minutes from `from` o'clock for `hours`. */
+  const hrDay = (date: string, bpm: number, hours = 14, from = 8) => {
+    const t0 = Math.floor(Date.parse(`${date}T00:00:00+08:00`) / 1000) + from * 3600;
+    return Array.from({ length: hours * 6 + 1 }, (_, i) => ({ timestamp: t0 + i * 600, bpm }));
   };
+  /** Someone who wears the band every day. */
+  const wearer: PulseDataReader = {
+    ...reader,
+    getHeartRateByDateRange: (s, e) =>
+      new Map(dates.filter((d) => d >= s && d <= e).map((d) => [d, hrDay(d, 80)])),
+  };
+
+  it('does not take a band worn only at night, or for minutes a day, for a life without moving', () => {
+    const at = (hours: number, from: number, steps: number) => {
+      const cur = buildBodyAge(
+        {
+          ...reader,
+          getHeartRateByDateRange: (s, e) =>
+            new Map(dates.filter((d) => d >= s && d <= e).map((d) => [d, hrDay(d, 60, hours, from)])),
+          getStepsByDateRange: (s, e) =>
+            new Map(dates.filter((d) => d >= s && d <= e).map((d) => [d, steps])),
+        },
+        TODAY,
+        'default',
+        TZ,
+      ).current!;
+      return cur.contributions.filter((c) => c.factor === 'steps' || c.factor === 'cardio');
+    };
+    for (const nothing of [at(7, 0, 150), at(0, 12, 20), at(9.5, 9, 3000)]) {
+      expect(nothing.map((c) => [c.value, c.years])).toEqual([[null, 0], [null, 0]]);
+    }
+    expect(at(10, 9, 3000).map((c) => c.value)).toEqual([3000, 0]);
+  });
+
+  it('leaves the steps of barely worn days out of the average', () => {
+    const cur = buildBodyAge(
+      {
+        ...wearer,
+        getHeartRateByDateRange: (s, e) =>
+          new Map(
+            dates
+              .filter((d) => d >= s && d <= e)
+              .map((d) => [d, hrDay(d, 80, d === shiftIsoDate(TODAY, -2) ? 2 : 14)]),
+          ),
+        getStepsByDateRange: (s, e) =>
+          new Map(
+            dates
+              .filter((d) => d >= s && d <= e)
+              .map((d) => [d, d === shiftIsoDate(TODAY, -2) ? 100 : 9000]),
+          ),
+      },
+      TODAY,
+      'default',
+      TZ,
+    ).current!;
+    expect(cur.contributions.find((c) => c.factor === 'steps')!.value).toBe(9000);
+  });
 
   it('needs four finished worn days in the week before it judges steps or cardio', () => {
     const at = (worn: number) => {
@@ -161,7 +218,7 @@ describe('buildBodyAge', () => {
 
   it('leaves out today\'s unfinished steps when there are enough finished days', () => {
     const r: PulseDataReader = {
-      ...reader,
+      ...wearer,
       getStepsByDateRange: (s, e) =>
         new Map(dates.filter((d) => d >= s && d <= e).map((d) => [d, d === TODAY ? 120 : 9000])),
     };
@@ -191,6 +248,48 @@ describe('buildBodyAge', () => {
     expect(cur.base).toBe(estimateBodyAge({ date: TODAY, actualAge: 40, sex: DEFAULT_USER_PROFILE.sex, vo2Max, restingHrBpm: null, sleepRegularityScore: null, avgSteps: null, weeklyCardioMin: null }).base);
   });
 
+  it('starts from real age for someone under 30 whose VO2 max comes from walks only', () => {
+    const walks = [-20, -10, -3].map((off) => {
+      const date = shiftIsoDate(TODAY, off);
+      const startTime = Math.floor(Date.parse(`${date}T07:00:00+08:00`) / 1000);
+      return {
+        date, startTime, endTime: startTime + 1200, sportKey: 'outdoor_walking', category: 'walking', sportType: 2,
+        durationSec: 1200, distanceM: 2000, calories: 100, avgHr: 120, maxHr: 130, minHr: 90, avgPaceSecPerKm: 600,
+        maxSpeedKmh: null, steps: null, avgCadence: 110,
+        zonesSec: { warmup: 0, fatBurn: 0, aerobic: 0, anaerobic: 0, extreme: 0 },
+      };
+    });
+    const at = (age: number): PulseDataReader => ({
+      ...reader,
+      getUserProfile: () => ({ ...DEFAULT_USER_PROFILE, age, weightKg: 70 }),
+      getWorkoutsByDateRange: (s, e) => walks.filter((w) => w.date >= s && w.date <= e),
+    });
+    const trends = buildTrends(at(24), 30, TODAY, 'default', TZ);
+    expect(trends.cardioFitness.vo2Max).not.toBeNull();
+    expect(trends.workouts.every((w) => w.vo2MaxEstimate != null && w.vo2RoughEstimate === true)).toBe(true);
+    const weeks = (age: number) => buildBodyAge(at(age), TODAY, 'default', TZ).weeks;
+    expect(weeks(24).every((w) => w.baseSource === 'age' && w.base === 24)).toBe(true);
+    expect(weeks(35).slice(-3).every((w) => w.baseSource === 'fitness_age')).toBe(true);
+
+    // Calories do not use a rough estimate either, on Today or in Trends.
+    const burn = (distanceM: number | null) => {
+      const r = {
+        ...at(24),
+        getHeartRateByDateRange: (s: string, e: string) =>
+          new Map(dates.filter((d) => d >= s && d <= e).map((d) => [d, hrDay(d, 130)])),
+        getWorkoutsByDateRange: (s: string, e: string) =>
+          walks.filter((w) => w.date >= s && w.date <= e).map((w) => ({ ...w, distanceM })),
+      } as PulseDataReader;
+      const day = shiftIsoDate(TODAY, -3);
+      const point = buildTrends(r, 7, TODAY, 'default', TZ).points.find((p) => p.date === day)!;
+      return [buildDailyOverview(r, day, TZ).activeCalories, point.activeCalories];
+    };
+    const [today, trend] = burn(2000);
+    expect(today).toBeGreaterThan(0);
+    expect(trend).toBe(today);
+    expect(burn(null)).toEqual([today, trend]);
+  });
+
   it('gives one estimate per week from Trends values, newest today, sync equal to async', async () => {
     const res = buildBodyAge(reader, TODAY, 'default', TZ);
     expect(await buildBodyAgeAsync(asyncReader, TODAY, 'default', TZ)).toEqual(res);
@@ -205,9 +304,12 @@ describe('buildBodyAge', () => {
     const c = Object.fromEntries(res.current!.contributions.map((x) => [x.factor, x.value]));
     expect(c.restingHr).toBe(Math.round(rhr));
     expect(c.restingHr).toBe(52);
-    expect(c.steps).toBe(9000);
-    // The fixture has no heart rate at all, so cardio is unknown rather than 0 minutes.
+    // The fixture has no heart rate at all, so nothing says the band was worn by day.
+    expect(c.steps).toBeNull();
     expect(c.cardio).toBeNull();
+    const worn = buildBodyAge(wearer, TODAY, 'default', TZ).current!;
+    expect(worn.contributions.find((x) => x.factor === 'steps')!.value).toBe(9000);
+    expect(worn.contributions.find((x) => x.factor === 'cardio')!.value).toBe(0);
     expect(c.sleepRegularity).toBeGreaterThan(80);
     // No workouts → no fitness age → starts from real age.
     expect(res.current!.baseSource).toBe('age');

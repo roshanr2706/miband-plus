@@ -36,7 +36,7 @@ import {
   type WorkoutSummary,
 } from './dashboardHelpers.js';
 import { calculateBmrKcal, totalBurnKcal } from './energy.js';
-import { calculateCardioFitness } from './fitness.js';
+import { calculateCardioFitness, trustedVo2Max } from './fitness.js';
 import { loadDayHrSummaries, loadDayHrSummariesAsync } from './hrSummary.js';
 import { createLoadHistory } from './loadHistory.js';
 import { createNightlyVitals } from './nightlyVitals.js';
@@ -245,7 +245,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     }
     const priorSleepDebtMin = carryover.priorSleepDebtMin(d);
     const consistencyScore = scoredConsistency(
-      resolveSleepRegularityForDate(d, primaryEpisodeByDate, timeZone),
+      resolveSleepRegularityForDate(d, sleepByDate, timeZone),
     );
     const sleep = calculateSleepAnalysis(
       sess,
@@ -287,20 +287,16 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     if (allWorkouts.length > 0 && (dayRhrBaseline != null || restingHrBpm != null)) {
       const dayWorkouts = allWorkouts.filter((w) => w.date >= baselineStart && w.date <= d);
       if (dayWorkouts.length > 0) {
-        const dayFitness = calculateCardioFitness({
-          age: profile.age,
-          sex: profile.sex,
-          customMaxHr: dayMaxHr,
-          weightKg: profile.weightKg,
-          restingHrBaseline: usualRestingHr,
-          workouts: dayWorkouts,
-        });
-        if (
-          dayFitness.method === 'running_calibrated' ||
-          dayFitness.method === 'walking_calibrated'
-        ) {
-          dayCalibratedVo2 = dayFitness.vo2Max;
-        }
+        dayCalibratedVo2 = trustedVo2Max(
+          calculateCardioFitness({
+            age: profile.age,
+            sex: profile.sex,
+            customMaxHr: dayMaxHr,
+            weightKg: profile.weightKg,
+            restingHrBaseline: usualRestingHr,
+            workouts: dayWorkouts,
+          }),
+        );
       }
     }
 
@@ -362,6 +358,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       dayRestingHrBpm: dayRestingHr(hr, daySleepIntervals),
       hasHrData: hr.length > 0,
       worn: loadHistory.isWorn(d),
+      wornMin: hrSummaries.get(d)?.wornMin ?? 0,
       strainPct: strain.strainPct,
       strainIndex: strain.strainIndex,
       runningStrainPct: runningStrain.strainPct,

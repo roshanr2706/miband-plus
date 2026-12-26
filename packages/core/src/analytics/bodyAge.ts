@@ -4,16 +4,15 @@ import { shiftIsoDate } from '../time/index.js';
 import type { TrendPoint, TrendsResponse } from './dashboardHelpers.js';
 import {
   dedupeWorkoutRows,
-  extractEpisodeTzOffsetMin,
-  getEpisodeWindow,
-  getPrimaryOvernightEpisode,
+  groupSleepRowsByDate,
+  resolveSleepRegularityForDate,
 } from './dashboardHelpers.js';
-import { calculateCardioFitness } from './fitness.js';
-import { calculateSleepRegularity, dedupeStoredSleepRows } from './sleep.js';
+import { calculateCardioFitness, trustedVo2Max } from './fitness.js';
 import { friendVo2 } from './friendNorms.js';
 import { resolveEffectiveMaxHrForDate } from './strain.js';
 import { buildTrends, buildTrendsAsync } from './trends.js';
 import { clamp, interpolateLinear, mean, round1 } from './stats.js';
+import { WORN_DAY_MIN } from './wornDays.js';
 
 /** Weekly points in the trend. */
 export const BODY_AGE_WEEKS = 8;
@@ -49,7 +48,7 @@ const STEPS_YEARS = { at: [3500, 5800, 7000, 7800, 10900], years: [5.5, 0.5, 0, 
  * link in docs/algorithms.md), set to 0 at 75 minutes.
  */
 const CARDIO_YEARS = { at: [0, 37.5, 75, 150], years: [3.7, 1.1, 0, -0.4] } as const;
-/** Finished days with data a week needs before steps or cardio are judged (app's own choice: over half). */
+/** Finished days of 10 hours of heart rate or more (`WORN_DAY_MIN`) a week needs before steps or cardio are judged (app's own choice: over half). */
 export const BODY_AGE_MIN_WEEK_DAYS = 4;
 /** Days of trend data fetched (8 weeks plus most of a 60-day resting HR baseline). */
 const TREND_DAYS = 90;
@@ -109,7 +108,7 @@ export interface BodyAgeInput {
   date: string;
   actualAge: number;
   sex: UserProfileSettings['sex'];
-  /** Calibrated VO2 max; `null` when no outdoor workout qualified. */
+  /** Calibrated VO2 max; `null` when no outdoor workout qualified or it is only a rough estimate. */
   vo2Max: number | null;
   restingHrBpm: number | null;
   sleepRegularityScore: number | null;
@@ -172,17 +171,7 @@ function assemble(
   timeZone: string,
 ): BodyAgeResponse {
   const byDate = new Map(trends.points.map((p) => [p.date, p]));
-  const nightsByDate = new Map<string, { date: string; startTime: number; endTime: number; tzOffsetMin: number | null }>();
-  const rowsByDate = new Map<string, StoredSleepRow[]>();
-  for (const r of dedupeStoredSleepRows(sleepRows)) {
-    const list = rowsByDate.get(r.date) ?? [];
-    list.push(r);
-    rowsByDate.set(r.date, list);
-  }
-  for (const [d, rows] of rowsByDate) {
-    const ep = getPrimaryOvernightEpisode(rows);
-    if (ep) nightsByDate.set(d, { date: d, ...getEpisodeWindow(ep), tzOffsetMin: extractEpisodeTzOffsetMin(ep) });
-  }
+  const sleepByDate = groupSleepRowsByDate(sleepRows);
   const range = (end: string, days: number) =>
     Array.from({ length: days }, (_, i) => shiftIsoDate(end, i - days + 1));
 
@@ -195,18 +184,13 @@ function assemble(
     if (week.length === 0) continue;
     const rhrs = week.map((p) => p.restingHrBpm).filter((v): v is number => v != null);
     // Today is still filling up: its steps are left out and it is not one of the days needed.
-    const finished = week.filter((p) => p.date !== today);
-    const steps = finished.filter((p) => p.steps > 0).map((p) => p.steps);
-    const wornDays = finished.filter((p) => p.hasHrData !== false).length;
-    const regularity = calculateSleepRegularity(
-      range(end, 14)
-        .map((d) => nightsByDate.get(d))
-        .filter((n): n is NonNullable<typeof n> => n != null),
-      timeZone,
-    );
-    const vo2Max =
+    // A band worn only at night, or for minutes a day, says nothing about how much someone moves.
+    const wornDays = week.filter((p) => p.date !== today && (p.wornMin ?? 0) >= WORN_DAY_MIN);
+    const steps = wornDays.filter((p) => p.steps > 0).map((p) => p.steps);
+    const regularity = resolveSleepRegularityForDate(end, sleepByDate, timeZone);
+    const fitness =
       end === today
-        ? trends.cardioFitness.vo2Max // the value on the fitness card
+        ? trends.cardioFitness // what the fitness card shows
         : calculateCardioFitness({
             age: profile.age,
             sex: profile.sex,
@@ -218,18 +202,18 @@ function assemble(
                 .filter((v): v is number => v != null),
             ),
             workouts: workouts.filter((x) => x.date >= shiftIsoDate(end, -60) && x.date <= end),
-          }).vo2Max;
+          });
     const est = estimateBodyAge({
       date: end,
       actualAge: profile.age,
       sex: profile.sex,
-      vo2Max,
+      vo2Max: trustedVo2Max(fitness),
       restingHrBpm: mean(rhrs),
       sleepRegularityScore: regularity?.score ?? null,
       avgSteps: steps.length >= BODY_AGE_MIN_WEEK_DAYS ? mean(steps) : null,
       // A week with the band mostly off has no cardio reading; it is not a week with no cardio.
       weeklyCardioMin:
-        week.length === 7 && wornDays >= BODY_AGE_MIN_WEEK_DAYS
+        week.length === 7 && wornDays.length >= BODY_AGE_MIN_WEEK_DAYS
           ? week.reduce((s, p) => s + p.aerobicMin, 0)
           : null,
     });

@@ -251,6 +251,7 @@ export const WorkoutRow = memo(function WorkoutRow({
               <HeartPulse className="h-3 w-3 shrink-0" />
               <span>
                 VO₂ max <strong>{w.vo2MaxEstimate.toFixed(1)}</strong>
+                {w.vo2RoughEstimate && ` · ${t.roughEstimate}`}
               </span>
             </span>
           )}

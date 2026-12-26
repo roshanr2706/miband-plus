@@ -403,7 +403,7 @@ export function createCarryover(data: CarryoverData): Carryover {
     const sessions = sleepByDate.get(date) ?? [];
     const debt = priorSleepDebtMin(date);
     const consistency = scoredConsistency(
-      resolveSleepRegularityForDate(date, primaryEpisodeByDate, timeZone),
+      resolveSleepRegularityForDate(date, sleepByDate, timeZone),
     );
     return calculateRecovery({
       ...vitals.recoveryVitalsFor(date),

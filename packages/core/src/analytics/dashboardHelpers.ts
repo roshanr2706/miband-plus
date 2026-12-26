@@ -51,6 +51,8 @@ export interface WorkoutSummary extends StoredWorkoutRow {
   spo2Min: number | null;
   spo2Max: number | null;
   vo2MaxEstimate: number | null;
+  /** The VO2 max comes from a walk under 30 and is shown as rough. */
+  vo2RoughEstimate?: boolean;
   vo2ExcludedByElevation?: boolean;
 }
 
@@ -147,6 +149,8 @@ export interface TrendPoint {
   hasHrData?: boolean;
   /** False when the band was on too briefly to know the day's load (see `wornLoadDays`). */
   worn?: boolean;
+  /** Minutes of heart rate (see `DayHrSummary.wornMin`). */
+  wornMin?: number;
   /** The calendar day's own effort. */
   strainPct: number;
   strainIndex: number;
@@ -330,22 +334,55 @@ export function buildPrimaryOvernightMap(
 }
 
 /**
+ * Share of the day's longest sleep from which another one is a main sleep too (app's own choice).
+ * Some people sleep in two near-equal parts, and which one is longer changes from day to day.
+ */
+const NEAR_EQUAL_SLEEP_SHARE = 0.75;
+
+const scheduleEpisodesCache = new WeakMap<StoredSleepRow[], StoredSleepRow[][]>();
+
+/**
+ * The day's main sleeps in time order, for clock times only: those of 3 hours or more that are at
+ * least 75 % as long as the longest. Usually one, none on a day with only a nap. Bedtime is read
+ * from the first and the time someone gets up for the day from the last. Duration, stages and
+ * vitals use `getPrimaryOvernightEpisode`.
+ */
+export function getScheduleEpisodes(sessions: StoredSleepRow[]): StoredSleepRow[][] {
+  let result = scheduleEpisodesCache.get(sessions);
+  if (!result) {
+    const longest = getPrimaryOvernightEpisode(sessions);
+    const minMin = longest ? NEAR_EQUAL_SLEEP_SHARE * clipOverlappingDurationMin(longest) : 0;
+    result = groupSleepEpisodes(sessions)
+      .filter((ep) => isScheduleSleep(ep) && clipOverlappingDurationMin(ep) >= minMin)
+      .sort((a, b) => getEpisodeWindow(a).startTime - getEpisodeWindow(b).startTime);
+    scheduleEpisodesCache.set(sessions, result);
+  }
+  return result;
+}
+
+/** One night's times for `calculateSleepRegularity`; null on a day without a main sleep. */
+export function getScheduleNight(
+  date: string,
+  sessions: StoredSleepRow[],
+): { date: string; startTime: number; endTime: number; tzOffsetMin: number | null } | null {
+  const ep = getScheduleEpisodes(sessions)[0];
+  return ep ? { date, ...getEpisodeWindow(ep), tzOffsetMin: extractEpisodeTzOffsetMin(ep) } : null;
+}
+
+/**
  * Sleep regularity for the 14 nights ending on `date` (main sleeps, naps left out), shared by
  * Today and Trends so the consistency part of the sleep score is identical on both.
  */
 export function resolveSleepRegularityForDate(
   date: string,
-  primaryEpisodeByDate: Map<string, StoredSleepRow[]>,
+  sleepByDate: Map<string, StoredSleepRow[]>,
   timeZone: string,
 ): SleepRegularityResult | null {
-  const nights: Array<{ date: string; startTime: number; endTime: number; tzOffsetMin?: number | null }> =
-    [];
+  const nights: Array<NonNullable<ReturnType<typeof getScheduleNight>>> = [];
   for (let i = 13; i >= 0; i--) {
     const d = shiftIsoDate(date, -i);
-    const ep = primaryEpisodeByDate.get(d);
-    if (!ep || !isScheduleSleep(ep)) continue;
-    const win = getEpisodeWindow(ep);
-    nights.push({ date: d, startTime: win.startTime, endTime: win.endTime, tzOffsetMin: extractEpisodeTzOffsetMin(ep) });
+    const night = getScheduleNight(d, sleepByDate.get(d) ?? []);
+    if (night) nights.push(night);
   }
   return calculateSleepRegularity(nights, timeZone);
 }
@@ -793,7 +830,7 @@ export function downsampleHr(
   return out;
 }
 
-const STEP_BASED_WORKOUT_RE = /(run|walk|hike|jog|treadmill|elliptical|stair|climb)/i;
+const STEP_BASED_WORKOUT_RE = /(run|walk|hik|mountaineer|jog|treadmill|elliptical|stair|climb)/i;
 
 function extractNonStepWorkoutIntervals(workouts: StoredWorkoutRow[]): SleepInterval[] {
   const out: SleepInterval[] = [];
@@ -911,6 +948,7 @@ export function attachWorkoutVo2Estimates(
     return {
       ...w,
       vo2MaxEstimate: evalResult.estimate ? evalResult.estimate.vo2Max : null,
+      ...(evalResult.estimate?.roughEstimate ? { vo2RoughEstimate: true } : {}),
       vo2ExcludedByElevation: evalResult.excludedByElevation,
     };
   });

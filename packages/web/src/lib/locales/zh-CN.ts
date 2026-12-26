@@ -107,6 +107,7 @@ export const zhCN: CopyDict = {
   customMaxHr: '自定义最大心率（留空自动推算）',
   baseSleepNeed: '目标睡眠时长',
   sleepNeedOffer: '根据你自己的睡眠，目标可设为 {need}。',
+  sleepNeedGuideline: '你这个年龄的建议睡眠时长：{need}。',
   sleepNeedOfferUse: '使用',
   heightCmLabel: '身高 (cm，选填)',
   weightKgLabel: '体重 (kg，选填)',
@@ -257,6 +258,8 @@ export const zhCN: CopyDict = {
   selectDate: '选择日期',
   cardioFitnessTitle: '心肺适能与体能年龄',
   estimatedBadge: '估算值',
+  roughEstimate: '粗略估算',
+  fitnessAgeNeedsRun: '需要一次户外跑步',
   vo2MaxLabel: '最大摄氧量 (VO₂ max)',
   fitnessAgeLabel: '体能年龄',
   yearsUnit: '岁',
@@ -284,9 +287,9 @@ export const zhCN: CopyDict = {
   methodWalkingCalibrated: '户外快走校准',
   cardioFitnessUncalibratedTitle: '完成户外有氧运动以解锁估算',
   cardioFitnessCalibrating:
-    '暂无合格的户外有氧记录。佩戴手环完成一次 15 分钟以上平地户外跑步（≥ 1.5 km）或户外快走（≥ 1.6 km、时速 ≥ 5 km/h，需年满 30 岁并在「设置」填写体重）后，即可推算 VO₂ max 与体能年龄。',
+    '暂无合格的户外有氧记录。佩戴手环完成一次 15 分钟以上平地户外跑步（≥ 1.5 km）或户外快走（≥ 1.6 km、时速 ≥ 5 km/h，需年满 18 岁并在「设置」填写体重）后，即可推算 VO₂ max 与体能年龄。未满 30 岁时，快走只能得出粗略的 VO₂ max，体能年龄需要跑步记录。',
   tipCardioFitness:
-    '基于近 60 天真实户外有氧运动估算并采用近因加权 EWMA 平滑：有户外跑步（≥15 分钟、≥1.5 km）采用 ACSM 跑步公式；否则采用户外快走（≥15 分钟、≥1.6 km、时速 ≥5 km/h，需年满 30 岁并先填写体重）Rockport 公式，自动排除坡度起伏与忘记停表等异常记录，再对照同龄常模换算体能年龄。',
+    '基于近 60 天真实户外有氧运动估算并采用近因加权 EWMA 平滑：有户外跑步（≥15 分钟、≥1.5 km）采用 ACSM 跑步公式；否则采用户外快走（≥15 分钟、≥1.6 km、时速 ≥5 km/h，需年满 18 岁并先填写体重；未满 30 岁仅为粗略估算，不换算体能年龄）Rockport 公式，自动排除坡度起伏与忘记停表等异常记录，再对照同龄常模换算体能年龄。',
   detectedActivitiesTitle: '自动记录',
   detectedCadence: '每分钟 {n} 步',
   detectedSaveFailed: '无法保存，请重试。',
@@ -479,7 +482,7 @@ export const zhCN: CopyDict = {
   standaloneBadge: '本地 SQLite',
   standaloneStorageSummary: '健康记录保存在手机本地 SQLite，登录凭证加密存储于系统 Keychain / Keystore。',
   standaloneStorageHint:
-    '本地 SQLite 保留近 155 天高频心率 / 血氧 / 压力与一年份睡眠 / 运动记录，小米登录凭证加密存于系统 Keychain / Keystore（仅限本机、不进入云备份）。打开 App 或切回前台时会按设定间隔自动同步。',
+    '本地 SQLite 保留近 180 天高频心率 / 血氧 / 压力与一年份睡眠 / 运动记录，小米登录凭证加密存于系统 Keychain / Keystore（仅限本机、不进入云备份）。打开 App 或切回前台时会按设定间隔自动同步。',
   standaloneDetailsSummary: '查看存储与同步说明',
   clearLocalCacheBtn: '清除本地健康缓存',
   clearLocalCacheConfirm:
@@ -645,7 +648,7 @@ export const zhCN: CopyDict = {
   activityTitle: '活动与训练',
   comparisonTitle: '今日 vs. 7 天 vs. 30 天',
   tipComparison:
-    '将今日指标与过去 7 天（D-7～D-1）及 30 天（D-30～D-1）个人均值对比（排除今日避免自我稀释）。在你平日波动范围内的变化维持中性色；今日进行中的累积指标（步数、热量、负荷）低于全日均值时不标红字。',
+    '将今日指标与过去 7 天（D-7～D-1）及 30 天（D-30～D-1）个人均值对比（排除今日避免自我稀释）。较小的变化（按你自己的日常波动判断）维持中性色；今日进行中的累积指标（步数、热量、负荷）低于全日均值时不标红字。',
   comparisonColToday: '今日',
   comparisonCol7d: '7 天均',
   comparisonCol30d: '30 天均',

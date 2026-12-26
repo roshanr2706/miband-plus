@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { defaultSleepNeedMin, sleepNeedRange } from '@miband-pulse/core';
+import { defaultSleepNeedMin, sleepGuidelineHint, sleepNeedRange } from '@miband-pulse/core';
 import { Check, ChevronDown, RefreshCw, Sliders } from 'lucide-react';
 import { ApiAuthError, type PulseApiClient } from '../../lib/api';
 import { IS_DEMO_MODE } from '../../lib/demoMode';
@@ -181,6 +181,9 @@ export function ProfileSettingsCard({
     sleepNeedOffer.needMin <= sleepNeedRange(profile.age).max
       ? sleepNeedOffer.needMin
       : null;
+  const guidelineNeedMin =
+    offeredNeedMin == null ? sleepGuidelineHint(sleepNeedMin, profile.age) : null;
+  const suggestedNeedMin = offeredNeedMin ?? guidelineNeedMin;
 
   return (
     <form
@@ -412,13 +415,16 @@ export function ProfileSettingsCard({
           </div>
         )}
       </div>
-      {offeredNeedMin != null && (
+      {suggestedNeedMin != null && (
         <p className="-mt-1 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
-          {t.sleepNeedOffer.replace('{need}', formatMinutes(offeredNeedMin))}{' '}
+          {(offeredNeedMin != null ? t.sleepNeedOffer : t.sleepNeedGuideline).replace(
+            '{need}',
+            formatMinutes(suggestedNeedMin).replace(/ 0m$/, ''),
+          )}{' '}
           <button
             type="button"
             disabled={profileSaving}
-            onClick={() => void handleUseSleepNeed(offeredNeedMin)}
+            onClick={() => void handleUseSleepNeed(suggestedNeedMin)}
             className="font-semibold text-zinc-800 underline underline-offset-2 disabled:opacity-60 dark:text-zinc-100"
           >
             {t.sleepNeedOfferUse}

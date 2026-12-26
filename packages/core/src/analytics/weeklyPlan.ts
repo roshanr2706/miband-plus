@@ -2,12 +2,8 @@ import type { AsyncPulseDataReader, PulseDataReader, StoredSleepRow, WeeklyTarge
 import { DEFAULT_USER_ID, DEFAULT_WEEKLY_TARGETS } from '../storage/types.js';
 import { getLocalMinutesWithOffset, shiftIsoDate } from '../time/index.js';
 import type { TrendPoint } from './dashboardHelpers.js';
-import {
-  extractEpisodeTzOffsetMin,
-  getEpisodeWindow,
-  getPrimaryOvernightEpisode,
-} from './dashboardHelpers.js';
-import { circularStdMin, dedupeStoredSleepRows } from './sleep.js';
+import { getScheduleNight, groupSleepRowsByDate } from './dashboardHelpers.js';
+import { circularStdMin } from './sleep.js';
 import { buildTrends, buildTrendsAsync } from './trends.js';
 
 /** Nights needed before bedtime consistency is judged. */
@@ -60,20 +56,12 @@ function avg(xs: number[]): number | null {
   return xs.length > 0 ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null;
 }
 
-/** Local bedtime (minutes after midnight) of the main overnight sleep ending on each date. */
+/** Local bedtime (minutes after midnight) for each date with a main sleep (see `getScheduleNight`). */
 export function bedtimesByDate(sleepRows: StoredSleepRow[], timeZone: string): Map<string, number> {
-  const byDate = new Map<string, StoredSleepRow[]>();
-  for (const r of dedupeStoredSleepRows(sleepRows)) {
-    const list = byDate.get(r.date) ?? [];
-    list.push(r);
-    byDate.set(r.date, list);
-  }
   const out = new Map<string, number>();
-  for (const [date, rows] of byDate) {
-    const ep = getPrimaryOvernightEpisode(rows);
-    if (!ep) continue;
-    const { startTime } = getEpisodeWindow(ep);
-    out.set(date, getLocalMinutesWithOffset(startTime, extractEpisodeTzOffsetMin(ep), timeZone));
+  for (const [date, rows] of groupSleepRowsByDate(sleepRows)) {
+    const night = getScheduleNight(date, rows);
+    if (night) out.set(date, getLocalMinutesWithOffset(night.startTime, night.tzOffsetMin, timeZone));
   }
   return out;
 }

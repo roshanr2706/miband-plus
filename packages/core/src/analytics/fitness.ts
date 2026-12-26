@@ -18,6 +18,8 @@ export interface Vo2NormRange {
 export interface WorkoutVo2Estimate {
   vo2Max: number;
   method: 'running_calibrated' | 'walking_calibrated';
+  /** Set for a walk by someone under `WALK_TEST_TESTED_FROM_AGE`. */
+  roughEstimate?: true;
 }
 
 export interface WorkoutVo2Evaluation {
@@ -42,6 +44,11 @@ export interface CardioFitnessResult {
   /** Negative means estimated fitness age is younger than actual chronological age. */
   ageDelta: number | null;
   method: CardioFitnessMethod;
+  /**
+   * Set when the VO2 max comes from walks by someone under `WALK_TEST_TESTED_FROM_AGE`. It is only
+   * shown, as rough: rating and fitness age stay null, and `trustedVo2Max` leaves it out.
+   */
+  roughEstimate?: true;
   /** Number of qualifying outdoor sessions (runs or brisk walks) used for calibration. */
   calibratedRunsCount: number;
   /** Number of otherwise-qualifying runs/walks excluded from VO2 calibration due to hilly/steep terrain. */
@@ -149,11 +156,14 @@ function hasSufficientActiveZoneCoverage(w: WorkoutRecord, minRatio: number): bo
 
 /** Oxygen cost of running on the flat, mL/kg per metre (ACSM running equation), at every speed. */
 const RUNNING_O2_COST_PER_M = 0.2;
+/** Youngest age of the people the walk test was built on, 30 to 69 (Kline et al. 1987, PubMed 3600239). */
+const WALK_TEST_TESTED_FROM_AGE = 30;
 /**
- * Youngest age for the walk test. Kline et al. (1987) tested people of 30 to 69; in college
- * students the equation read 16 to 23 % too high.
+ * Youngest age that gets a VO2 max from a walk at all. From here to `WALK_TEST_TESTED_FROM_AGE` it
+ * is a rough estimate: studies in college students disagree, and one reads it 16 to 23 % too high
+ * (links in docs/algorithms.md).
  */
-const WALK_TEST_MIN_AGE = 30;
+const WALK_TEST_MIN_AGE = 18;
 
 /**
  * Estimates single-session VO2 max (mL/kg/min) for a qualifying flat outdoor workout:
@@ -161,7 +171,7 @@ const WALK_TEST_MIN_AGE = 30;
  *     cadence >= 115 spm when reported, flat terrain): ACSM running equation
  *     `3.5 + (0.200 * speed) / %HRR`.
  *   - Flat outdoor brisk walking (>= 15 min, >= 1.6 km / 1 mile, 83–125 m/min ≈ 5.0–7.5 km/h,
- *     30–85% HRR, flat terrain, age 30 or over): Kline et al. (1987) Rockport 1-Mile Walk Test equation.
+ *     30–85% HRR, flat terrain, age 18 or over, rough under 30): Kline et al. (1987) Rockport 1-Mile Walk Test equation.
  *
  * `estimate` is null when the workout does not qualify or fails the forgotten-timer, elevation or
  * sanity guards. `excludedByElevation` is true when an otherwise qualifying run or walk was
@@ -264,12 +274,21 @@ export function evaluateWorkoutVo2Detailed(
       0.1565 * w.avgHr;
     if (!Number.isFinite(vo2Walk)) return none;
     return {
-      estimate: { vo2Max: round1(clamp(vo2Walk, VO2_MAX_MIN_PLAUSIBLE, 62)), method: 'walking_calibrated' },
+      estimate: {
+        vo2Max: round1(clamp(vo2Walk, VO2_MAX_MIN_PLAUSIBLE, 62)),
+        method: 'walking_calibrated',
+        ...(ctx.actualAge < WALK_TEST_TESTED_FROM_AGE ? { roughEstimate: true as const } : {}),
+      },
       excludedByElevation: false,
     };
   }
 
   return none;
+}
+
+/** The VO2 max to calculate with (body age, calories): null when there is none or only a rough one. */
+export function trustedVo2Max(fitness: CardioFitnessResult): number | null {
+  return fitness.roughEstimate ? null : fitness.vo2Max;
 }
 
 /**
@@ -279,7 +298,7 @@ export function evaluateWorkoutVo2Detailed(
  *      calibration across up to the latest 10 qualifying flat outdoor runs.
  *   2. Priority 2 (`walking_calibrated`): chronological clamped EWMA of Rockport 1-Mile Walk
  *      calibration across up to the latest 10 qualifying brisk flat outdoor walks when no
- *      qualifying runs exist.
+ *      qualifying runs exist. Under 30 this is a rough VO2 max with no rating or Fitness Age.
  *   3. `insufficient`: returns null VO2 max / Fitness Age so the UI prompts outdoor cardio
  *      instead of fabricating an inflated resting-HR-ratio score.
  */
@@ -376,6 +395,23 @@ export function calculateCardioFitness(input: {
       ageDelta: null,
       method: 'insufficient',
       calibratedRunsCount: 0,
+      excludedHillyWorkoutsCount,
+      maxHrUsed,
+      restingHrUsed,
+      normRange,
+    };
+  }
+
+  if (method === 'walking_calibrated' && actualAge < WALK_TEST_TESTED_FROM_AGE) {
+    return {
+      vo2Max,
+      rating: null,
+      fitnessAge: null,
+      actualAge,
+      ageDelta: null,
+      method,
+      roughEstimate: true,
+      calibratedRunsCount,
       excludedHillyWorkoutsCount,
       maxHrUsed,
       restingHrUsed,

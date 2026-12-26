@@ -24,3 +24,15 @@ export function defaultSleepNeedMin(age: number): number {
   const { min, max } = sleepNeedRange(age);
   return (min + max) / 2;
 }
+
+/** How far under the default for the age a saved goal must be before Settings mentions it (app's own choice). */
+const GUIDELINE_HINT_STEP_MIN = 30;
+
+/**
+ * The default goal for `age` when a saved goal is 30 minutes or more below it, else null. Settings
+ * shows it as one line with a tap to use it; a saved goal is never changed without that tap.
+ */
+export function sleepGuidelineHint(savedNeedMin: number, age: number): number | null {
+  const guideline = defaultSleepNeedMin(age);
+  return savedNeedMin <= guideline - GUIDELINE_HINT_STEP_MIN ? guideline : null;
+}

@@ -1,6 +1,16 @@
 import type { StoredSleepRow } from '../storage/types.js';
-import { shiftIsoDate } from '../time/index.js';
-import { calculateSleepAnalysis, isScheduleSleep } from './sleep.js';
+import { getLocalMinutesWithOffset, shiftIsoDate } from '../time/index.js';
+import {
+  extractEpisodeTzOffsetMin,
+  getEpisodeWindow,
+  getScheduleEpisodes,
+} from './dashboardHelpers.js';
+import {
+  calculateSleepAnalysis,
+  circularStdMin,
+  isScheduleSleep,
+  REGULARITY_MIN_NIGHTS,
+} from './sleep.js';
 import { median } from './stats.js';
 
 /** Nights each habit is taken from, and the fewest that can give one. App's own choice. */
@@ -42,4 +52,30 @@ export function resolveSleepHabits(
   const usual = (values: number[]) =>
     values.length >= SLEEP_HABIT_MIN_NIGHTS ? median(values) : null;
   return { latencyMin: usual(latency), awakeMin: usual(awake) };
+}
+
+/** Spread of wake times above which their average says nothing, as with rotating shifts. App's own choice. */
+const WAKE_AVERAGE_MAX_SPREAD_MIN = 120;
+
+/**
+ * When this person usually gets up for the day (minutes after local midnight): the average end of
+ * the day's last main sleep over the 14 days up to `date`, or the latest one when they are more
+ * than 2 hours apart. `null` with too few nights.
+ */
+export function resolveUsualWakeMin(
+  date: string,
+  sleepByDate: Map<string, StoredSleepRow[]>,
+  timeZone: string,
+): number | null {
+  const wakes: number[] = [];
+  for (let i = 13; i >= 0; i--) {
+    const parts = getScheduleEpisodes(sleepByDate.get(shiftIsoDate(date, -i)) ?? []);
+    if (parts.length === 0) continue;
+    const last = parts[parts.length - 1];
+    const { endTime } = getEpisodeWindow(last);
+    wakes.push(getLocalMinutesWithOffset(endTime, extractEpisodeTzOffsetMin(last), timeZone));
+  }
+  if (wakes.length < REGULARITY_MIN_NIGHTS) return null;
+  const { meanMin, stdMin } = circularStdMin(wakes);
+  return stdMin > WAKE_AVERAGE_MAX_SPREAD_MIN ? wakes[wakes.length - 1] : meanMin;
 }

@@ -12,10 +12,17 @@ export interface DailyLoad {
 /** Ten hours of readings make a worn day, as in 49 of 54 studies with movement sensors (CDC review, 2012). */
 export const WORN_DAY_MIN = 600;
 /**
- * The load a short day needs to count while no usual load is known: about the median day of 19,946
+ * The usual load while none is known yet: about the median day of 19,946
  * wrist users (Google Cardio Load paper, 2025).
  */
 const FIRST_USUAL_LOAD = 30;
+/**
+ * A short day (under `WORN_DAY_MIN`) still counts as load from this share of the usual load, and
+ * from this much TRIMP. App's own choice: a band worn only to train then counts, in light weeks
+ * too, while a few idle hours don't read as a day of rest.
+ */
+const SHORT_DAY_USUAL_SHARE = 0.5;
+const SHORT_DAY_MIN_TRIMP = 15;
 /**
  * Days of load looked back over: the 56 of the training load, and 28 before them so that the usual
  * load is settled by then. Always the same for a date, so its worn days never change later.
@@ -36,9 +43,10 @@ export function wornLoadDays(date: string, dailyLoads: readonly DailyLoad[]): Se
   let den = 0;
   for (const d of days) {
     const trimp = Number.isFinite(d.rawTrimp) && d.rawTrimp > 0 ? d.rawTrimp : 0;
-    // A band put on just to train still counts, once the load is at least a usual day's.
     const usual = den > 0 ? num / den : FIRST_USUAL_LOAD;
-    if (d.wornMin < WORN_DAY_MIN && !(trimp > 0 && trimp >= usual)) continue;
+    // The tiny allowance is for rounding in the average.
+    const enough = Math.max(SHORT_DAY_MIN_TRIMP, SHORT_DAY_USUAL_SHARE * usual - 1e-6);
+    if (d.wornMin < WORN_DAY_MIN && trimp < enough) continue;
     num = CHRONIC_LOAD_LAMBDA * trimp + (1 - CHRONIC_LOAD_LAMBDA) * num;
     den = CHRONIC_LOAD_LAMBDA + (1 - CHRONIC_LOAD_LAMBDA) * den;
     worn.add(d.date);

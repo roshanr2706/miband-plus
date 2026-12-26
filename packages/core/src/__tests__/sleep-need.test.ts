@@ -102,6 +102,10 @@ describe('the goal suggested from the person\'s own sleep', () => {
     expect(suggestSleepNeed(nights(60, 390), 330, 34)).toBeNull();
     // Capped at the top of the range: 9 h for adults, 8 h from 65, 10 h for teens, 11 h for children.
     expect(suggestSleepNeed(nights(60, 640), 480, 34)).toBe(540);
+    // Rounding or the top of the range can leave a step under 15 minutes: not worth offering.
+    expect(suggestSleepNeed(nights(60, 485), 470, 34)).toBeNull();
+    expect(suggestSleepNeed(nights(60, 640), 530, 34)).toBeNull();
+    expect(suggestSleepNeed(nights(60, 640), 525, 34)).toBe(540);
     expect(suggestSleepNeed(nights(60, 560), 450, 70)).toBe(480);
     expect(suggestSleepNeed(nights(60, 560), 480, 70)).toBeNull();
     expect(suggestSleepNeed(nights(60, 640), 540, 15)).toBe(600);

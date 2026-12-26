@@ -226,7 +226,7 @@ export function ActivityView({
                       <span className="rounded-full bg-surface-high px-2 py-0.5 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
                         {fitness.method === 'running_calibrated'
                           ? `${t.methodRunningCalibrated} · ${t.estimatedBadge}`
-                          : `${t.methodWalkingCalibrated} · ${t.estimatedBadge}`}
+                          : `${t.methodWalkingCalibrated} · ${fitness.roughEstimate ? t.roughEstimate : t.estimatedBadge}`}
                       </span>
                     )}
                     {fitness.rating && ratingBadgeMap[fitness.rating] && (
@@ -239,7 +239,7 @@ export function ActivityView({
                   </div>
                 </div>
 
-                {fitness.vo2Max == null || fitness.fitnessAge == null ? (
+                {fitness.vo2Max == null || (fitness.fitnessAge == null && !fitness.roughEstimate) ? (
                   <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-zinc-100/90 p-3.5 dark:bg-zinc-950/75">
                     <Footprints className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                     <div className="space-y-1">
@@ -286,12 +286,18 @@ export function ActivityView({
                           {t.fitnessAgeLabel}
                         </div>
                         <div className="mt-2 flex flex-wrap items-baseline gap-2 tabular-nums">
-                          <span className="num text-[32px] font-semibold leading-none text-zinc-900 dark:text-zinc-100">
-                            {fitness.fitnessAge}
-                            <span className="ml-1 text-xs font-medium text-zinc-500">
-                              {t.yearsUnit}
+                          {fitness.fitnessAge != null ? (
+                            <span className="num text-[32px] font-semibold leading-none text-zinc-900 dark:text-zinc-100">
+                              {fitness.fitnessAge}
+                              <span className="ml-1 text-xs font-medium text-zinc-500">
+                                {t.yearsUnit}
+                              </span>
                             </span>
-                          </span>
+                          ) : (
+                            <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                              {t.fitnessAgeNeedsRun}
+                            </span>
+                          )}
                           {fitness.ageDelta != null && (
                             <span
                               className={`text-[11px] font-medium ${
@@ -312,6 +318,7 @@ export function ActivityView({
                     </div>
 
                     {fitness.normRange &&
+                      !fitness.roughEstimate &&
                       (() => {
                         const nr = fitness.normRange;
                         const rawScaleMin =

@@ -31,6 +31,22 @@ export function yearsText(years: number): string {
   return `${years > 0 ? '+' : '−'}${Math.abs(years).toFixed(1)}`;
 }
 
+/** One row per part of the estimate, VO2 max included when there is one. `years` is null without data. */
+export function bodyAgeRows(
+  t: CopyDict,
+  est: BodyAgeEstimate,
+  actualAge: number,
+): Array<{ key: string; text: string; years: number | null }> {
+  const rows = est.contributions.map((c) => ({
+    key: c.factor as string,
+    text: factorText(t, c),
+    years: c.value == null ? null : c.years,
+  }));
+  if (est.baseSource !== 'fitness_age') return rows;
+  const vo2Years = Math.round((est.base - actualAge) * 10) / 10;
+  return [{ key: 'vo2Max', text: 'VO₂ max', years: vo2Years }, ...rows];
+}
+
 /** Weekly body age estimate with its factors and an 8-week trend. */
 export function BodyAgeCard({ lang, api, refreshKey }: { lang: Lang; api: PulseApiClient; refreshKey?: string }) {
   const t = useCopy(lang);
@@ -70,19 +86,19 @@ export function BodyAgeCard({ lang, api, refreshKey }: { lang: Lang; api: PulseA
         <span className="text-xs text-zinc-600 dark:text-zinc-300">{bodyAgeDeltaText(t, cur, data.actualAge)}</span>
       </div>
       <ul className="mt-2 space-y-1 text-xs">
-        {cur.contributions.map((c) => (
-          <li key={c.factor} className="flex justify-between gap-2">
-            <span className="text-zinc-700 dark:text-zinc-200">{factorText(t, c)}</span>
+        {bodyAgeRows(t, cur, data.actualAge).map(({ key, text, years }) => (
+          <li key={key} className="flex justify-between gap-2">
+            <span className="text-zinc-700 dark:text-zinc-200">{text}</span>
             <span
               className={`tabular-nums ${
-                c.years < 0
+                (years ?? 0) < 0
                   ? 'text-emerald-600 dark:text-emerald-400'
-                  : c.years > 0
+                  : (years ?? 0) > 0
                     ? 'text-amber-600 dark:text-amber-400'
                     : 'text-zinc-500 dark:text-zinc-400'
               }`}
             >
-              {c.value == null ? '–' : yearsText(c.years)}
+              {years == null ? '–' : yearsText(years)}
             </span>
           </li>
         ))}

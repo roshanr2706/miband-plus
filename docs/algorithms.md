@@ -94,7 +94,7 @@ strain index (0–21) = strain % / 100 × 21
 
 On the ordinary ceiling an hour's brisk walk at 45 % HRR (about 40 TRIMP) lands around 47 %; a 45–60 minute run (about 60–120 TRIMP) lands around 57–78 %. The log curve, 14 and 240 are this app's own choice.
 
-**Worn day** (`wornLoadDays`): 10 hours or more of heart rate, where a gap adds 15 minutes at most, or a TRIMP at least as high as your chronic load so far (30 before there is one). On other days the load is unknown, not 0. Ten hours is the usual rule in studies with movement sensors (CDC review, 2012); the TRIMP rule is this app's own choice.
+**Worn day** (`wornLoadDays`): 10 hours or more of heart rate, where a gap adds 15 minutes at most, or a TRIMP of at least half your chronic load so far (30 before there is one) and at least 15. A band worn only for workouts therefore still builds a training load, light sessions included. On other days the load is unknown, not 0. Ten hours is the usual rule in studies with movement sensors (CDC review, 2012); the TRIMP rule and its two limits are this app's own choice.
 
 This is the effort of one calendar day. Training load, calories, sleep need and the weekly plan use it. The strain you see on Today, Trends, the widget and in the strain target is the running strain below.
 
@@ -137,7 +137,8 @@ strain extra = min(20, (yesterday's strain % − 40) / 60 × 20), only when stra
 ```
 
 - **Base need** is your sleep goal in Settings. Until you choose one, it is the middle of the range the National Sleep Foundation's expert panel recommends for your age: 10 h up to age 13, 9 h for 14–17, 8 h for 18–64 and 7.5 h from 65. In adults under 40 this agrees with lab estimates of 8.2 h (Van Dongen et al. 2003, 48 people) and 8.4 h (Kitamura et al. 2016, 15 people). No lab study used here covers ages 40 to 59. A goal you saved is never changed.
-- **A goal from your own sleep** (`sleepNeedOffer.ts`): Settings offers a higher goal when the 75th percentile of your daily sleep over the last 90 days is at least 15 minutes above your goal. It needs 30 days, is rounded to 15 minutes and stays within the range for your age. A lower goal is never offered, because people who sleep too little mostly do not notice (Van Dongen et al. 2003). Days after a skipped night are left out: that long sleep shows what was owed, not what is needed (Kitamura et al. 2016). The 75th percentile and the month of nights follow a study of 462 adults wearing rings, read only as a [press release](https://www.eurekalert.org/news-releases/1146599) and abstract. It is a reference point, not a measure of need. The 90 days and the 15 minutes are this app's own choices.
+- **A goal from your own sleep** (`sleepNeedOffer.ts`): Settings offers a higher goal when the 75th percentile of your daily sleep over the last 90 days is at least 15 minutes above your goal. It needs 30 days, is rounded to 15 minutes and stays within the range for your age; if that leaves less than 15 minutes above your goal, nothing is offered. A lower goal is never offered, because people who sleep too little mostly do not notice (Van Dongen et al. 2003). Days after a skipped night are left out: that long sleep shows what was owed, not what is needed (Kitamura et al. 2016). The 75th percentile and the month of nights follow a study of 462 adults wearing rings, read only as a [press release](https://www.eurekalert.org/news-releases/1146599) and abstract. It is a reference point, not a measure of need. The 90 days and the 15 minutes are this app's own choices.
+- **The guideline for your age**: when a goal you saved is 30 minutes or more below the default for your age and there is no goal from your own sleep to offer, Settings shows that default in one line with a button to use it. Nothing changes until you tap it. The 30 minutes are this app's own choice.
 - **Debt share**: 0.4 and the 90-minute cap are this app's own choices.
 - **Strain extra**: no study found shows that a hard day raises sleep need by much. Elite athletes said they need 8.3 h, about 18 minutes above the adult midpoint (Sargent et al. 2021), and training load did not change how long athletes slept. The 20-minute cap follows from that. The 40 % start is this app's own choice.
 
@@ -168,7 +169,7 @@ No study gives weights for a nightly score, so the sizes are this app's own choi
 
 ### Sleep regularity (0–100)
 
-`calculateSleepRegularity` in `sleep.ts`. Uses the main sleeps of the last 14 days. It is shown from 4 nights, marked as an early estimate, and counts toward the sleep score from 8, because a spread over 7 days or fewer looks more regular than it is (Fischer et al. 2021, PMC8503839). A main sleep under 3 hours is left out: on a day without a proper sleep the longest one can be a nap, and its clock time is not a bedtime. The 3 hours and the 4 nights are this app's own choices.
+`calculateSleepRegularity` in `sleep.ts`. Uses the main sleeps of the last 14 days. It is shown from 4 nights, marked as an early estimate, and counts toward the sleep score from 8, because a spread over 7 days or fewer looks more regular than it is (Fischer et al. 2021, PMC8503839). A main sleep under 3 hours is left out: on a day without a proper sleep the longest one can be a nap, and its clock time is not a bedtime. Some people sleep in two near-equal parts, and which one is longer changes from day to day. So the first sleep of the day that is at least 3 hours, and at least 75 % as long as the longest, is the one whose times count (`getScheduleEpisodes` in `dashboardHelpers.ts`). The weekly bedtime goal and body age read bedtimes the same way. Sleep duration and stages still use the longest sleep. The 3 hours, the 75 % and the 4 nights are this app's own choices.
 
 ```
 spread = average of the circular SDs of bedtime and wake time (minutes)
@@ -364,7 +365,7 @@ Neighbouring bins are lightly smoothed with weights 0.2, 0.6 and 0.2, never acro
 `calculateBmrKcal`, `keytelKcalPerMin`, `calculateHrEnergy` and `totalBurnKcal` in `energy.ts`.
 
 - **Resting burn (BMR)**: Mifflin–St Jeor (1990), from height, weight, age and sex.
-- **Active burn**: above the flex heart rate, Keytel et al. (2005) equation 2, which uses heart rate, weight, age and VO2 max. When no VO2 max has been calibrated, the FRIEND median for your age and sex is used (see [Cardio fitness](#cardio-fitness-vo2-max-and-fitness-age)). The equation comes from people aged 18 to 45 who exercise regularly, so it is less certain for others.
+- **Active burn**: above the flex heart rate, Keytel et al. (2005) equation 2, which uses heart rate, weight, age and VO2 max. When no VO2 max has been calibrated, or only a rough one from walks under 30, the FRIEND median for your age and sex is used (see [Cardio fitness](#cardio-fitness-vo2-max-and-fitness-age)). The equation comes from people aged 18 to 45 who exercise regularly, so it is less certain for others.
 - **Flex heart rate**: `max(95, resting HR + 30 % HRR)`, with a 12 bpm ramp-in so the switch is smooth. The flex heart rate method is published (Spurr et al. 1988; Ceesay et al. 1989), but there each person's value is measured in a laboratory. The 95, the 30 % and the 12 are this app's own choices.
 - **Checked against steps.** Heart rate alone overestimates, because a long shift, stress, caffeine or lack of sleep raise it without exercise. As in the branched model of Brage et al. (2004), minutes above the flex heart rate use heart rate in full when you are both walking (30–60 steps a minute, ramped) and above about 50 % HRR (ramped from 40 to 60 %), half when only one is true, and movement alone when neither is. Movement is the energy of the steps, plus 1 MET for being on your feet when there are 50 or more steps in the quarter hour around it (the 2024 Compendium of Physical Activities gives 1.8 METs for light standing work and 2 for very slow walking). The step limits are this app's own choice.
 - **Logged workouts and activities you confirmed** always use heart rate in full. An unlogged ride has no steps, so confirm or log it to have it counted in full.
@@ -428,7 +429,7 @@ VO2 max = 3.5 + (0.200 × speed in m/min) / %HRR
 
 The 0.200 is the ACSM running equation, used at every speed. Published energy costs for slow jogging (2024 Adult Compendium) sit slightly below it, not above.
 
-**Brisk walks.** Qualifying walks: 15 minutes or more, 1.6 km or more, 83–125 m/min, 30–85 % HRR, flat. They use the Kline et al. (1987) Rockport 1-mile walk test equation. Walks are only used when there are no qualifying runs, and only from age 30: the test was built on people of 30 to 69, and in college students it read 16 to 23 % too high. The paper uses the heart rate of the last quarter mile and the app the average of the whole walk, which reads slightly high (about 1 mL/kg/min).
+**Brisk walks.** Qualifying walks: 15 minutes or more, 1.6 km or more, 83–125 m/min, 30–85 % HRR, flat. They use the Kline et al. (1987) Rockport 1-mile walk test equation. Walks are only used when there are no qualifying runs, and only from age 18. The test was built on 343 people of 30 to 69 ([Kline et al. 1987](https://pubmed.ncbi.nlm.nih.gov/3600239/)). Under 30, studies disagree: in college students it read [16 to 18 % too high in men and 22 to 23 % in women](https://scholarworks.library.uni.edu/facpub/4368/), [34 college men read slightly low](https://minds.wisc.edu/items/32417c41-336e-4aa6-8e4b-427882f00316), and in [navy staff of 18 to 39](https://academic.oup.com/milmed/article-pdf/178/7/753/23663597/milmed-d-12-00369.pdf) it read high for the least fit and low for the fittest. So from 18 to 29 the app shows the number with the label "rough estimate" and uses it for nothing else: no rating, no fitness age, and not in body age or calories. The paper uses the heart rate of the last quarter mile and the app the average of the whole walk, which reads slightly high (about 1 mL/kg/min).
 
 **Guards** that reject a workout:
 
@@ -524,7 +525,7 @@ bedtime = wake time − time in bed, rounded to 5 minutes
 
 - **Sleep need**: as above, with today's debt and strain. The debt is the same one tomorrow's sleep score will use. After a day without sleep, it is your whole base need.
 - **Time to fall asleep and time awake** (`sleepHabits.ts`): the medians of your last 14 main sleeps of 3 hours or more that recorded them, within 60 days. With fewer than 7 the defaults are 15 and 35 minutes, from healthy adults in a sleep lab (PMC11511193). One night's reading can be off by an hour or more, so a single night never decides. They are clamped to 5–45 and 10–90 minutes. These counts and limits are this app's own choices.
-- **Wake time**: an override you set, then your usual wake time (once there are 4 nights of 3 hours or more), then 07:00.
+- **Wake time**: an override you set, then your usual wake time (`resolveUsualWakeMin` in `sleepHabits.ts`, once there are 4 nights of 3 hours or more), then 07:00. The usual wake time is the average over 14 days; for a night in two near-equal parts, the end of the last part. When wake times spread by more than 2 hours, as with rotating shifts, nobody wakes at the average, so the latest one is used (app's own choice).
 
 ### Daily summary
 
@@ -571,7 +572,7 @@ It shows an association in your own data, not proof of cause.
 | Average strain | 35 % | Average over finished days on which the band was worn (see [Strain and heart-rate zones](#strain-and-heart-rate-zones)) |
 | Bedtime spread | 30 minutes | Circular SD of bedtimes over the last 7 nights, needs 3 |
 
-The bedtime spread always uses the latest 7 nights with sleep, whichever week they fall in, so it does not restart on Monday. Nights without sleep are passed over, looking back at most 14 days. The card says how many nights it used. A finished week counts back from its Sunday.
+The bedtime spread always uses the latest 7 nights with a main sleep (3 hours or more, see [Sleep regularity](#sleep-regularity-0100)), whichever week they fall in, so it does not restart on Monday. Other nights are passed over, looking back at most 14 days. The card says how many nights it used. A finished week counts back from its Sunday.
 
 ### Notifications
 
@@ -593,7 +594,7 @@ body age = age + clamp(V + R + S + A, −8, 8), never below min(15, age)
 
 | Part | Years | Size taken from |
 | --- | --- | --- |
-| V, VO2 max | −0.33 × (VO2 max − median for age and sex), clamped to ±5; 0 when there is no VO2 max | Hazard ratio 0.89 per MET, pooled review (PMC11103301) |
+| V, VO2 max | −0.33 × (VO2 max − median for age and sex), clamped to ±5; 0 when there is no VO2 max or only a rough one from walks under 30 | Hazard ratio 0.89 per MET, pooled review (PMC11103301) |
 | R, resting HR | (resting HR − 65) × 0.086, clamped to −1.5 – +3 | Risk ratio 1.09 per 10 bpm (PMC4754196) |
 | S, sleep regularity | below 70: (70 − regularity) / 15, at most +3; above: −(regularity − 70) / 40 | Hazard ratios by fifth, 1 / 0.80 / 0.75 / 0.72 / 0.70 (PMC10782501) |
 | A, activity | mean of the steps and cardio years below; the one that is known when the other is missing | |
@@ -612,7 +613,7 @@ Steps and cardio follow straight lines between the points and stay flat outside 
 - A resting HR of 65 is neutral, close to the mean of 65.5 bpm in 92,457 adults with a wearable (PMC7001906). Without a resting HR from the band the app uses one from sleep, which is lower, so those users get a bonus of under a year.
 - Low step counts partly reflect existing illness, so +5.5 is an upper bound.
 
-**Days needed.** Steps and cardio are each judged only in a week with at least 4 finished days of data (app's own choice), so a new user or a week with the band off is not read as inactive. Today's unfinished steps are left out of the average.
+**Days needed.** Steps and cardio are each judged only in a week with at least 4 finished days (app's own choice) that have 10 hours of heart rate or more, the same limit as for a [worn day](#strain-and-heart-rate-zones). So a new user, a week with the band off, or a band worn only at night is not read as inactive. Steps are averaged over those days alone. Today's unfinished steps are left out of the average.
 
 ## Data quality rules
 
