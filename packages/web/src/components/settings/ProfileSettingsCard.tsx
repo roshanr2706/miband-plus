@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { defaultSleepNeedMin, sleepNeedRange } from '@miband-pulse/core';
 import { Check, ChevronDown, RefreshCw, Sliders } from 'lucide-react';
 import { ApiAuthError, type PulseApiClient } from '../../lib/api';
 import { IS_DEMO_MODE } from '../../lib/demoMode';
-import { copy, isSupportedLang, type Lang, languageLabel, SUPPORTED_LANGUAGES } from '../../lib/i18n';
-import type { UserProfileSettings } from '../../lib/types';
+import { copy, formatMinutes, isSupportedLang, type Lang, languageLabel, SUPPORTED_LANGUAGES } from '../../lib/i18n';
+import type { SleepNeedOffer, UserProfileSettings } from '../../lib/types';
 import { formatNumber } from '../../lib/format';
 import { displayRemoteError } from '../../lib/remoteError';
 
@@ -12,6 +13,8 @@ interface ProfileSettingsCardProps {
   api: PulseApiClient;
   initialLoading: boolean;
   initialProfile: UserProfileSettings | null;
+  /** A higher sleep goal suggested from the person's own nights. */
+  sleepNeedOffer?: SleepNeedOffer | null;
   onChangeLang: (lang: Lang) => void;
   onDataChanged: () => void;
   onUnauthorized?: () => void;
@@ -22,6 +25,7 @@ export function ProfileSettingsCard({
   api,
   initialLoading,
   initialProfile,
+  sleepNeedOffer = null,
   onChangeLang,
   onDataChanged,
   onUnauthorized,
@@ -97,10 +101,14 @@ export function ProfileSettingsCard({
       habits: _habits,
       notifications: _notifications,
       weeklyTargets: _weeklyTargets,
+      baseSleepNeedMin,
+      sleepNeedFromAge,
       ...formFields
     } = profile;
     const nextProfile: Partial<UserProfileSettings> = {
       ...formFields,
+      // The default for the age is not a goal the user chose, so it is not saved as one.
+      ...(sleepNeedFromAge ? {} : { baseSleepNeedMin }),
       age: parsedAge,
       syncIntervalMinutes: parsedInterval,
       language: lang,
@@ -131,11 +139,48 @@ export function ProfileSettingsCard({
     }
   }
 
+  /** Saves the suggested goal at once; other unsaved edits in the form stay as they are. */
+  async function handleUseSleepNeed(needMin: number) {
+    const activeApi = api;
+    if (profileSaving) return;
+    setProfileError(null);
+    setProfileSaving(true);
+    try {
+      await activeApi.updateSettings({ baseSleepNeedMin: needMin });
+      if (!mountedRef.current || apiRef.current !== activeApi) return;
+      setProfile((prev) =>
+        prev ? { ...prev, baseSleepNeedMin: needMin, sleepNeedFromAge: undefined } : prev,
+      );
+      onDataChanged();
+    } catch (err) {
+      if (!mountedRef.current || apiRef.current !== activeApi) return;
+      if (err instanceof ApiAuthError) {
+        onUnauthorized?.();
+      } else {
+        setProfileError(err instanceof Error ? err.message : String(err));
+      }
+    } finally {
+      if (mountedRef.current && apiRef.current === activeApi) setProfileSaving(false);
+    }
+  }
+
   if (!profile) {
     return initialLoading ? (
       <div className="h-80 animate-pulse rounded-2xl border border-transparent bg-surface-low p-5 dark:border-transparent" />
     ) : null;
   }
+
+  const sleepNeedMin = profile.sleepNeedFromAge
+    ? defaultSleepNeedMin(profile.age)
+    : profile.baseSleepNeedMin;
+  // The age or goal in the form may have changed since the suggestion was worked out.
+  const offeredNeedMin =
+    sleepNeedOffer != null &&
+    sleepNeedOffer.needMin > sleepNeedMin &&
+    sleepNeedOffer.needMin >= sleepNeedRange(profile.age).min &&
+    sleepNeedOffer.needMin <= sleepNeedRange(profile.age).max
+      ? sleepNeedOffer.needMin
+      : null;
 
   return (
     <form
@@ -306,14 +351,18 @@ export function ProfileSettingsCard({
           <div className="relative">
             <select
               id="profile-sleep-need"
-              value={profile.baseSleepNeedMin}
+              value={sleepNeedMin}
               onChange={(e) => {
                 dirtyRef.current = true;
-                setProfile({ ...profile, baseSleepNeedMin: Number(e.target.value) || 450 });
+                setProfile({
+                  ...profile,
+                  baseSleepNeedMin: Number(e.target.value) || sleepNeedMin,
+                  sleepNeedFromAge: undefined,
+                });
               }}
               className="h-10 w-full appearance-none rounded-xl border border-zinc-200 bg-surface-mid pl-3 pr-10 text-sm text-zinc-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
             >
-              {Array.from({ length: 19 }, (_, idx) => 330 + idx * 15).map((min) => (
+              {Array.from({ length: 23 }, (_, idx) => 330 + idx * 15).map((min) => (
                 <option key={min} value={min}>
                   {Math.floor(min / 60)}h {String(min % 60).padStart(2, '0')}m
                 </option>
@@ -363,6 +412,19 @@ export function ProfileSettingsCard({
           </div>
         )}
       </div>
+      {offeredNeedMin != null && (
+        <p className="-mt-1 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+          {t.sleepNeedOffer.replace('{need}', formatMinutes(offeredNeedMin))}{' '}
+          <button
+            type="button"
+            disabled={profileSaving}
+            onClick={() => void handleUseSleepNeed(offeredNeedMin)}
+            className="font-semibold text-zinc-800 underline underline-offset-2 disabled:opacity-60 dark:text-zinc-100"
+          >
+            {t.sleepNeedOfferUse}
+          </button>
+        </p>
+      )}
 
       <div className="grid grid-cols-2 items-end gap-3">
         <div>

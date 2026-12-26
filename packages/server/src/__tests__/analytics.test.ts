@@ -680,7 +680,7 @@ describe('Physiology Analytics Engine', () => {
       ],
       450,
     );
-    expect(lightOnly.score!).toBeLessThanOrEqual(80);
+    expect(lightOnly.score!).toBeLessThanOrEqual(90);
 
     // A 90-minute sleep is still the day's sleep and gets a (low) score
     const shortSleep = calculateSleepAnalysis(

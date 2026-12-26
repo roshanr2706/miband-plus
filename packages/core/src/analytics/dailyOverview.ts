@@ -55,8 +55,10 @@ import {
   calculateRecoverySleepScore,
   calculateSleepAnalysis,
   evaluateBreathStatus,
+  scoredConsistency,
   type SleepAnalysisResult,
 } from './sleep.js';
+import { resolveSleepHabits } from './sleepHabits.js';
 import { calculateDailyStrain, resolveEffectiveMaxHrForDate } from './strain.js';
 import { resolveDailyStress } from './stress.js';
 import {
@@ -206,7 +208,8 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     profile.baseSleepNeedMin,
     priorSleepDebtMin,
     yStrain.strainPct,
-    sleepRegularity?.score ?? null,
+    scoredConsistency(sleepRegularity),
+    profile.age,
   );
   const breathEval = evaluateBreathStatus(
     baseTodaySleep.breathRate ?? null,
@@ -257,6 +260,8 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
       profile.baseSleepNeedMin,
       priorSleepDebtMin,
       baseTodaySleep,
+      scoredConsistency(sleepRegularity),
+      profile.age,
     ),
     spo2Avg: recoverySpo2Avg,
     baselineHrvValues,
@@ -380,14 +385,12 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
       ? planBedtime({
           forDate: shiftIsoDate(effectiveDate, 1),
           baseSleepNeedMin: profile.baseSleepNeedMin,
-          debtMin: todaySleep.hasOvernight
-            ? todaySleep.debtMin
-            : carryover.priorSleepDebtMin(shiftIsoDate(effectiveDate, 1)),
+          // The debt tomorrow's sleep will be scored with, so plan and score ask for the same.
+          debtMin: carryover.priorSleepDebtMin(shiftIsoDate(effectiveDate, 1)),
           strainPct: todayStrain.strainPct,
           usualWakeMin: sleepRegularity?.avgWakeTimeMin ?? null,
           plannedWake: profile.plannedWake ?? null,
-          efficiencyPct: todaySleep.hasOvernight ? todaySleep.efficiency : null,
-          latencyMin: todaySleep.sleepLatencyMin ?? null,
+          ...resolveSleepHabits(effectiveDate, primaryEpisodeByDate),
         })
       : null;
 

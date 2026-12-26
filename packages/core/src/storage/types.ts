@@ -12,6 +12,7 @@ import {
   StressSample,
   WorkoutRecord,
 } from '../domain/types.js';
+import { defaultSleepNeedMin } from '../domain/sleepNeed.js';
 
 export const DEFAULT_USER_ID = 'default';
 
@@ -142,6 +143,8 @@ export interface UserProfileSettings {
   heightCm: number | null;
   weightKg: number | null;
   baseSleepNeedMin: number;
+  /** True while `baseSleepNeedMin` is only the default for the user's age, not a goal they saved. */
+  sleepNeedFromAge?: boolean;
   stepGoal: number;
   syncIntervalMinutes: number;
   language: ProfileLanguage;
@@ -162,22 +165,53 @@ export const DEFAULT_USER_PROFILE: UserProfileSettings = {
   customMaxHr: null,
   heightCm: null,
   weightKg: null,
-  baseSleepNeedMin: 450,
+  baseSleepNeedMin: defaultSleepNeedMin(30),
+  sleepNeedFromAge: true,
   stepGoal: 8000,
   syncIntervalMinutes: 60,
   language: 'zh-TW',
   stressSource: 'autonomic',
 };
 
+/**
+ * The sleep goal after a patch. A goal the user saved always stays as it is. Without one the goal
+ * follows their age, also when the age changes later. A form that sends the whole profile back
+ * repeats the default with `sleepNeedFromAge` set, which is not a choice.
+ */
+function sleepNeedPatch(
+  current: UserProfileSettings,
+  partial: Partial<UserProfileSettings>,
+  age: number,
+): Pick<UserProfileSettings, 'baseSleepNeedMin' | 'sleepNeedFromAge'> {
+  const sent = partial.baseSleepNeedMin;
+  if (typeof sent === 'number' && sent >= 240 && sent <= 720) {
+    const repeatsDefault = partial.sleepNeedFromAge === true && sent === current.baseSleepNeedMin;
+    if (!repeatsDefault) return { baseSleepNeedMin: Math.round(sent) };
+  }
+  return current.sleepNeedFromAge
+    ? { baseSleepNeedMin: defaultSleepNeedMin(age), sleepNeedFromAge: true }
+    : { baseSleepNeedMin: current.baseSleepNeedMin };
+}
+
+/**
+ * The profile as it is written to storage: a default sleep goal is left out, so that a stored goal
+ * is always one the user saved.
+ */
+export function storedUserProfile(profile: UserProfileSettings): Partial<UserProfileSettings> {
+  const { baseSleepNeedMin, sleepNeedFromAge, ...rest } = profile;
+  return sleepNeedFromAge ? rest : { ...rest, baseSleepNeedMin };
+}
+
 export function normalizeUserProfilePatch(
   current: UserProfileSettings,
   partial: Partial<UserProfileSettings>,
 ): UserProfileSettings {
+  const age =
+    typeof partial.age === 'number' && partial.age >= 10 && partial.age <= 110
+      ? Math.round(partial.age)
+      : current.age;
   return {
-    age:
-      typeof partial.age === 'number' && partial.age >= 10 && partial.age <= 110
-        ? Math.round(partial.age)
-        : current.age,
+    age,
     sex:
       partial.sex === 'male' || partial.sex === 'female' || partial.sex === 'other'
         ? partial.sex
@@ -206,12 +240,7 @@ export function normalizeUserProfilePatch(
             partial.weightKg <= 250
           ? Math.round(partial.weightKg * 10) / 10
           : current.weightKg,
-    baseSleepNeedMin:
-      typeof partial.baseSleepNeedMin === 'number' &&
-      partial.baseSleepNeedMin >= 240 &&
-      partial.baseSleepNeedMin <= 720
-        ? Math.round(partial.baseSleepNeedMin)
-        : current.baseSleepNeedMin,
+    ...sleepNeedPatch(current, partial, age),
     stepGoal:
       typeof partial.stepGoal === 'number' &&
       partial.stepGoal >= 1000 &&

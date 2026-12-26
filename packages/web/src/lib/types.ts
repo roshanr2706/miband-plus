@@ -49,6 +49,7 @@ export type {
   RecoveryResult,
   SleepAnalysisResult,
   SleepNapSummary,
+  SleepNeedOffer,
   SleepRegularityResult,
   SleepRegularityStatus,
   SleepStage,

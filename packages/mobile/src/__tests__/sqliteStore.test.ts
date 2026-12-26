@@ -187,6 +187,18 @@ describe('CapacitorSqliteHealthStore Android SQLite contract', () => {
     ]);
   });
 
+  it('stores a sleep goal only when the user chose one', async () => {
+    const { mockSqlite, runCalls } = createAndroidStrictMockSqlite({ schemaVersion: '13' });
+    const store = new CapacitorSqliteHealthStore(mockSqlite);
+    const lastSaved = () =>
+      JSON.parse(runCalls.filter((c) => c.values[0] === 'user_profile').at(-1)!.values[1] as string);
+    expect((await store.saveUserProfile({ age: 15 })).baseSleepNeedMin).toBe(540);
+    expect(lastSaved()).toMatchObject({ age: 15 });
+    expect(lastSaved()).not.toHaveProperty('baseSleepNeedMin');
+    await store.saveUserProfile({ baseSleepNeedMin: 510 });
+    expect(lastSaved()).toMatchObject({ baseSleepNeedMin: 510 });
+  });
+
   it('upgrades v3/v4 -> v6 via conn.query(PRAGMA table_info), newline-separated ALTER TABLE, and covering steps index', async () => {
     const { mockSqlite, executed, queried, runCalls } = createAndroidStrictMockSqlite({
       schemaVersion: '4',

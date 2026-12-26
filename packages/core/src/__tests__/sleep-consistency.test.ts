@@ -53,12 +53,12 @@ describe('consistency in the sleep score', () => {
     expect(calculateSleepAnalysis(rows, 450, 0, 0, null)).toEqual(calculateSleepAnalysis(rows, 450));
   });
 
-  it('counts consistency as 10% and still respects the duration cap', () => {
+  it('counts consistency as 20% and still respects the duration cap', () => {
     const rows = [regular[29]];
     const base = calculateSleepAnalysis(rows, 450).score!;
     const steady = calculateSleepAnalysis(rows, 450, 0, 0, 100).score!;
     const erratic = calculateSleepAnalysis(rows, 450, 0, 0, 0).score!;
-    expect(steady - erratic).toBe(10);
+    expect(steady - erratic).toBe(20);
     expect(Math.abs(steady - base)).toBeLessThanOrEqual(10);
     // A short night cannot be lifted above its duration cap by perfect consistency.
     const short = [night(END, 30, 240)];

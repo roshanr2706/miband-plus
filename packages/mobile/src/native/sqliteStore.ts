@@ -51,6 +51,7 @@ import {
   STANDALONE_SQLITE_SCHEMA_STATEMENTS,
   StoredSleepRow,
   StoredWorkoutRow,
+  storedUserProfile,
   StressSample,
   SyncResult,
   SyncStatusInfo,
@@ -383,7 +384,7 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
   async saveUserProfile(partial: Partial<UserProfileSettings>): Promise<UserProfileSettings> {
     const current = await this.getUserProfile();
     const merged = normalizeUserProfilePatch(current, partial);
-    await this.setKv('user_profile', JSON.stringify(merged));
+    await this.setKv('user_profile', JSON.stringify(storedUserProfile(merged)));
     return merged;
   }
 

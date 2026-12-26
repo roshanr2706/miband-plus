@@ -47,7 +47,7 @@ import {
   planTrendsQueryWindow,
 } from './queryPlanner.js';
 import { calculateHrvStatus, calculateRecovery, computeStats } from './recovery.js';
-import { calculateRecoverySleepScore, calculateSleepAnalysis } from './sleep.js';
+import { calculateRecoverySleepScore, calculateSleepAnalysis, scoredConsistency } from './sleep.js';
 import {
   calculateDailyStrain,
   resolveEffectiveMaxHrForDate,
@@ -261,12 +261,16 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       });
     }
     const priorSleepDebtMin = carryover.priorSleepDebtMin(d);
+    const consistencyScore = scoredConsistency(
+      resolveSleepRegularityForDate(d, primaryEpisodeByDate, timeZone),
+    );
     const sleep = calculateSleepAnalysis(
       sess,
       profile.baseSleepNeedMin,
       priorSleepDebtMin,
       prevStrain.strainPct,
-      resolveSleepRegularityForDate(d, primaryEpisodeByDate, timeZone)?.score ?? null,
+      consistencyScore,
+      profile.age,
     );
     const strain = calculateDailyStrain(hr, {
       age: profile.age,
@@ -287,6 +291,8 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
         profile.baseSleepNeedMin,
         priorSleepDebtMin,
         sleep,
+        consistencyScore,
+        profile.age,
       ),
       spo2Avg: recoverySpo2Avg,
       baselineHrvValues: baseHrv,

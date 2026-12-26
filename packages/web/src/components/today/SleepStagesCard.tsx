@@ -1,3 +1,4 @@
+import { CONSISTENCY_MIN_NIGHTS } from '@miband-pulse/core';
 import { Moon } from 'lucide-react';
 import { memo } from 'react';
 import { formatClockHmWithOffset } from '../../lib/format';
@@ -69,6 +70,8 @@ export const SleepStagesCard = memo(function SleepStagesCard({
   }
   if (sleep.regularity != null) {
     const reg = sleep.regularity;
+    // Shown from 4 nights, but not judged until there are enough to count in the score.
+    const isEarly = reg.sampleDays < CONSISTENCY_MIN_NIGHTS;
     const statusLabel =
       reg.status === 'consistent'
         ? t.regularityConsistent
@@ -79,8 +82,9 @@ export const SleepStagesCard = memo(function SleepStagesCard({
       key: 'reg',
       label: t.sleepRegularityLabel,
       value: `±${reg.avgStdMin}m`,
-      sub:
-        reg.socialJetlagMin != null && reg.socialJetlagMin >= 30
+      sub: isEarly
+        ? t.regularityEarly
+        : reg.socialJetlagMin != null && reg.socialJetlagMin >= 30
           ? t.socialJetlagShort.replace('{m}', String(reg.socialJetlagMin))
           : statusLabel,
       tip: t.tipSleepRegularityDetail
@@ -88,7 +92,7 @@ export const SleepStagesCard = memo(function SleepStagesCard({
         .replace('{score}', String(reg.score))
         .replace('{bed}', String(reg.bedtimeStdMin))
         .replace('{wake}', String(reg.wakeTimeStdMin)),
-      tone: reg.status === 'consistent' ? 'emerald' : reg.status === 'moderate' ? 'amber' : 'rose',
+      tone: isEarly ? 'neutral' : reg.status === 'consistent' ? 'emerald' : reg.status === 'moderate' ? 'amber' : 'rose',
     });
   }
   if (sleep.breathRate != null || sleep.breathQuality != null) {

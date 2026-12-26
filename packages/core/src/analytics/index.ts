@@ -7,6 +7,8 @@ export * from './wornDays.js';
 export * from './carryover.js';
 export * from './activityDetect.js';
 export * from './sleep.js';
+export * from './sleepHabits.js';
+export * from './sleepNeedOffer.js';
 export * from './sleepRating.js';
 export * from './tuningRows.js';
 export * from './recoveryTuning.js';

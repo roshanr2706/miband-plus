@@ -106,7 +106,7 @@ without a sleep: carried = total so far
 running strain = strain %(carried + effort since)
 ```
 
-**How much a sleep clears.** `cleared = min(1, sleep / (0.9 × base need)) × quality`. Quality is 1 for a normal night. It drops by up to 0.3 when deep and REM are under half their target shares, and by up to 0.2 when efficiency is under 85 % (all of it at 75 %). A full, normal night clears up to your ceiling, the load that scores 100 % for you, so every ordinary day is gone by morning. What is above that, as after a marathon, stays for the next night. Measurements in runners support the direction (Hynynen 2010: the night after a marathon looked far less recovered than after moderate exercise; Stanley 2013: hard sessions need more than a day). The size of one night is this app's own choice.
+**How much a sleep clears.** `cleared = min(1, sleep / (0.9 × base need)) × quality`. Quality is 1 for a normal night. It drops by up to 0.3 when deep and REM are under half their target shares (16 % and 21 %, the same as in the sleep score), and by up to 0.2 when efficiency is under 85 % (all of it at 75 %). A full, normal night clears up to your ceiling, the load that scores 100 % for you, so every ordinary day is gone by morning. What is above that, as after a marathon, stays for the next night. Measurements in runners support the direction (Hynynen 2010: the night after a marathon looked far less recovered than after moderate exercise; Stanley 2013: hard sessions need more than a day). The size of one night is this app's own choice.
 
 **When there was no sleep.** The total is carried only if the band was on. The app looks at heart rate from 18:00 the evening before (or your last wake-up, if later) until noon:
 
@@ -131,8 +131,13 @@ These limits and shares are this app's own choices, not published values.
 
 ```
 need = base need + min(90, 0.4 × prior sleep debt) + strain extra
-strain extra = min(45, (yesterday's strain % − 40) / 60 × 45), only when strain % > 40
+strain extra = min(20, (yesterday's strain % − 40) / 60 × 20), only when strain % > 40
 ```
+
+- **Base need** is your sleep goal in Settings. Until you choose one, it is the middle of the range the National Sleep Foundation's expert panel recommends for your age: 10 h up to age 13, 9 h for 14–17, 8 h for 18–64 and 7.5 h from 65. In adults under 40 this agrees with lab estimates of 8.2 h (Van Dongen et al. 2003, 48 people) and 8.4 h (Kitamura et al. 2016, 15 people). No lab study used here covers ages 40 to 59. A goal you saved is never changed.
+- **A goal from your own sleep** (`sleepNeedOffer.ts`): Settings offers a higher goal when the 75th percentile of your daily sleep over the last 90 days is at least 15 minutes above your goal. It needs 30 days, is rounded to 15 minutes and stays within the range for your age. A lower goal is never offered, because people who sleep too little mostly do not notice (Van Dongen et al. 2003). Days after a skipped night are left out: that long sleep shows what was owed, not what is needed (Kitamura et al. 2016). The 75th percentile and the month of nights follow a study of 462 adults wearing rings, read only as a [press release](https://www.eurekalert.org/news-releases/1146599) and abstract. It is a reference point, not a measure of need. The 90 days and the 15 minutes are this app's own choices.
+- **Debt share**: 0.4 and the 90-minute cap are this app's own choices.
+- **Strain extra**: no study found shows that a hard day raises sleep need by much. Elite athletes said they need 8.3 h, about 18 minutes above the adult midpoint (Sargent et al. 2021), and training load did not change how long athletes slept. The 20-minute cap follows from that. The 40 % start is this app's own choice.
 
 If yesterday had no sleep because you were awake for 24 hours or more, prior sleep debt is your whole base need. If the band was off, it is 0.
 
@@ -142,31 +147,33 @@ If yesterday had no sleep because you were awake for 24 hours or more, prior sle
 
 | Component | Weight | Weight with consistency |
 | --- | --- | --- |
-| Duration | 70 % | 60 % |
-| Stages | 20 % | 20 % |
+| Duration | 80 % | 60 % |
+| Stages | 10 % | 10 % |
 | Continuity | 10 % | 10 % |
-| Consistency | — | 10 % |
+| Consistency | — | 20 % |
 
-The consistency weights apply when there are at least 4 recent nights to judge regularity.
+The consistency weights apply once 8 of the last 14 days have a main sleep to judge regularity by.
+
+No study gives weights for a nightly score, so the sizes are this app's own choice. The order follows the evidence. Bands measure total sleep and its timing best. Stages are weak: against a sleep lab, a Mi Band 5 found 33 % of true deep sleep and 19 % of true REM (PMC10238963, 45 adults; no such test of a newer Xiaomi band was found). In about 61,000 people, regular sleep went with lower mortality even more clearly than long sleep did (Windred et al. 2024).
 
 - **Duration**: `(effective sleep / max(180, need))^1.85 × 100`, capped at a ratio of 1. Effective sleep is all sleep recorded that day: the main sleep plus any other sleep, counted in full.
-- **Stages**: half deep and half REM, each scored against a target share of the night's staged sleep: deep 20 %, REM 23 % (adult polysomnography norms, Ohayon et al. 2004). Without stage data the duration score is used.
-- **Continuity** (Ohayon et al. 2017, National Sleep Foundation): efficiency maps 75 % → 0, 85 % → 50, 95 % → 100. Points are then subtracted for time awake after 20 minutes (1 per minute, up to 20), for falling asleep in more than 30 minutes (0.5 per minute, up to 15), and for each awakening after the first (5 each, up to 15).
+- **Stages**: half deep and half REM, each scored against a target share of the night's staged sleep: deep 16 %, REM 21 %, where the "good" range for adults starts (Ohayon et al. 2017). The targets do not change with age, because studies disagree on whether stages do. Without stage data the duration score is used.
+- **Continuity**: efficiency maps 75 % → 0, 85 % → 50, 95 % → 100. Points are then subtracted for time awake after 20 minutes (1 per minute, up to 20), for falling asleep in more than 30 minutes (0.5 per minute, up to 15), and for each long awakening after the first (5 each, up to 15). A long awakening lasts more than 5 minutes; from age 65, two are free. The 20 minutes, 30 minutes, 5 minutes and the extra awakening at 65 are from the National Sleep Foundation panel (Ohayon et al. 2017). The points and the efficiency line are this app's own choices. The panel calls 85 % good and 74 % poor, but a Mi Band 5 read about 6 points too high, so the line is centred on 85 %. The awakenings shown on the card count every wake of a minute or more.
 - **Consistency**: the sleep regularity score below.
 - **Cap**: the final score never exceeds `duration ratio × 100 + 2`, so a short night cannot score well on stages alone.
 
-**Sleep score used by Recovery** (`calculateRecoverySleepScore`): the same score with yesterday's strain left out of sleep need. Carried-over debt still counts. High strain already lowers Recovery through HRV and resting HR, so counting it again here would punish a full, good night.
+**Sleep score used by Recovery** (`calculateRecoverySleepScore`): the same score, consistency included, with yesterday's strain left out of sleep need. The two differ only after a day above 40 % strain. Carried-over debt still counts. High strain already lowers Recovery through HRV and resting HR, so counting it again here would punish a full, good night.
 
 ### Sleep regularity (0–100)
 
-`calculateSleepRegularity` in `sleep.ts`. Uses the last 14 main sleeps and needs at least 4.
+`calculateSleepRegularity` in `sleep.ts`. Uses the main sleeps of the last 14 days. It is shown from 4 nights, marked as an early estimate, and counts toward the sleep score from 8, because a spread over 7 days or fewer looks more regular than it is (Fischer et al. 2021, PMC8503839). A main sleep under 3 hours is left out: on a day without a proper sleep the longest one can be a nap, and its clock time is not a bedtime. The 3 hours and the 4 nights are this app's own choices.
 
 ```
 spread = average of the circular SDs of bedtime and wake time (minutes)
 regularity = 100 × exp(−(spread / 75)^1.5)
 ```
 
-Circular SDs treat 23:50 and 00:10 as 20 minutes apart. Each night is read in the time zone it was recorded in, so travel does not look like irregular sleep. Labels: 30 minutes or less is consistent, up to 60 minutes is moderate, more is irregular. **Social jet lag** is the shift between weekend and weekday sleep midpoints.
+Circular SDs treat 23:50 and 00:10 as 20 minutes apart. Each night is read in the time zone it was recorded in, so travel does not look like irregular sleep. Labels: 30 minutes or less is consistent, up to 60 minutes is moderate, more is irregular. A study of 1,992 adults used the same limits for bedtime (PMC7237955); in it only a spread over 90 minutes was clearly linked to heart disease. The curve itself is this app's own choice. **Social jet lag** is the shift between weekend and weekday sleep midpoints.
 
 ### Other sleep values
 
@@ -240,17 +247,20 @@ excess = pressure on waking − rested pressure − 0.07
 points off Recovery = min(45, 150 × excess)
 ```
 
-What that gives with a 7.5-hour base need:
+What that gives with an 8-hour base need:
 
 | Pattern | Points off Recovery |
 | --- | --- |
-| One night of 5 h, or one of 4 h | 0, or 6 (the sleep score drops as well) |
-| 45 hours awake, then 9 h of sleep | 7, then 3 the next morning |
-| Sleeping 10 h every other day | 9 after 4 days, 15 after 6, 28 after 14, 34 after 28: it falls, then levels out |
-| Sleeping 8 h every other day | 19 after 4 days, 36 after 8, then the 45 limit |
-| 6 h every night | 10 after a week, 18 after two, 21 after four |
-| 4 h every night | 17 after 3 nights, 39 after a week, then the 45 limit |
-| Back to 8 h a night after 14 days of every other day | 22, 16, 11, 7, 3, then 0 |
+| One night of 5 h, or one of 4 h | 1, or 6 (the sleep score drops as well) |
+| 45 hours awake, then 9 h of sleep | 9, then 4 the next morning |
+| Sleeping 10 h every other day | 12 after 4 days, 19 after 6, 34 after 14, 40 after 28: it falls, then levels out |
+| Sleeping 8 h every other day | 22 after 4 days, 40 after 8, then the 45 limit |
+| 7 h every night | 2 after a week, 7 after two, 9 after four |
+| 6 h every night | 16 after a week, 24 after two, 29 after four |
+| 4 h every night | 23 after 3 nights, 44 after a week, then the 45 limit |
+| Back to 8 h a night after 14 days of 10 h every other day | 29, 23, 19, 15, 12, 9, 6, 4, 2, then 0 |
+
+In the published model one unit is 18.35 missed responses (lapses) on a 10-minute reaction test. So 0.07 is 1.3 lapses, each lapse beyond that costs about 8 points, and the limit is reached at 6.8.
 
 **Days without sleep.** When you wore the band and did not sleep (see [Running strain](#running-strain)), Recovery is the last scored morning, run down by the hours awake with the same 40-hour time constant:
 
@@ -265,7 +275,7 @@ It is carried for at most 3 days after the last sleep. If the band was off, ther
 - Short nights add up. Two weeks of 4 or 6 hours a night slowed people as much as one or two nights with no sleep, and they mostly did not notice [3].
 - The loss often levels off instead of growing forever. With 5 or 7 hours a night performance fell and then held steady; with 3 hours it kept falling [4]. Modelling puts the turning point at about 4 hours of sleep per 24 [5].
 - One long night helps but does not fix a run of short ones [6], and neither did three nights of 8 hours [4]. In a study that repeated two 3-hour nights and one 10-hour night, each long night restored less than the one before [7].
-- Exercise suffers too, by about 7.6 % on average across 77 studies, and by about 0.4 % for each hour awake on shortened nights [8]. The review did not find that slope for fully skipped nights; using it there is this app's own choice. Endurance drops more than strength [8, 9]. After 30 hours awake people ran about 3 % less far at the same felt effort [10], and sprinted slower with less glycogen in the muscle [11].
+- Exercise suffers too, by about 7.6 % on average across 77 studies, and by about 0.3 % for each hour awake in a night without sleep [8, PMC9584849]. That slope is small and uncertain (−0.30 %, 95 % CI −0.59 to 0.01). Endurance drops more than strength [8, 9]. After 30 hours awake people ran about 3 % less far at the same felt effort [10], and sprinted slower with less glycogen in the muscle [11].
 - None of these studies used a wrist recovery score, and none tested sleeping every other day for weeks. The 0.07 allowance, the 150 points, the 45-point limit and the numbers in the table above are this app's own sizing. The two time constants of debt and pressure come from tests of alertness, not of heart rate or muscle.
 
 References: [1] Rajdev et al. 2013, J Theor Biol. [2] Ramakrishnan et al. 2016, Sleep. [3] Van Dongen et al. 2003, Sleep. [4] Belenky et al. 2003, J Sleep Res. [5] McCauley et al. 2009, J Theor Biol. [6] Banks et al. 2010, Sleep. [7] St. Hilaire et al. 2017, Sleep. [8] Craven et al. 2022, Sports Med. [9] Front Physiol 2025, PMC11996801. [10] Oliver et al. 2009, Eur J Appl Physiol. [11] Skein et al. 2011, Med Sci Sports Exerc.
@@ -376,7 +386,7 @@ Adjustments:
 - A health-monitor alert caps the target at 0–25 %.
 - Overreaching lowers both ends by 10 points (the top never goes below 15 %).
 - Undertraining on a green day is marked as a boost.
-- Lost sleep scales the whole range by the estimated exercise capacity: `100 − 0.4 × (hours awake − 16) − 30 × excess`, never below 85 %. The 0.4 % per hour is from Craven et al. 2022, measured on shortened nights; the 30 and the 85 % limit are this app's own sizing (see [Lost sleep](#lost-sleep)).
+- Lost sleep scales the whole range by the estimated exercise capacity: `100 − 0.3 × (hours awake − 16) − 30 × excess`, never below 85 %. The 0.3 % per hour is from Craven et al. 2022; the 30 and the 85 % limit are this app's own sizing (see [Lost sleep](#lost-sleep)).
 
 ## Cardio fitness (VO2 max and fitness age)
 
@@ -457,14 +467,13 @@ The adaptation window is `ceil(hours / 1.2)` days eastward and `ceil(hours / 1.5
 `planBedtime` in `bedtimePlanner.ts`.
 
 ```
-time in bed = sleep need / efficiency + time to fall asleep
+time in bed = sleep need + time to fall asleep + time awake during the night
 bedtime = wake time − time in bed, rounded to 5 minutes
 ```
 
-- **Sleep need**: as above, with today's debt and strain. After a day without sleep, the debt is your whole base need.
-- **Efficiency**: last night's value, clamped to 75–100 %, default 90 %.
-- **Time to fall asleep**: clamped to 5–45 minutes, default 15.
-- **Wake time**: an override you set, then your usual wake time, then 07:00.
+- **Sleep need**: as above, with today's debt and strain. The debt is the same one tomorrow's sleep score will use. After a day without sleep, it is your whole base need.
+- **Time to fall asleep and time awake** (`sleepHabits.ts`): the medians of your last 14 main sleeps of 3 hours or more that recorded them, within 60 days. With fewer than 7 the defaults are 15 and 35 minutes, from healthy adults in a sleep lab (PMC11511193). One night's reading can be off by an hour or more, so a single night never decides. They are clamped to 5–45 and 10–90 minutes. These counts and limits are this app's own choices.
+- **Wake time**: an override you set, then your usual wake time (once there are 4 nights of 3 hours or more), then 07:00.
 
 ### Daily summary
 
@@ -535,7 +544,7 @@ These ranges are applied everywhere a value is read. Anything outside is treated
 | HRV (RMSSD) | 5–300 ms |
 | Breathing rate | 6–40 breaths/min |
 | SpO2 | 70–100 % |
-| Main overnight sleep | 3 hours or more |
+| Main overnight sleep | any length; 3 hours or more to count toward usual bedtimes, wake times and time awake |
 | Band off the wrist | a heart-rate gap over 15 minutes |
 | Worn day, for load and average strain | 10 hours of heart rate, or a load as high as usual |
 

@@ -102,9 +102,43 @@ describe('calculateRecoverySleepScore', () => {
     expect(expected.sleepNeedMin).toBeGreaterThan(noDebt.sleepNeedMin);
   });
 
+  it('keeps the consistency part after a hard day', () => {
+    // An irregular sleeper must not get a better sleep input because they trained hard.
+    const afterEasy = calculateSleepAnalysis(night, 450, 0, 30, 25);
+    const afterHard = calculateSleepAnalysis(night, 450, 0, 70, 25);
+    expect(afterHard.sleepNeedMin).toBeGreaterThan(afterEasy.sleepNeedMin);
+    expect(calculateRecoverySleepScore(night, 450, 0, afterHard, 25)).toBe(afterEasy.score);
+  });
+
   it('returns null when there is no sleep to score', () => {
     const displayed = calculateSleepAnalysis([], 450, 0, 90);
     expect(calculateRecoverySleepScore([], 450, 0, displayed)).toBeNull();
+  });
+});
+
+describe('Recovery uses the consistency part for an irregular sleeper', () => {
+  const target = '2026-06-15';
+  /** The steady history with every other night two hours later. */
+  const irregular = (min: number, bpm: number): PulseDataReader => {
+    const r = reader(target, min, bpm);
+    return {
+      ...r,
+      getSleepSessionsByDateRange: (s, e) =>
+        r.getSleepSessionsByDateRange(s, e).map((row) => {
+          const late = Number(row.date.slice(-2)) % 2 === 0 ? 7200 : 0;
+          return { ...row, startTime: row.startTime + late, endTime: row.endTime + late };
+        }),
+    };
+  };
+
+  it('gives the same sleep component after a hard and an easy day', () => {
+    const hard = buildDailyOverview(irregular(150, 178), target, 'UTC');
+    const easy = buildDailyOverview(irregular(20, 112), target, 'UTC');
+    expect(hard.sleep.sleepNeedMin).toBeGreaterThan(easy.sleep.sleepNeedMin);
+    expect(easy.recovery.sleepComponent).toBe(easy.sleep.score);
+    expect(hard.recovery.sleepComponent).toBe(easy.recovery.sleepComponent);
+    const trend = buildTrends(irregular(150, 178), 7, target, 'default', 'UTC').points.at(-1)!;
+    expect(trend.recoveryScore).toBe(hard.recovery.score);
   });
 });
 

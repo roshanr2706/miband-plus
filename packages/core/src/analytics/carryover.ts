@@ -24,7 +24,9 @@ import { sleepRatingPoints } from './sleepRating.js';
 import {
   calculateRecoverySleepScore,
   calculateSleepAnalysis,
+  scoredConsistency,
   type SleepAnalysisResult,
+  STAGE_TARGET_SHARE,
 } from './sleep.js';
 import {
   awakeRecoveryShare,
@@ -113,8 +115,8 @@ export function sleepPaydown(sleep: SleepAnalysisResult): { share: number; durat
   const staged = sleep.deepMin + sleep.lightMin + sleep.remMin;
   const stages =
     staged > 0
-      ? 0.5 * Math.min(1, sleep.deepMin / (staged * 0.2)) +
-        0.5 * Math.min(1, sleep.remMin / (staged * 0.23))
+      ? 0.5 * Math.min(1, sleep.deepMin / (staged * STAGE_TARGET_SHARE.deep)) +
+        0.5 * Math.min(1, sleep.remMin / (staged * STAGE_TARGET_SHARE.rem))
       : 1;
   const continuity =
     sleep.efficiency > 0 ? Math.max(0, Math.min(1, (sleep.efficiency - 75) / 20)) : 1;
@@ -407,7 +409,9 @@ export function createCarryover(data: CarryoverData): Carryover {
     const nights = baselineDates.map((d) => primaryEpisodeByDate.get(d));
     const present = (v: number | null | undefined): v is number => v != null;
     const debt = priorSleepDebtMin(date);
-    const regularity = resolveSleepRegularityForDate(date, primaryEpisodeByDate, timeZone);
+    const consistency = scoredConsistency(
+      resolveSleepRegularityForDate(date, primaryEpisodeByDate, timeZone),
+    );
     const episode = primaryEpisodeByDate.get(date);
     const travel = calculateTravelStatus(
       collectDailyTzOffsets([...baselineDates, date], sleepByDate, primaryEpisodeByDate, data.workouts),
@@ -420,7 +424,7 @@ export function createCarryover(data: CarryoverData): Carryover {
         sessions,
         baseNeed,
         debt,
-        calculateSleepAnalysis(sessions, baseNeed, debt, 0, regularity?.score ?? null),
+        calculateSleepAnalysis(sessions, baseNeed, debt, 0, consistency, profile.age),
       ),
       spo2Avg: medianRecoverySpo2(data.overnightSpo2For(date)),
       baselineHrvValues: nights.map((ep) => extractHrvFromPrimaryEpisode(ep).avg).filter(present),

@@ -13,7 +13,7 @@ const plan: BedtimePlan = {
   sleepNeedMin: 470,
   timeInBedMin: 537,
   bedtimeMin: 21 * 60 + 50,
-  efficiencyPct: 90,
+  awakeMin: 35,
   latencyMin: 15,
 };
 const render = (p: BedtimePlan, editable = true) =>

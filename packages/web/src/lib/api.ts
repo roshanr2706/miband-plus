@@ -10,6 +10,7 @@ import {
   HabitsResponse,
   MiStatusResponse,
   TrendsResponse,
+  SleepNeedOffer,
   UserProfileSettings,
   UserRole,
   WeeklyPlanResponse,
@@ -285,7 +286,11 @@ export class PulseApiClient {
     });
   }
 
-  getSettings(): Promise<{ profile: UserProfileSettings; timeZone: string }> {
+  getSettings(): Promise<{
+    profile: UserProfileSettings;
+    timeZone: string;
+    sleepNeedOffer?: SleepNeedOffer | null;
+  }> {
     return this.request('/api/settings');
   }
 

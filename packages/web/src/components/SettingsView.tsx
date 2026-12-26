@@ -10,6 +10,7 @@ import type {
   AuthUser,
   FamilyMemberSummary,
   MiStatusResponse,
+  SleepNeedOffer,
   UserProfileSettings,
 } from '../lib/types';
 import { AppFooter, DONATE_URL, SHOW_DONATE } from './AppFooter';
@@ -70,6 +71,7 @@ export function SettingsView({
   const [initialLoading, setInitialLoading] = useState(true);
   const [miStatus, setMiStatus] = useState<MiStatusResponse | null>(null);
   const [profile, setProfile] = useState<UserProfileSettings | null>(null);
+  const [sleepNeedOffer, setSleepNeedOffer] = useState<SleepNeedOffer | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [syncBusy, setSyncBusy] = useState(false);
   const [bgSyncing, setBgSyncing] = useState<boolean>(
@@ -107,6 +109,7 @@ export function SettingsView({
           setLoadError(null);
           setMiStatus(status);
           setProfile(settings.profile);
+          setSleepNeedOffer(settings.sleepNeedOffer ?? null);
           return;
         }
         const [status, settings, account] = await Promise.all([
@@ -118,6 +121,7 @@ export function SettingsView({
         setLoadError(null);
         setMiStatus(status);
         setProfile(settings.profile);
+        setSleepNeedOffer(settings.sleepNeedOffer ?? null);
         setAccountUser(account.user);
         setNeedsCurrentPassword(
           account.needsCurrentPassword ??
@@ -250,6 +254,7 @@ export function SettingsView({
         api={api}
         initialLoading={initialLoading}
         initialProfile={profile}
+        sleepNeedOffer={sleepNeedOffer}
         onChangeLang={onChangeLang}
         onDataChanged={onDataChanged}
         onUnauthorized={onUnauthorized}

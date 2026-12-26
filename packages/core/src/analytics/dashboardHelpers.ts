@@ -30,6 +30,7 @@ import {
   calculateSleepRegularity,
   clipOverlappingDurationMin,
   groupSleepEpisodes,
+  isScheduleSleep,
   type SleepAnalysisResult,
   type SleepRegularityResult,
 } from './sleep.js';
@@ -320,7 +321,7 @@ export function buildPrimaryOvernightMap(
 }
 
 /**
- * Sleep regularity for the 14 nights ending on `date` (primary overnight episodes), shared by
+ * Sleep regularity for the 14 nights ending on `date` (main sleeps, naps left out), shared by
  * Today and Trends so the consistency part of the sleep score is identical on both.
  */
 export function resolveSleepRegularityForDate(
@@ -333,7 +334,7 @@ export function resolveSleepRegularityForDate(
   for (let i = 13; i >= 0; i--) {
     const d = shiftIsoDate(date, -i);
     const ep = primaryEpisodeByDate.get(d);
-    if (!ep) continue;
+    if (!ep || !isScheduleSleep(ep)) continue;
     const win = getEpisodeWindow(ep);
     nights.push({ date: d, startTime: win.startTime, endTime: win.endTime, tzOffsetMin: extractEpisodeTzOffsetMin(ep) });
   }

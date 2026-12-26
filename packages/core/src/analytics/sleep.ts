@@ -151,6 +151,15 @@ export function groupSleepEpisodes(sessions: StoredSleepRow[]): StoredSleepRow[]
   return episodes;
 }
 
+/** Yesterday's strain below this adds nothing to sleep need. App's own choice. */
+const STRAIN_NEED_FROM_PCT = 40;
+/**
+ * Most extra sleep for a hard day (at 100 % strain). Elite athletes said they need 8.3 h, about
+ * 18 min above the adult midpoint (Sargent et al. 2021); training load itself did not change how
+ * long athletes slept.
+ */
+const STRAIN_NEED_MAX_MIN = 20;
+
 /**
  * Calculates dynamic sleep need based on base target, prior sleep debt,
  * and prior day cardiovascular strain (Process S homeostasis).
@@ -161,8 +170,8 @@ export function calculateSleepNeed(
   priorStrainPct = 0,
 ): number {
   const debtAdd = Math.max(0, Math.min(90, Math.round(priorSleepDeficitMin * 0.4)));
-  const strainAdd =
-    priorStrainPct > 40 ? Math.min(45, Math.round(((priorStrainPct - 40) / 60) * 45)) : 0;
+  const strainShare = Math.max(0, (priorStrainPct - STRAIN_NEED_FROM_PCT) / (100 - STRAIN_NEED_FROM_PCT));
+  const strainAdd = Math.round(Math.min(1, strainShare) * STRAIN_NEED_MAX_MIN);
   return baseNeedMin + debtAdd + strainAdd;
 }
 
@@ -181,10 +190,23 @@ function extractSleepLatencyMin(episode: StoredSleepRow[]): number | null {
   return latMin >= 0 && latMin <= MAX_SOL_MIN ? latMin : null;
 }
 
+/** Shortest wake shown in the awakenings count. App's own choice. */
+const AWAKENING_MIN_SEC = 60;
+/**
+ * Wakes longer than this count against the score: the sleep-quality panel counts episodes "awake
+ * for greater than 5 min" (Ohayon et al. 2017).
+ */
+const LONG_AWAKENING_SEC = 5 * 60;
+/** Long wakes a night can have at no cost: 1, or 2 from age 65 (Ohayon et al. 2017). */
+const FREE_LONG_AWAKENINGS = 1;
+const FREE_LONG_AWAKENINGS_65 = 2;
+
+/** Wakes during the main sleep that pass `isLongEnough` (seconds awake). */
 function countWasoAwakenings(
   episode: StoredSleepRow[],
   awakeMin: number,
   splitGapCount: number,
+  isLongEnough: (sec: number) => boolean,
 ): number | null {
   const ordered = [...episode].sort((a, b) => a.startTime - b.startTime);
   const rawStages = ordered.flatMap((s) => s.stages).sort((a, b) => a.startTime - b.startTime);
@@ -220,7 +242,7 @@ function countWasoAwakenings(
   let boutStart = -1;
   let boutEnd = -1;
   const flushBout = () => {
-    if (boutStart >= 0 && boutEnd - boutStart >= 60) {
+    if (boutStart >= 0 && isLongEnough(boutEnd - boutStart)) {
       bouts += 1;
     }
     boutStart = -1;
@@ -360,12 +382,29 @@ export function circularStdMin(minutesList: number[]): { meanMin: number; stdMin
   return { meanMin: Math.round(meanMin) % 1440, stdMin: Math.round(stdMin) };
 }
 
+/** Fewest nights before a bedtime and wake-time spread is shown at all. App's own choice. */
+export const REGULARITY_MIN_NIGHTS = 4;
+/**
+ * Fewest nights before consistency enters the sleep score: with 7 days or fewer the spread is
+ * biased towards looking regular (Fischer et al. 2021).
+ */
+export const CONSISTENCY_MIN_NIGHTS = 8;
+
+/** The consistency score to rate a night with, or null while there are too few nights to judge. */
+export function scoredConsistency(
+  regularity: Pick<SleepRegularityResult, 'score' | 'sampleDays'> | null | undefined,
+): number | null {
+  return regularity != null && regularity.sampleDays >= CONSISTENCY_MIN_NIGHTS
+    ? regularity.score
+    : null;
+}
+
 /**
  * Computes rolling 7–14 day Sleep Regularity (bedtime & wake-time circular variability)
  * and Social Jetlag (weekend vs. weekday sleep midpoint shift).
  * Evaluates each night in its recorded local timezone (`tzOffsetMin`) when available so
  * cross-timezone travel does not artificially inflate bedtime/wake variability.
- * Requires >= 4 overnight episodes so sparse histories never emit noisy estimates.
+ * Requires `REGULARITY_MIN_NIGHTS`; `scoredConsistency` says when it counts toward the score.
  */
 export function calculateSleepRegularity(
   overnightNights: Array<{
@@ -379,7 +418,7 @@ export function calculateSleepRegularity(
   const valid = overnightNights
     .filter((n) => Number.isFinite(n.startTime) && Number.isFinite(n.endTime) && n.endTime > n.startTime)
     .slice(-14);
-  if (valid.length < 4) return null;
+  if (valid.length < REGULARITY_MIN_NIGHTS) return null;
 
   const bedMins = valid.map((n) => getLocalMinutesWithOffset(n.startTime, n.tzOffsetMin, timeZone));
   const wakeMins = valid.map((n) => getLocalMinutesWithOffset(n.endTime, n.tzOffsetMin, timeZone));
@@ -566,6 +605,17 @@ export function clipOverlappingDurationMin(rows: StoredSleepRow[]): number {
   return wallUnionMin > 0 ? Math.min(rawSum, wallUnionMin) : rawSum;
 }
 
+/**
+ * Shortest main sleep that says anything about someone's schedule and habits. On a day without a
+ * proper sleep the longest one can be a nap, and its clock time is not a bedtime. App's own choice.
+ */
+export const SCHEDULE_SLEEP_MIN = 180;
+
+/** True when an episode is long enough to count toward usual bedtimes and sleep habits. */
+export function isScheduleSleep(episode: StoredSleepRow[]): boolean {
+  return clipOverlappingDurationMin(episode) >= SCHEDULE_SLEEP_MIN;
+}
+
 function extractLatestTzOffset(rows: StoredSleepRow[]): number | null {
   if (rows.length === 0) return null;
   const ordered = [...rows].sort((a, b) => a.endTime - b.endTime);
@@ -608,6 +658,8 @@ function summarizeNapEpisodes(episodes: StoredSleepRow[][]): SleepNapSummary[] {
  * @param priorSleepDeficitMin Carried-over sleep debt in minutes (still counted).
  * @param displayedSleep The strain-adjusted result already computed for display. Its score is
  *   reused when yesterday's strain added nothing to sleep need, so the common case costs nothing.
+ * @param consistencyScore The same consistency score `displayedSleep` was given.
+ * @param age The user's age, as given to `calculateSleepAnalysis`.
  * @returns The score for Recovery, or null when there is no sleep to score.
  */
 export function calculateRecoverySleepScore(
@@ -615,41 +667,60 @@ export function calculateRecoverySleepScore(
   baseNeedMin: number,
   priorSleepDeficitMin: number,
   displayedSleep: Pick<SleepAnalysisResult, 'score' | 'sleepNeedMin'>,
+  consistencyScore: number | null = null,
+  age: number | null = null,
 ): number | null {
   if (displayedSleep.sleepNeedMin === calculateSleepNeed(baseNeedMin, priorSleepDeficitMin, 0)) {
     return displayedSleep.score;
   }
-  return calculateSleepAnalysis(sessions, baseNeedMin, priorSleepDeficitMin, 0).score;
+  return calculateSleepAnalysis(
+    sessions,
+    baseNeedMin,
+    priorSleepDeficitMin,
+    0,
+    consistencyScore,
+    age,
+  ).score;
 }
 
 /**
- * Evaluates a night's sleep quality (0–100) from duration vs. sleep need (70%),
- * restorative Deep+REM stage composition against actual staged sleep (20%), and
- * Ohayon et al. (2017) NSF continuity (10%) with a duration-anchored cap so short
- * nights stay realistically scored without double-penalizing sleep debt.
+ * Weights of the sleep score. The sizes are the app's own choice; their order follows what a band
+ * measures well (total sleep and timing) and badly (stages: kappa 0.12 against a sleep lab for a
+ * Mi Band 5, PMC10238963).
  */
-/**
- * Weights of the overnight sleep score when a regularity score is available (>= 4 recent
- * nights): consistency of bedtime and wake time takes 10%, taken from duration.
- */
+export const SLEEP_SCORE_WEIGHTS = { duration: 0.8, stages: 0.1, continuity: 0.1 } as const;
+
+/** Weights once there are enough nights to judge consistency; it takes its share from duration. */
 export const SLEEP_SCORE_WEIGHTS_WITH_CONSISTENCY = {
   duration: 0.6,
-  stages: 0.2,
+  stages: 0.1,
   continuity: 0.1,
-  consistency: 0.1,
+  consistency: 0.2,
 } as const;
 
 /**
+ * Share of staged sleep that earns full credit: the lower ends of the "good" ranges for adults,
+ * 16-20 % deep and 21-30 % REM (Ohayon et al. 2017). Also used to judge how much a sleep clears.
+ */
+export const STAGE_TARGET_SHARE = { deep: 0.16, rem: 0.21 } as const;
+
+/**
+ * Evaluates a night's sleep quality (0–100) from duration vs. sleep need, Deep+REM stage
+ * composition against actual staged sleep, Ohayon et al. (2017) NSF continuity and consistency,
+ * with a duration-anchored cap so short nights stay realistically scored without
+ * double-penalizing sleep debt.
+ *
  * @param consistencyScore 0–100 bedtime/wake-time regularity for the 14 nights ending on this
- *   night (`calculateSleepRegularity(...).score`); `null`/omitted keeps the original
- *   70/20/10 duration/stages/continuity weights.
+ *   night (see `scoredConsistency`); `null`/omitted uses `SLEEP_SCORE_WEIGHTS`.
+ * @param age From 65, two longer wakes a night are normal instead of one.
  */
 export function calculateSleepAnalysis(
   sessions: StoredSleepRow[],
-  baseNeedMin = 450,
+  baseNeedMin = 480,
   priorSleepDeficitMin = 0,
   priorStrainPct = 0,
   consistencyScore: number | null = null,
+  age: number | null = null,
 ): SleepAnalysisResult {
   const sleepNeedMin = calculateSleepNeed(baseNeedMin, priorSleepDeficitMin, priorStrainPct);
 
@@ -710,6 +781,7 @@ export function calculateSleepAnalysis(
   // and continuityScore match the awake gap rendered in the hypnogram.
   let splitGapAwakeMin = 0;
   let splitGapCount = 0;
+  let longSplitGapCount = 0;
   if (primaryEpisode && primaryEpisode.length > 1) {
     const ordered = [...primaryEpisode].sort((a, b) => a.startTime - b.startTime);
     for (let i = 1; i < ordered.length; i++) {
@@ -717,12 +789,18 @@ export function calculateSleepAnalysis(
       if (gapSec >= 60) {
         splitGapAwakeMin += Math.round(gapSec / 60);
         splitGapCount += 1;
+        if (gapSec > LONG_AWAKENING_SEC) longSplitGapCount += 1;
       }
     }
   }
   const awakeMin = segmentAwakeMin + splitGapAwakeMin;
   const sleepLatencyMin = extractSleepLatencyMin(qualitySessions);
-  const awakeningsCount = countWasoAwakenings(qualitySessions, awakeMin, splitGapCount);
+  const awakeningsCount = countWasoAwakenings(
+    qualitySessions,
+    awakeMin,
+    splitGapCount,
+    (sec) => sec >= AWAKENING_MIN_SEC,
+  );
   const { breathRate, breathQuality } = extractEpisodeBreathMetrics(qualitySessions);
   const { breathRateBaseline, breathStatus } = evaluateBreathStatus(breathRate, breathQuality);
 
@@ -798,38 +876,50 @@ export function calculateSleepAnalysis(
     };
   }
 
-  // Component 1 (70%): all sleep of the day vs Sleep Need
+  // Component 1: all sleep of the day vs Sleep Need
   const durationRatio = Math.min(1, durationMin / Math.max(180, sleepNeedMin));
   const durationScore = Math.pow(durationRatio, 1.85) * 100;
 
-  // Component 2 (20%): Restorative Deep (~20%) + REM (~23%) against actual staged sleep
-  // (Ohayon et al. 2004 adult PSG norms). Anchoring to `stagedMin` instead of `sleepNeedMin`
-  // eliminates double-penalizing sleep debt while keeping the `stagedMin > 0` guard intact.
+  // Component 2: Deep + REM against actual staged sleep (see STAGE_TARGET_SHARE). Anchoring to
+  // `stagedMin` instead of `sleepNeedMin` eliminates double-penalizing sleep debt while keeping
+  // the `stagedMin > 0` guard intact.
   const hasStages = stagedMin > 0;
-  const deepScore = Math.min(100, (deepMin / Math.max(1, stagedMin * 0.2)) * 100);
-  const remScore = Math.min(100, (remMin / Math.max(1, stagedMin * 0.23)) * 100);
+  const deepScore = Math.min(100, (deepMin / Math.max(1, stagedMin * STAGE_TARGET_SHARE.deep)) * 100);
+  const remScore = Math.min(100, (remMin / Math.max(1, stagedMin * STAGE_TARGET_SHARE.rem)) * 100);
   const stageScore = hasStages ? deepScore * 0.5 + remScore * 0.5 : durationScore;
 
-  // Component 3 (10%): Continuity aligned with Ohayon et al. (2017) NSF sleep quality consensus:
-  // efficiency >= 85% is "appropriate" (75% -> 0, 85% -> 50, 95%+ -> 100), with bounded penalties
-  // for prolonged WASO (> 20m), delayed sleep onset latency (> 30m), and > 1 awakening.
+  // Component 3: Continuity. Efficiency maps 75% -> 0, 85% -> 50, 95%+ -> 100. The panel calls
+  // 85% good and 74% poor (Ohayon et al. 2017), but a Mi Band 5 read about 6 points too high
+  // (PMC10238963), so the scale is centred there: app's own choice. Then bounded penalties
+  // for prolonged WASO (> 20m), delayed sleep onset latency (> 30m), and extra wakes over 5 min.
   const effBase = Math.max(0, Math.min(100, ((weightedEff - 75) / 20) * 100));
   const awakePenalty = Math.min(20, Math.max(0, awakeMin - 20) * 1.0);
   const solPenalty =
     sleepLatencyMin != null ? Math.min(15, Math.max(0, sleepLatencyMin - 30) * 0.5) : 0;
-  const awakeningPenalty =
-    awakeningsCount != null ? Math.min(15, Math.max(0, awakeningsCount - 1) * 5) : 0;
+  const longAwakenings =
+    countWasoAwakenings(
+      qualitySessions,
+      awakeMin,
+      longSplitGapCount,
+      (sec) => sec > LONG_AWAKENING_SEC,
+    ) ?? 0;
+  const freeAwakenings =
+    age != null && age >= 65 ? FREE_LONG_AWAKENINGS_65 : FREE_LONG_AWAKENINGS;
+  const awakeningPenalty = Math.min(15, Math.max(0, longAwakenings - freeAwakenings) * 5);
   const continuityScore = Math.max(0, effBase - awakePenalty - solPenalty - awakeningPenalty);
 
-  // Component 4 (10%, when >= 4 recent nights): bedtime & wake-time consistency (regularity score).
+  // Component 4, with enough recent nights: bedtime & wake-time consistency (regularity score).
   const hasConsistency = consistencyScore != null && Number.isFinite(consistencyScore);
   const w = SLEEP_SCORE_WEIGHTS_WITH_CONSISTENCY;
+  const plain = SLEEP_SCORE_WEIGHTS;
   const rawScore = hasConsistency
     ? durationScore * w.duration +
       stageScore * w.stages +
       continuityScore * w.continuity +
       Math.max(0, Math.min(100, consistencyScore)) * w.consistency
-    : durationScore * 0.7 + stageScore * 0.2 + continuityScore * 0.1;
+    : durationScore * plain.duration +
+      stageScore * plain.stages +
+      continuityScore * plain.continuity;
   const durationCap = Math.min(100, Math.round(durationRatio * 100 + 2));
   const score = Math.round(Math.max(0, Math.min(durationCap, rawScore)));
   const bedtimeTs = Math.min(...primaryEpisode!.map((s) => s.startTime));

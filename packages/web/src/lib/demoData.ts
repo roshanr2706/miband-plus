@@ -3,6 +3,7 @@ import {
   buildBodyAge,
   buildDailyOverview,
   buildHabitsResponse,
+  buildSleepNeedOffer,
   buildTrends,
   buildWeeklyPlan,
   formatDateInTz,
@@ -882,6 +883,7 @@ export async function demoApiRequest<T>(path: string, init: RequestInit = {}): P
     return {
       profile: { ...active.profile },
       timeZone,
+      sleepNeedOffer: buildSleepNeedOffer(getDemoReader(active, todayIso), todayIso),
     } as T;
   }
 

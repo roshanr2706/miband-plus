@@ -19,7 +19,11 @@ const HOURS_AWAKE_TIME_CONSTANT = 40;
 const SLEEP_TIME_CONSTANT_HOURS = 2.11;
 const DEBT_TIME_CONSTANT_HOURS = 7 * 24;
 
-/** Loss the sleep score already covers, about one night two and a half hours short. */
+/**
+ * App's own choices. In the published model one unit is 18.35 lapses on a 10-minute reaction test,
+ * so `FREE_LOSS` (which the sleep score already covers, about one night two and a half hours
+ * short) is 1.3 lapses, a lapse beyond it costs about 8 points, and the limit is 6.8 lapses.
+ */
 const FREE_LOSS = 0.07;
 const POINTS_PER_UNIT = 150;
 const MAX_POINTS = 45;
@@ -27,8 +31,12 @@ const MAX_POINTS = 45;
 /** Recovery starts to fall after a normal day awake. */
 const AWAKE_FREE_HOURS = 16;
 
-/** Craven et al. 2022: about 0.4 % of exercise performance per hour awake, on shortened nights. */
-const CAPACITY_PCT_PER_HOUR_AWAKE = 0.4;
+/**
+ * Exercise performance lost per hour awake when no sleep was had at all: -0.30 % (95 % CI -0.59 to
+ * 0.01, Craven et al. 2022). A small and uncertain effect.
+ */
+const CAPACITY_PCT_PER_HOUR_AWAKE = 0.3;
+/** App's own choices, sized so weeks of short nights cost about the 7.6 % Craven et al. found. */
 const CAPACITY_PCT_PER_UNIT = 30;
 const CAPACITY_MIN_PCT = 85;
 
