@@ -13,10 +13,11 @@ export const SPO2_USUAL_MIN_NIGHTS = 14;
 export const SPO2_LOW_FOR_ANYONE = 90;
 
 /**
- * Nights in a row at a clearly lower level before it becomes the usual one (app's own choice: people
- * settle at altitude over one to two weeks).
+ * How many of the latest nights must be at a clearly lower level before it becomes the usual one
+ * (app's own choice: people settle at altitude over one to two weeks). One odd night is let through.
  */
-const NEW_LEVEL_NIGHTS = 7;
+const NEW_LEVEL_WINDOW = 7;
+const NEW_LEVEL_NIGHTS = 6;
 
 /** Points under the usual level that night-to-night noise covers (app's own choice). */
 const DROP_ELEVATED = 2;
@@ -35,9 +36,9 @@ export function isValidSpo2(v: number | null | undefined): v is number {
 
 /**
  * A person's usual overnight SpO2 (%): the median of the earlier nights' medians (oldest first), or
- * null with fewer than `SPO2_USUAL_MIN_NIGHTS`. A new lower level that has held for the last
- * `NEW_LEVEL_NIGHTS` nights, as after moving to altitude or to another band, is the usual from then
- * on, unless it is under `SPO2_LOW_FOR_ANYONE`: that stays compared with the old level.
+ * null with fewer than `SPO2_USUAL_MIN_NIGHTS`. A new lower level that held on `NEW_LEVEL_NIGHTS` of
+ * the last `NEW_LEVEL_WINDOW` nights, as after moving to altitude or to another band, is the usual
+ * from then on, unless it is under `SPO2_LOW_FOR_ANYONE`: that stays compared with the old level.
  *
  * Healthy people differ (95.4 ± 1.5 across 33,080 watch users,
  * https://www.nature.com/articles/s41746-023-00851-6), altitude lowers it and a wrist sensor can
@@ -46,10 +47,11 @@ export function isValidSpo2(v: number | null | undefined): v is number {
 export function usualOvernightSpo2(priorNights: readonly number[]): number | null {
   const valid = priorNights.filter(isValidSpo2);
   if (valid.length < SPO2_USUAL_MIN_NIGHTS) return null;
-  const latest = valid.slice(-NEW_LEVEL_NIGHTS);
-  const before = median(valid.slice(0, -NEW_LEVEL_NIGHTS))!;
+  const latest = valid.slice(-NEW_LEVEL_WINDOW);
+  const before = median(valid.slice(0, -NEW_LEVEL_WINDOW))!;
   const level = median(latest)!;
-  const settled = level >= SPO2_LOW_FOR_ANYONE && latest.every((v) => v < before - DROP_ELEVATED);
+  const lowNights = latest.filter((v) => v < before - DROP_ELEVATED).length;
+  const settled = level >= SPO2_LOW_FOR_ANYONE && lowNights >= NEW_LEVEL_NIGHTS;
   return round1(settled ? level : median(valid)!);
 }
 

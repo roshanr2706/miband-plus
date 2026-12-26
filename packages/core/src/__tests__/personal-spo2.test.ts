@@ -63,17 +63,29 @@ describe('usual overnight SpO2', () => {
 describe('a new steady SpO2 level', () => {
   const moved = (n: number, level = 91, before = 53) => [...nights(96, before), ...nights(level, n)];
 
-  it('becomes the usual after 7 nights in a row, and not before', () => {
-    expect(usualOvernightSpo2(moved(6))).toBe(96);
-    expect(usualOvernightSpo2(moved(7))).toBe(91);
-    // With as few as 7 nights before the change, and with the old level nearly gone.
+  it('becomes the usual once 6 of the last 7 nights are on it, and not before', () => {
+    expect(usualOvernightSpo2(moved(5))).toBe(96);
+    expect(usualOvernightSpo2(moved(6))).toBe(91);
+    // With as few as 7 nights before the last 7, and with the old level nearly gone.
     expect(usualOvernightSpo2(moved(7, 91, 7))).toBe(91);
-    for (let n = 7; n <= 60; n++) expect(usualOvernightSpo2(moved(n, 91, 60 - n))).toBe(91);
+    for (let n = 6; n <= 60; n++) expect(usualOvernightSpo2(moved(n, 91, 60 - n))).toBe(91);
   });
 
-  it('needs all 7 nights more than 2 points under the old usual', () => {
+  it('is not flipped back by one odd night, whenever it comes', () => {
+    for (let odd = 0; odd < 20; odd++) {
+      const settled = nights(91, 20);
+      settled[odd] = 96;
+      for (let n = Math.max(7, odd + 1); n <= 20; n++) {
+        expect(usualOvernightSpo2([...nights(96, 40), ...settled.slice(0, n)]), `${odd} of ${n}`).toBe(91);
+      }
+    }
+    // Two odd nights in the week are no longer a steady level.
+    expect(usualOvernightSpo2([...nights(96, 40), 91, 96, 91, 91, 96, 91, 91])).toBe(96);
+  });
+
+  it('needs 6 nights more than 2 points under the old usual', () => {
     expect(usualOvernightSpo2(moved(12, 94))).toBe(96);
-    expect(usualOvernightSpo2([...moved(6), 94])).toBe(96);
+    expect(usualOvernightSpo2([...moved(5), 94, 94])).toBe(96);
     expect(usualOvernightSpo2([...nights(96, 53), 91, 92, 93, 91, 90, 91, 92])).toBe(91);
   });
 
@@ -82,17 +94,20 @@ describe('a new steady SpO2 level', () => {
     expect(usualOvernightSpo2(moved(12, 90))).toBe(90);
   });
 
-  it('goes back up at once after coming home', () => {
-    expect(usualOvernightSpo2([...moved(10, 91, 49), 96])).toBe(96);
+  it('goes back up two nights after coming home', () => {
+    expect(usualOvernightSpo2([...moved(10, 91, 49), 96])).toBe(91);
+    expect(usualOvernightSpo2([...moved(10, 91, 49), 96, 96])).toBe(96);
+    // Nothing is taken off meanwhile: a night above the usual is no drop.
+    expect(penalty(96, [...moved(10, 91, 49), 96])).toBe(0);
   });
 
   it('stops taking points off and advising rest, but still sees a further drop', () => {
-    expect(penalty(91, moved(6))).toBe(15);
+    expect(penalty(91, moved(5))).toBe(15);
     expect(penalty(91, moved(7))).toBe(0);
     expect(penalty(88, moved(7))).toBe(5);
-    const night7 = monitor(91, moved(6));
-    expect(calculateHealthMonitor(monitorInput(91, moved(6), night7)).recommendRest).toBe(true);
-    expect(calculateHealthMonitor(monitorInput(91, moved(7), night7))).toMatchObject({
+    const night6 = monitor(91, moved(5));
+    expect(calculateHealthMonitor(monitorInput(91, moved(5), night6)).recommendRest).toBe(true);
+    expect(calculateHealthMonitor(monitorInput(91, moved(6), night6))).toMatchObject({
       status: 'normal',
       recommendRest: false,
     });

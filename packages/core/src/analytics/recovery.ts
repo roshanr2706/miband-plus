@@ -28,11 +28,6 @@ export interface RecoveryInput {
   sleepHrBpm?: number | null;
   /** Prior nights' average sleeping heart rates for the 60-day baseline (no-HRV formula). */
   baselineSleepHrValues?: number[];
-  /**
-   * Weights to use in place of the shared ones, by component. A key that is left out (or is not a
-   * number of 0 or more) keeps its shared weight; a key the formula in use does not have is ignored.
-   */
-  weights?: RecoveryWeights;
   /** Points to take off for sleep lost before last night (see `createCarryover`). */
   sleepLossPenalty?: number;
   /** How the user says they feel, 1 (awful) to 5 (great); null when they have not said. */
@@ -231,18 +226,6 @@ const roundedBaseline = (mean: number, stats: BaselineStats): BaselineStats => (
   count: stats.count,
 });
 
-/** `shared` with every usable value of `custom` in its place; `shared` when nothing is left over 0. */
-function resolveWeights(
-  shared: RecoveryWeights,
-  custom: RecoveryWeights | undefined,
-  used: RecoveryComponentKey[],
-): RecoveryWeights {
-  const isWeight = inRange(0, Number.MAX_VALUE);
-  const merged: RecoveryWeights = {};
-  for (const key of used) merged[key] = isWeight(custom?.[key]) ? custom[key] : shared[key];
-  return used.some((key) => (merged[key] ?? 0) > 0) ? merged : shared;
-}
-
 /**
  * Calculates daily Recovery (0–100) using rolling 60-day personal baselines
  * (`HRV_RECOVERY_WEIGHTS`):
@@ -400,11 +383,7 @@ export function calculateRecovery(input: RecoveryInput): RecoveryResult {
     return { ...result, score: null, zone: 'pending', spo2Penalty: 0, weights: {} };
   }
 
-  const base = resolveWeights(
-    noHrvMode ? NO_HRV_RECOVERY_WEIGHTS : HRV_RECOVERY_WEIGHTS,
-    input.weights,
-    used,
-  );
+  const base: RecoveryWeights = noHrvMode ? NO_HRV_RECOVERY_WEIGHTS : HRV_RECOVERY_WEIGHTS;
   const totalWeight = used.reduce((sum, key) => sum + (base[key] ?? 0), 0);
   const weights: RecoveryWeights = {};
   for (const key of used) weights[key] = (base[key] ?? 0) / totalWeight;

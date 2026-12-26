@@ -120,25 +120,6 @@ describe('recovery weights', () => {
       weights: {},
     });
   });
-
-  it('takes other weights, and keeps the shared ones for keys that are missing or unusable', () => {
-    const sleepOnly = calculateRecovery({ ...night, weights: { hrv: 0, rhr: 0, sleep: 1 } });
-    expect(sleepOnly.score).toBe(90);
-    expect(calculateRecovery({ ...night, weights: { hrv: 0.625 } }).weights).toEqual({
-      hrv: 0.5,
-      rhr: 0.3,
-      sleep: 0.2,
-    });
-    const shared = calculateRecovery(night);
-    for (const weights of [
-      {},
-      { hrv: Number.NaN, rhr: -1 },
-      { hrv: 0, rhr: 0, sleep: 0 },
-      { breath: 5, sleepHr: 5 },
-    ]) {
-      expect(calculateRecovery({ ...night, weights })).toEqual(shared);
-    }
-  });
 });
 
 describe('recovery for a new user', () => {

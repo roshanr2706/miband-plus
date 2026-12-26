@@ -244,7 +244,7 @@ usual not known yet:              points off = min(15, max(0, 5 × (90 − tonig
 ```
 
 - Why not one cut-off for everyone: the average night in 33,080 watch users was 95.4 ± 1.5 % (https://www.nature.com/articles/s41746-023-00851-6), readings run lower with age (95.1 ± 2.0 over 60, https://pubmed.ncbi.nlm.nih.gov/8989066/) and at altitude (86.9 % at 2,761 m, PMC8035920), and wrist sensors can be 2 to 4 points off (PMC10674783). Someone who always sleeps at 92 % loses nothing; someone who usually sleeps at 96 % still loses 5 points at 93 %.
-- **A new level**: when the last 7 measured nights (tonight left out) are all more than 2 points under the usual of the nights before them, and their median is 90 % or more, that median becomes the usual at once. People settle at altitude over one to two weeks, and another band can read a few points lower. A new level under 90 % is not taken over this way and stays flagged as a drop. The 7 nights are this app's own choice.
+- **A new level**: when at least 6 of the last 7 measured nights (tonight left out) are more than 2 points under the usual of the nights before them, and the median of the 7 is 90 % or more, that median becomes the usual at once. People settle at altitude over one to two weeks, and another band can read a few points lower. A new level under 90 % is not taken over this way and stays flagged as a drop. The 6 of 7 nights are this app's own choice; one odd night does not undo it.
 - The 14 nights, the 2 points of slack, 5 points per % and the limit of 15 are this app's own choice. No study links wrist SpO2 to next-day recovery, and no accuracy study was found for Xiaomi bands.
 
 ### Lost sleep
