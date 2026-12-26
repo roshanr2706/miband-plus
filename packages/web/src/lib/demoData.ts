@@ -3,6 +3,7 @@ import {
   buildBodyAge,
   buildDailyOverview,
   buildHabitsResponse,
+  buildStrengthResponse,
   buildTrends,
   buildWeeklyPlan,
   formatDateInTz,
@@ -11,6 +12,8 @@ import {
   parseActivityLabelPayload,
   parseHabitLogPayload,
   parseSleepRatingPayload,
+  parseStrengthPayload,
+  type StrengthSession,
   type RecoveryTuningRow,
   resetTuningRow,
   PulseDataReader,
@@ -47,6 +50,8 @@ interface DemoMemberState {
   /** Habit journal entries, seeded on first use. */
   habitLog?: Map<string, Record<string, boolean>>;
   sleepRatings?: Map<string, number>;
+  /** Logged strength sessions, seeded on first use. */
+  strength?: StrengthSession[];
   tunings?: RecoveryTuningRow[];
 }
 
@@ -135,6 +140,7 @@ class DemoPulseDataReader implements PulseDataReader {
   private readonly stressByDate = new Map<string, StressSample[]>();
   private readonly stepsByDate = new Map<string, number>();
   private readonly hourlyStepsByDate = new Map<string, Array<{ ts: number; steps: number }>>();
+  private readonly minuteStepsByDate = new Map<string, Array<{ ts: number; steps: number }>>();
   private readonly caloriesByDate = new Map<string, number>();
   private readonly workouts: StoredWorkoutRow[] = [];
 
@@ -375,7 +381,11 @@ class DemoPulseDataReader implements PulseDataReader {
       const napStart = daysAgo === 0 ? dayStart + 13 * 3600 + 25 * 60 : null;
       const napEnd = napStart != null ? napStart + 30 * 60 : null;
       const hrSamples: HeartRateSample[] = [];
-      for (let m = 0; m < 1440; m += 5) {
+      const nextMinute = (m: number) => {
+        const ts = dayStart + m * 60;
+        return workoutWindow && ts >= workoutWindow.start && ts < workoutWindow.end ? m + 1 : m + 5 - (m % 5);
+      };
+      for (let m = 0; m < 1440; m = nextMinute(m)) {
         const ts = dayStart + m * 60;
         let bpm: number;
         if (ts >= sleepStart && ts <= sleepEnd) {
@@ -448,6 +458,26 @@ class DemoPulseDataReader implements PulseDataReader {
         totalSteps += s;
       }
       this.hourlyStepsByDate.set(date, hourlySteps);
+
+      // The same steps by the minute, as one walk an hour, with stairs after lunch and evening.
+      const minuteSteps: Array<{ ts: number; steps: number }> = [];
+      const walkHr = new Map(hrSamples.map((s) => [s.timestamp, s]));
+      for (const { ts, steps } of hourlySteps) {
+        const during = workoutWindow && ts + 3600 > workoutWindow.start && ts < workoutWindow.end;
+        const cadence = during ? 170 : 108;
+        const from = during ? Math.ceil(Math.max(ts, workoutWindow!.start) / 60) * 60 : ts + 600;
+        let left = steps;
+        for (let t = from; left > 0 && t < ts + 3600; t += 60) {
+          minuteSteps.push({ ts: t, steps: Math.min(cadence, left) });
+          left -= cadence;
+          if (during) continue;
+          const stairs = !isAlertDay && (ts === dayStart + 12 * 3600 || (daysAgo % 2 === 0 && ts === dayStart + 21 * 3600)) && t < from + 120;
+          const bpm = Math.round(rhr + (stairs ? 88 : 40 + daysAgo * 0.07) + (seededUnit(t + seed) - 0.5) * 4);
+          walkHr.set(t, { timestamp: t, bpm, source: 'heart_rate' });
+        }
+      }
+      this.minuteStepsByDate.set(date, minuteSteps);
+      this.hrByDate.set(date, [...walkHr.values()].sort((a, b) => a.timestamp - b.timestamp));
       this.stepsByDate.set(date, totalSteps);
       this.caloriesByDate.set(date, Math.round(totalSteps * 0.042 + (workoutWindow ? 320 : 120)));
     }
@@ -533,6 +563,23 @@ class DemoPulseDataReader implements PulseDataReader {
     return map;
   }
 
+  getStrengthSessionsByDateRange(startDate: string, endDate: string): StrengthSession[] {
+    this.member.strength ??= demoStrengthSessions(this.workouts);
+    return this.member.strength
+      .filter((s) => s.date >= startDate && s.date <= endDate)
+      .sort((a, b) => a.startTime - b.startTime);
+  }
+
+  /** Per-minute steps: a few steady walks and stair climbs a day (hourly totals stay separate). */
+  getMinuteStepsByDateRange(
+    startDate: string,
+    endDate: string,
+  ): Map<string, Array<{ ts: number; steps: number }>> {
+    const out = new Map<string, Array<{ ts: number; steps: number }>>();
+    for (const [d, v] of this.minuteStepsByDate) if (d >= startDate && d <= endDate) out.set(d, v);
+    return out;
+  }
+
   getCaloriesByDateRange(startDate: string, endDate: string): Map<string, number> {
     const out = new Map<string, number>();
     for (const [d, v] of this.caloriesByDate) if (d >= startDate && d <= endDate) out.set(d, v);
@@ -555,6 +602,33 @@ class DemoPulseDataReader implements PulseDataReader {
       .filter((l) => !(l.startTime < label.endTime && l.endTime > label.startTime))
       .concat(label);
   }
+}
+
+/** Logs for the demo's strength workouts, the weights creeping up; the latest is left to log. */
+function demoStrengthSessions(workouts: StoredWorkoutRow[]): StrengthSession[] {
+  const lifts = workouts
+    .filter((w) => w.category === 'strength')
+    .sort((a, b) => a.startTime - b.startTime);
+  return lifts.map((w, i) => {
+    const sets = (reps: number, kg: number | null, n = 3) => Array.from({ length: n }, () => ({ reps, kg }));
+    const more = i * 2.5;
+    const lift = (id: string, s: Array<{ reps: number; kg: number | null }>) => ({
+      id,
+      label: null,
+      muscle: null,
+      sets: s,
+    });
+    return {
+      startTime: w.startTime,
+      endTime: w.endTime,
+      date: w.date,
+      effort: 7,
+      exercises:
+        i % 2 === 0
+          ? [lift('bench_press', sets(6, 50 + more)), lift('row', sets(8, 45 + more)), lift('pull_up', sets(7, null))]
+          : [lift('squat', sets(5, 70 + more)), lift('romanian_deadlift', sets(8, 60 + more)), lift('plank', sets(60, null))],
+    };
+  });
 }
 
 const demoMembers: DemoMemberState[] = [
@@ -798,6 +872,29 @@ export async function demoApiRequest<T>(path: string, init: RequestInit = {}): P
     const parsed = parseSleepRatingPayload(parseJsonBody<unknown>(init), todayIso);
     if (!parsed) throw new Error('Invalid sleep rating payload.');
     (active.sleepRatings ??= new Map()).set(parsed.date, parsed.rating);
+    return { ok: true } as T;
+  }
+
+  if (pathname === '/api/strength' && method === 'GET') {
+    return buildStrengthResponse(getDemoReader(active, todayIso), todayIso) as T;
+  }
+
+  if (pathname === '/api/strength' && method === 'PUT') {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const parsed = parseStrengthPayload(parseJsonBody<unknown>(init), timeZone, nowSec);
+    if (!parsed) throw new Error('Invalid strength session payload.');
+    const { session, replaces } = parsed;
+    const all = getDemoReader(active, todayIso).getStrengthSessionsByDateRange('', '9999');
+    active.strength = all
+      .filter((s) => s.startTime !== replaces && s.startTime !== session.startTime)
+      .concat(session);
+    return { ok: true } as T;
+  }
+
+  if (pathname.startsWith('/api/strength/') && method === 'DELETE') {
+    const startTime = Number(pathname.slice('/api/strength/'.length));
+    const all = getDemoReader(active, todayIso).getStrengthSessionsByDateRange('', '9999');
+    active.strength = all.filter((s) => s.startTime !== startTime);
     return { ok: true } as T;
   }
 

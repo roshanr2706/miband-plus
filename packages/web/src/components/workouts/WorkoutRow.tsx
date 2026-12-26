@@ -43,13 +43,14 @@ export const WorkoutRow = memo(function WorkoutRow({
     w.durationSec > 0
       ? w.distanceM / 1000 / (w.durationSec / 3600)
       : null;
+  // Times by the user's own zone limits, the same as Today; Xiaomi's when readings are too sparse.
+  const own = w.hrZones ?? null;
   const z = w.zonesSec;
-  const totalZoneSec =
-    (z?.warmup ?? 0) +
-    (z?.fatBurn ?? 0) +
-    (z?.aerobic ?? 0) +
-    (z?.anaerobic ?? 0) +
-    (z?.extreme ?? 0);
+  const zoneSecs =
+    own?.zonesSec ??
+    [z?.warmup ?? 0, z?.fatBurn ?? 0, z?.aerobic ?? 0, z?.anaerobic ?? 0, z?.extreme ?? 0];
+  const inZonesSec = zoneSecs.reduce((a, b) => a + b, 0);
+  const totalZoneSec = inZonesSec > 0 ? inZonesSec + (own?.belowSec ?? 0) : 0;
   const { timeText, tzTag } = formatWorkoutTime(w.startTime, compact, w.tzOffsetMin);
 
   const detailItems: Array<{ key: string; label: string; value: string }> = [];
@@ -130,13 +131,12 @@ export const WorkoutRow = memo(function WorkoutRow({
   const hasExpandableDetails =
     totalZoneSec > 0 || detailItems.length > 0 || Boolean(w.vo2ExcludedByElevation);
 
-  const zoneRows = [
-    { key: 'warmup', label: t.workoutZoneWarmup, sec: z?.warmup ?? 0, dot: 'bg-zinc-400 dark:bg-zinc-500' },
-    { key: 'fatBurn', label: t.workoutZoneFatBurn, sec: z?.fatBurn ?? 0, dot: 'bg-sky-400' },
-    { key: 'aerobic', label: t.workoutZoneAerobic, sec: z?.aerobic ?? 0, dot: 'bg-emerald-400' },
-    { key: 'anaerobic', label: t.workoutZoneAnaerobic, sec: z?.anaerobic ?? 0, dot: 'bg-amber-400' },
-    { key: 'extreme', label: t.workoutZoneExtreme, sec: z?.extreme ?? 0, dot: 'bg-rose-500' },
-  ];
+  const zoneRows = zoneSecs.map((sec, i) => ({
+    key: `z${i + 1}`,
+    label: own ? `Z${i + 1} ≥${own.bounds[i]}` : `Z${i + 1}`,
+    sec,
+    dot: ['bg-zinc-400 dark:bg-zinc-500', 'bg-sky-400', 'bg-emerald-400', 'bg-amber-400', 'bg-rose-500'][i],
+  }));
 
   const renderExpandButton = (extraCls: string) =>
     hasExpandableDetails ? (
@@ -279,6 +279,9 @@ export const WorkoutRow = memo(function WorkoutRow({
           id={detailsId}
           className="mt-2.5 space-y-2.5 border-t border-zinc-200/80 pt-2.5 dark:border-transparent"
         >
+          {totalZoneSec > 0 && !own && (
+            <p className="text-[10px] text-zinc-500 dark:text-zinc-400">{t.workoutZonesFromXiaomi}</p>
+          )}
           {totalZoneSec > 0 && (
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
               {zoneRows.map((zr) => {

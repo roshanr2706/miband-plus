@@ -8,6 +8,8 @@ import {
   DailyOverview,
   FamilyMemberSummary,
   HabitsResponse,
+  StrengthExercise,
+  StrengthResponse,
   MiStatusResponse,
   TrendsResponse,
   UserProfileSettings,
@@ -183,6 +185,25 @@ export class PulseApiClient {
       method: 'PUT',
       body: JSON.stringify({ date, rating }),
     });
+  }
+
+  getStrength(signal?: AbortSignal): Promise<StrengthResponse> {
+    return this.request('/api/strength', signal ? { signal } : {});
+  }
+
+  /** Saves a strength session; `replaces` is the start time it had before an edit. */
+  saveStrength(session: {
+    startTime: number;
+    endTime: number;
+    effort: number | null;
+    exercises: StrengthExercise[];
+    replaces: number | null;
+  }): Promise<{ ok: boolean }> {
+    return this.request('/api/strength', { method: 'PUT', body: JSON.stringify(session) });
+  }
+
+  deleteStrength(startTime: number): Promise<{ ok: boolean }> {
+    return this.request(`/api/strength/${startTime}`, { method: 'DELETE' });
   }
 
   /** Forgets what was learned about the user's recovery and starts over. */

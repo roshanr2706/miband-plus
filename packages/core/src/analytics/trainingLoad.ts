@@ -1,4 +1,5 @@
 import { RecoveryResult } from './recovery.js';
+import type { LongRunCheck } from './longRun.js';
 import { round1, round2 } from './stats.js';
 
 export type TrainingLoadStatus =
@@ -28,6 +29,8 @@ export interface TrainingLoadSummary {
   weeklyTrimpTotal: number;
   weeklyAerobicMin: number;
   weeklyAerobicGoalMin: number;
+  /** Absent when there was no run in the past 30 days. */
+  longRun?: LongRunCheck | null;
 }
 
 export type TargetAdviceCode =

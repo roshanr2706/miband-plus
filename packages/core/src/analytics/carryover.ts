@@ -1,4 +1,4 @@
-import type { HeartRateSample } from '../domain/types.js';
+import type { HeartRateSample, StrengthSession } from '../domain/types.js';
 import type {
   RecoveryTuningRow,
   StoredSleepRow,
@@ -80,6 +80,7 @@ export interface CarryoverData {
   maxHrFor: (date: string) => number;
   /** How the user said they felt each day (1–5). */
   sleepRatings?: Map<string, number>;
+  strengthSessions?: StrengthSession[];
   /** What was learned from those answers, by the day it was worked out. */
   tunings?: RecoveryTuningRow[];
 }
@@ -195,6 +196,7 @@ export function createCarryover(data: CarryoverData): Carryover {
     maxHr: number,
     rhrDate: string,
     ceilingTrimp?: number,
+    before = Infinity,
   ) =>
     calculateDailyStrain(samples, {
       age: profile.age,
@@ -202,12 +204,14 @@ export function createCarryover(data: CarryoverData): Carryover {
       customMaxHr: maxHr,
       restingHr: strainRhr(rhrDate),
       ceilingTrimp,
+      strength: data.strengthSessions?.filter((s) => s.date === rhrDate && s.endTime <= before),
     });
   /** Load from `date`'s readings before its main sleep started (a late night). */
   const trimpBeforeSleep = (date: string, maxHr: number): number => {
     const win = windowOf(date);
     if (!win || win.startTime <= midnightOf(date)) return 0;
-    return scoreHr(hrOf(date).filter((s) => s.timestamp < win.startTime), maxHr, date).rawTrimp;
+    const early = hrOf(date).filter((s) => s.timestamp < win.startTime);
+    return scoreHr(early, maxHr, date, undefined, win.startTime).rawTrimp;
   };
 
   /** What this person's heart rate averages asleep, from up to 7 recent nights. */

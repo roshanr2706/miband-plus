@@ -3,6 +3,7 @@ import type {
   HeartRateSample,
   SleepStage,
   SpO2Sample,
+  StrengthSession,
   StressSample,
 } from '../domain/types.js';
 import type {
@@ -17,6 +18,8 @@ import {
   type DetectedActivity,
   detectActivities,
 } from './activityDetect.js';
+import type { ShortBursts, WalkingHrTrend } from './dailyLife.js';
+import { calculateWorkoutZones, type WorkoutZones } from './hrZones.js';
 import type { BedtimePlan } from './bedtimePlanner.js';
 import type { PeriodComparisonResult } from './comparison.js';
 import type { DailySummary } from './dailySummary.js';
@@ -46,6 +49,8 @@ export interface WorkoutSummary extends StoredWorkoutRow {
   spo2Max: number | null;
   vo2MaxEstimate: number | null;
   vo2ExcludedByElevation?: boolean;
+  /** Zone times by the user's own limits; `null` = too few readings, use Xiaomi's `zonesSec`. */
+  hrZones?: WorkoutZones | null;
 }
 
 export interface DailyOverview {
@@ -72,6 +77,8 @@ export interface DailyOverview {
    * choices applied; dismissed ones are left out.
    */
   detectedActivities?: DatedDetectedActivity[];
+  /** Brief vigorous minutes in daily life; `null` without per-minute steps. */
+  shortBursts?: ShortBursts | null;
   /** True when the user has any synced workout in the recent 60-day baseline window. */
   hasRecentWorkouts: boolean;
   /** Number of synced workouts in the rolling 7-day window ending on `date`. */
@@ -183,6 +190,8 @@ export interface TrendsResponse {
   stressHrvCorrelation: StressHrvCorrelation | null;
   periodComparison: PeriodComparisonResult;
   workouts: WorkoutSummary[];
+  /** Heart rate at the usual walking pace (`null`: no per-minute steps, or too little walking). */
+  walkingHr?: WalkingHrTrend | null;
   /** Detected activities on the dates in `points`, oldest first. */
   detectedActivities?: DatedDetectedActivity[];
   points: TrendPoint[];
@@ -213,6 +222,7 @@ export interface DailySnapshot {
   standHoursByDate?: Map<string, number>;
   /** How the user said they felt each day (1–5), for the dates a recovery can come from. */
   sleepRatings?: Map<string, number>;
+  strengthSessions?: StrengthSession[];
   recoveryTunings?: RecoveryTuningRow[];
   /** User choices for detected activities dated yesterday or today. */
   activityLabels?: ActivityLabel[];
@@ -246,6 +256,7 @@ export interface TrendsSnapshot {
   standHoursByDate?: Map<string, number>;
   /** How the user said they felt each day (1–5). */
   sleepRatings?: Map<string, number>;
+  strengthSessions?: StrengthSession[];
   recoveryTunings?: RecoveryTuningRow[];
   activityLabels?: ActivityLabel[];
   caloriesMap: Map<string, number>;
@@ -614,7 +625,7 @@ export function resolveDetectedActivitiesForDate(params: {
   /** The resting HR daily strain uses for the day. */
   strainRhr: number | null;
   strainCeiling?: number;
-  profile: Pick<UserProfileSettings, 'age' | 'sex' | 'customMaxHr'>;
+  profile: Pick<UserProfileSettings, 'age' | 'sex' | 'customMaxHr' | 'hrZoneMethod'>;
   minuteSteps?: Array<{ ts: number; steps: number }>;
   hourlySteps?: Array<{ ts: number; steps: number }>;
   activeMinutesByDate?: Map<string, number[]>;
@@ -642,6 +653,7 @@ export function resolveDetectedActivitiesForDate(params: {
     sex: params.profile.sex,
     customMaxHr: params.profile.customMaxHr,
     strainCeiling: params.strainCeiling,
+    zoneMethod: params.profile.hrZoneMethod,
     sleepIntervals: params.sleepIntervals,
     workouts: params.workouts,
     minuteSteps: params.minuteSteps,
@@ -873,6 +885,23 @@ export function attachWorkoutVo2Estimates(
       vo2ExcludedByElevation: evalResult.excludedByElevation,
     };
   });
+}
+
+/** Adds zone times by the user's own limits to workouts with enough heart rate readings. */
+export function attachWorkoutZones(
+  workouts: WorkoutSummary[],
+  hrByDate: Map<string, HeartRateSample[]>,
+  limitsFor: (date: string) => { maxHr: number; restingHr: number },
+  method: UserProfileSettings['hrZoneMethod'],
+): WorkoutSummary[] {
+  return workouts.map((w) => ({
+    ...w,
+    hrZones: calculateWorkoutZones(
+      w,
+      [...(hrByDate.get(w.date) ?? []), ...(hrByDate.get(shiftIsoDate(w.date, 1)) ?? [])],
+      { ...limitsFor(w.date), method },
+    ),
+  }));
 }
 
 /**

@@ -10,6 +10,7 @@ import { createCarryover } from './carryover.js';
 import { computePeriodComparison } from './comparison.js';
 import {
   attachWorkoutVo2Estimates,
+  attachWorkoutZones,
   averageSpo2,
   buildPrimaryOvernightMap,
   collectDailyTzOffsets,
@@ -39,7 +40,9 @@ import {
   type WorkoutSummary,
 } from './dashboardHelpers.js';
 import { calculateBmrKcal } from './energy.js';
+import { calculateWalkingHrTrend } from './dailyLife.js';
 import { calculateCardioFitness } from './fitness.js';
+import { checkLongRun } from './longRun.js';
 import {
   assembleTrendsSpo2FromBatch,
   planTrendsQueryWindow,
@@ -88,11 +91,13 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     standHoursByDate,
     sleepRatings,
     recoveryTunings,
+    strengthSessions,
     activityLabels,
     caloriesMap,
     allWorkouts,
     rangeWorkouts,
   } = snapshot;
+  const strengthOn = (date: string) => strengthSessions?.filter((s) => s.date === date);
 
   const workoutCalsByDate = new Map<string, number>();
   const workoutsByDate = new Map<string, StoredWorkoutRow[]>();
@@ -194,6 +199,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     maxHrFor,
     sleepRatings,
     tunings: recoveryTunings,
+    strengthSessions,
   });
   let prevHr = prev0Hr;
   let prevCeiling = carryover.strainCeiling(evalDates[0]);
@@ -203,9 +209,11 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     sex: profile.sex,
     customMaxHr: maxHrFor(evalDates[0]),
     restingHr: prev0Rhr,
+    strength: strengthOn(prev0),
     ceilingTrimp: prevCeiling,
   });
   const stressSourceByDate = new Map<string, StressSource>();
+  const zoneLimitsByDate = new Map<string, { maxHr: number; restingHr: number }>();
   const detectedByDate = new Map<string, DatedDetectedActivity[]>();
   const allEvalPoints: TrendPoint[] = evalDates.map((d) => {
     const baselineStart = shiftIsoDate(d, -60);
@@ -243,6 +251,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
         sex: profile.sex,
         customMaxHr: dayMaxHr,
         restingHr: prevRhr,
+        strength: strengthOn(shiftIsoDate(d, -1)),
         ceilingTrimp: strainCeiling,
       });
     }
@@ -259,8 +268,11 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       sex: profile.sex,
       customMaxHr: dayMaxHr,
       restingHr: effectiveRhr,
+      zoneMethod: profile.hrZoneMethod,
+      strength: strengthOn(d),
       ceilingTrimp: strainCeiling,
     });
+    zoneLimitsByDate.set(d, { maxHr: strain.maxHrUsed, restingHr: strain.restingHrUsed });
     const overnightSpo2 = overnightSpo2ByDate.get(d) ?? [];
     const recoverySpo2Avg = medianRecoverySpo2(overnightSpo2);
     const dayTravelStatus = calculateTravelStatus(allDailyTzOffsets, d);
@@ -321,6 +333,8 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     const dayStressWorkouts = [
       ...(workoutsByDate.get(prevDate) ?? []),
       ...(workoutsByDate.get(d) ?? []),
+      ...(strengthOn(prevDate) ?? []),
+      ...(strengthOn(d) ?? []),
     ];
     const dayStressBaselineRhr = recovery.rhrBaseline?.mean ?? restingHrBpm;
     const dayDetected = resolveDetectedActivitiesForDate({
@@ -448,6 +462,8 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       sex: profile.sex,
       customMaxHr: endDateMaxHr,
       restingHr: rhr,
+      zoneMethod: profile.hrZoneMethod,
+      strength: strengthOn(d),
     });
     return {
       date: d,
@@ -458,7 +474,13 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       isPartialDay: isPartialDayForHr(d, todayInTz, hr, nowHourInTz),
     };
   });
-  const trainingLoad = calculateTrainingLoad(loadEntries);
+  const trainingLoad = {
+    ...calculateTrainingLoad(loadEntries),
+    longRun: checkLongRun(
+      allWorkouts.filter((w) => w.date >= fitnessWindowStart),
+      endDate,
+    ),
+  };
 
   const hrvList = points.map((p) => p.hrvMs).filter((v): v is number => v != null);
   const rhrList = points.map((p) => p.restingHrBpm).filter((v): v is number => v != null);
@@ -542,7 +564,13 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     stressSource,
     stressHrvCorrelation,
     periodComparison,
-    workouts: enrichedRangeWorkouts,
+    workouts: attachWorkoutZones(
+      enrichedRangeWorkouts,
+      hrByDate,
+      (d) => zoneLimitsByDate.get(d) ?? { maxHr: maxHrFor(d), restingHr: 60 },
+      profile.hrZoneMethod,
+    ),
+    walkingHr: calculateWalkingHrTrend(evalDates, hrByDate, minuteStepsByDate),
     detectedActivities: points.flatMap((p) => detectedByDate.get(p.date) ?? []),
     points,
   };
@@ -580,6 +608,11 @@ export function buildTrends(
   const activeMinutesByDate = db.getActiveMinutesByDateRange?.(activityStart, endDate, userId);
   const standHoursByDate = db.getStandHoursByDateRange?.(activityStart, endDate, userId);
   const recoveryTunings = db.getRecoveryTuningByDateRange?.(win.historyStart, endDate, userId);
+  const strengthSessions = db.getStrengthSessionsByDateRange?.(
+    win.hrFetchStart,
+    win.hrFetchEnd,
+    userId,
+  );
   const sleepRatings = db.getSleepRatingsByDateRange?.(win.historyStart, endDate, userId);
   const activityLabels =
     db.getActivityLabelsByDateRange?.(shiftIsoDate(win.evalDates[0], -1), endDate, userId) ?? [];
@@ -647,6 +680,7 @@ export function buildTrends(
     standHoursByDate,
     sleepRatings,
     recoveryTunings,
+    strengthSessions,
     activityLabels,
     caloriesMap,
     allWorkouts,
@@ -716,6 +750,11 @@ export async function buildTrendsAsync(
     endDate,
     userId,
   );
+  const strengthSessions = await db.getStrengthSessionsByDateRange?.(
+    win.hrFetchStart,
+    win.hrFetchEnd,
+    userId,
+  );
   const sleepRatings = await db.getSleepRatingsByDateRange?.(win.historyStart, endDate, userId);
   const activityLabels = db.getActivityLabelsByDateRange
     ? await db.getActivityLabelsByDateRange(shiftIsoDate(win.evalDates[0], -1), endDate, userId)
@@ -783,6 +822,7 @@ export async function buildTrendsAsync(
     standHoursByDate,
     sleepRatings,
     recoveryTunings,
+    strengthSessions,
     activityLabels,
     caloriesMap,
     allWorkouts,

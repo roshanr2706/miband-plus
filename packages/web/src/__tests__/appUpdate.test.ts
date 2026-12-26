@@ -6,6 +6,7 @@ import {
   hasStableUpdate,
   isNightlyVersion,
   parseGitHubRelease,
+  pickLatestRelease,
   resolveUpdateAssetSizeBytes,
   resolveUpdateDownloadUrl,
 } from '../lib/appUpdate';
@@ -104,7 +105,7 @@ describe('appUpdate semver & GitHub Release parsing', () => {
   it('detects available updates via injected fetch implementation', async () => {
     const mockFetch: typeof fetch = async () =>
       new Response(
-        JSON.stringify({
+        JSON.stringify([{
           tag_name: 'v0.1.3',
           html_url: 'https://github.com/roshanr2706/miband-plus/releases/tag/v0.1.3',
           published_at: '2026-12-12T00:00:00Z',
@@ -117,7 +118,7 @@ describe('appUpdate semver & GitHub Release parsing', () => {
                 'https://github.com/roshanr2706/miband-plus/releases/download/v0.1.3/miband-pulse-0.1.3-android.apk',
             },
           ],
-        }),
+        }]),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       );
 
@@ -138,6 +139,22 @@ describe('appUpdate semver & GitHub Release parsing', () => {
     expect(upToDate.hasUpdate).toBe(false);
   });
 
+  it('offers betas to beta users only, and never drafts or the nightly build', () => {
+    const list = [
+      { tag_name: 'nightly', prerelease: true },
+      { tag_name: 'v1.0.0-nightly', prerelease: true },
+      { tag_name: 'v1.0.0-beta.9', prerelease: true },
+      { tag_name: 'v1.0.0-beta.10', prerelease: true },
+      { tag_name: 'v1.0.0-beta.11', prerelease: true, draft: true },
+      { tag_name: 'v0.9.0' },
+    ];
+    expect(pickLatestRelease(list, '1.0.0-beta.5')?.version).toBe('1.0.0-beta.10');
+    expect(pickLatestRelease(list, '0.8.0')?.version).toBe('0.9.0');
+    expect(pickLatestRelease(list, '1.0.0-nightly+24.abc')?.version).toBe('0.9.0');
+    expect(pickLatestRelease([...list, { tag_name: 'v1.0.0' }], '1.0.0-beta.10')?.version).toBe('1.0.0');
+    expect(pickLatestRelease({ message: 'Not Found' }, '1.0.0-beta.5')).toBeNull();
+  });
+
   it('recognizes nightly builds and only prompts for strictly newer stable releases', async () => {
     expect(isNightlyVersion('0.2.1-nightly+abc1234')).toBe(true);
     expect(isNightlyVersion('0.2.1-nightly+85')).toBe(true);
@@ -154,11 +171,11 @@ describe('appUpdate semver & GitHub Release parsing', () => {
 
     const mockFetchSameStable: typeof fetch = async () =>
       new Response(
-        JSON.stringify({
+        JSON.stringify([{
           tag_name: 'v0.2.1',
           html_url: 'https://github.com/roshanr2706/miband-plus/releases/tag/v0.2.1',
           assets: [],
-        }),
+        }]),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       );
 
@@ -191,11 +208,11 @@ describe('appUpdate semver & GitHub Release parsing', () => {
       if (mode === '304') return new Response(null, { status: 304 });
       if (mode === '403') return new Response('rate limited', { status: 403 });
       return new Response(
-        JSON.stringify({
+        JSON.stringify([{
           tag_name: 'v0.2.2',
           html_url: 'https://github.com/roshanr2706/miband-plus/releases/tag/v0.2.2',
           assets: [],
-        }),
+        }]),
         { status: 200, headers: { 'Content-Type': 'application/json', etag: '"rel-022"' } },
       );
     };
@@ -221,7 +238,7 @@ describe('appUpdate semver & GitHub Release parsing', () => {
 
     // On 403 after cache expiry, backs off so an immediate non-forced retry doesn't re-hit GitHub
     mode = '403';
-    store.delete('miband_pulse_update_cache_v2');
+    store.delete('miband_pulse_update_cache_v3');
     await expect(
       checkForAppUpdate({
         currentVersionOverride: '0.2.2',
@@ -259,11 +276,11 @@ describe('appUpdate semver & GitHub Release parsing', () => {
       if (callNum === 1) throw new TypeError('offline');
       const ver = callNum === 2 ? 'v0.2.3' : 'v0.2.4';
       return new Response(
-        JSON.stringify({
+        JSON.stringify([{
           tag_name: ver,
           html_url: `https://github.com/roshanr2706/miband-plus/releases/tag/${ver}`,
           assets: [],
-        }),
+        }]),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       );
     }) as typeof fetch;

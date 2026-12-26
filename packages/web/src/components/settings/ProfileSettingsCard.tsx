@@ -450,6 +450,30 @@ export function ProfileSettingsCard({
         </p>
       </div>
 
+      <div>
+        <label
+          htmlFor="profile-zone-method"
+          className="mb-1 block text-xs leading-snug text-zinc-600 dark:text-zinc-400"
+        >
+          {t.zoneMethodLabel}
+        </label>
+        <div className="relative">
+          <select
+            id="profile-zone-method"
+            value={profile.hrZoneMethod ?? 'hrr'}
+            onChange={(e) => {
+              dirtyRef.current = true;
+              setProfile({ ...profile, hrZoneMethod: e.target.value === 'max' ? 'max' : 'hrr' });
+            }}
+            className="h-10 w-full appearance-none rounded-xl border border-zinc-200 bg-surface-mid pl-3 pr-10 text-sm text-zinc-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-white/10 dark:text-zinc-100 dark:focus:border-emerald-400/60 dark:focus:bg-zinc-950"
+          >
+            <option value="hrr">{t.zoneMethodHrr}</option>
+            <option value="max">{t.zoneMethodMax}</option>
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+        </div>
+      </div>
+
       <button
         type="submit"
         disabled={profileSaving}

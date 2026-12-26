@@ -1,4 +1,5 @@
 import type { ActivityLabel, DetectedActivityKind, HeartRateSample } from '../domain/types.js';
+import type { HrZoneMethod } from '../storage/types.js';
 import { formatDateInTz } from '../time/index.js';
 import { calculateDailyStrain, estimateMaxHr, type HrZonesMinutes } from './strain.js';
 
@@ -66,6 +67,7 @@ export interface DetectActivitiesInput {
   sex: 'male' | 'female' | 'other';
   customMaxHr?: number | null;
   strainCeiling?: number;
+  zoneMethod?: HrZoneMethod;
   /** Sleep and logged workouts: minutes inside these are never part of an activity. */
   sleepIntervals?: Array<{ startTime: number; endTime: number }>;
   workouts?: Array<{ startTime: number; endTime: number }>;
@@ -177,6 +179,7 @@ export function detectActivities(input: DetectActivitiesInput): DetectedActivity
       customMaxHr: input.customMaxHr,
       restingHr: input.strainRestingHrBpm ?? rhr,
       ceilingTrimp: input.strainCeiling,
+      zoneMethod: input.zoneMethod,
     });
     const durationMin = Math.round((span.end - span.start) / 60);
     const steps = stepsInRange(input, span.start, span.end);

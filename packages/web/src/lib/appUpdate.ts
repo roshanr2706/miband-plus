@@ -1,11 +1,12 @@
 import { getLocalApiAdapter, MobilePlatform } from './localAdapter';
 
-export const GITHUB_LATEST_RELEASE_API =
-  'https://api.github.com/repos/roshanr2706/miband-plus/releases/latest';
+/** The full list, because GitHub's `/releases/latest` leaves out betas. */
+export const GITHUB_RELEASES_API =
+  'https://api.github.com/repos/roshanr2706/miband-plus/releases?per_page=30';
 export const GITHUB_RELEASES_URL = 'https://github.com/roshanr2706/miband-plus/releases';
 export const AUTO_CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
 
-const CACHE_KEY = 'miband_pulse_update_cache_v2';
+const CACHE_KEY = 'miband_pulse_update_cache_v3';
 const BACKOFF_KEY = 'miband_pulse_update_backoff_v1';
 const DISMISSED_KEY = 'miband_pulse_update_dismissed_v1';
 const REQUEST_TIMEOUT_MS = 8_000;
@@ -168,6 +169,28 @@ export function parseGitHubRelease(payload: unknown): ReleaseInfo | null {
   };
 }
 
+function isPrerelease(version: string): boolean {
+  return parseSemver(version)?.prerelease != null && !isNightlyVersion(version);
+}
+
+/**
+ * The newest release for someone on `currentVersion`: betas are offered to people already on a
+ * beta, everyone else gets finished releases. Drafts and the nightly build are never offered.
+ */
+export function pickLatestRelease(payload: unknown, currentVersion: string): ReleaseInfo | null {
+  if (!Array.isArray(payload)) return null;
+  const wantsBetas = isPrerelease(currentVersion);
+  let latest: ReleaseInfo | null = null;
+  for (const item of payload as unknown[]) {
+    if ((item as { draft?: unknown } | null)?.draft === true) continue;
+    const release = parseGitHubRelease(item);
+    if (!release || isNightlyVersion(release.version)) continue;
+    if (isPrerelease(release.version) && !wantsBetas) continue;
+    if (!latest || compareSemver(release.version, latest.version) > 0) latest = release;
+  }
+  return latest;
+}
+
 export function formatApkSize(bytes: number | null): string | null {
   if (!bytes || bytes <= 0) return null;
   const mb = bytes / (1024 * 1024);
@@ -305,7 +328,10 @@ export async function checkForAppUpdate(options?: {
   const nowMs = options?.nowMs ?? Date.now();
   const currentVersion = options?.currentVersionOverride ?? (await getCurrentAppVersion());
 
-  const cached = readCache();
+  // A cached beta is no use to someone now on a stable version.
+  const stored = readCache();
+  const cached =
+    stored && isPrerelease(stored.latest.version) && !isPrerelease(currentVersion) ? null : stored;
   if (!options?.force) {
     if (cached && nowMs >= cached.checkedAt && nowMs - cached.checkedAt < AUTO_CHECK_INTERVAL_MS) {
       return {
@@ -346,7 +372,7 @@ export async function checkForAppUpdate(options?: {
       if (cached?.etag) {
         headers['If-None-Match'] = cached.etag;
       }
-      const res = await callUpdateFetch(fetchFn, GITHUB_LATEST_RELEASE_API, {
+      const res = await callUpdateFetch(fetchFn, GITHUB_RELEASES_API, {
         method: 'GET',
         headers,
         signal: controller.signal,
@@ -373,7 +399,7 @@ export async function checkForAppUpdate(options?: {
         throw new Error(`GitHub release check failed (HTTP ${res.status})`);
       }
       const payload = (await res.json()) as unknown;
-      const latest = parseGitHubRelease(payload);
+      const latest = pickLatestRelease(payload, currentVersion);
       if (!latest) {
         throw new Error('Could not parse latest release metadata');
       }

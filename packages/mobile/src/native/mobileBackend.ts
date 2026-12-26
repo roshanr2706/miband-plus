@@ -5,6 +5,7 @@ import {
   buildBodyAgeAsync,
   buildDailyOverviewAsync,
   buildHabitsResponseAsync,
+  buildStrengthResponseAsync,
   buildTrendsAsync,
   buildWeeklyPlanAsync,
   cancelAuthChallenge,
@@ -22,6 +23,8 @@ import {
   MobilePlatform,
   parseHabitLogPayload,
   parseSleepRatingPayload,
+  parseStrengthPayload,
+  type StrengthResponse,
   resetTuningRow,
   resolveHabits,
   resolveWearableModelName,
@@ -131,7 +134,7 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
   // (Today / Activity / Trends) or revisiting dates is instant without re-querying SQLite.
   const MAX_ANALYTICS_CACHE = 16;
   let dataVersion = 0;
-  const analyticsCache = new Map<string, DailyOverview | TrendsResponse | HabitsResponse | WeeklyPlanResponse | BodyAgeResponse>();
+  const analyticsCache = new Map<string, DailyOverview | TrendsResponse | HabitsResponse | WeeklyPlanResponse | BodyAgeResponse | StrengthResponse>();
   const invalidateAnalyticsCache = () => {
     dataVersion += 1;
     analyticsCache.clear();
@@ -140,7 +143,7 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
     invalidateAnalyticsCache();
   });
 
-  async function getOrComputeAnalytics<R extends DailyOverview | TrendsResponse | HabitsResponse | WeeklyPlanResponse | BodyAgeResponse>(
+  async function getOrComputeAnalytics<R extends DailyOverview | TrendsResponse | HabitsResponse | WeeklyPlanResponse | BodyAgeResponse | StrengthResponse>(
     cacheKey: string,
     compute: () => Promise<R>,
   ): Promise<R> {
@@ -327,6 +330,29 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
 
       if (method === 'DELETE' && path === '/api/recovery/learning') {
         await store.saveRecoveryTuning(resetTuningRow(today));
+        invalidateAnalyticsCache();
+        return { ok: true } as T;
+      }
+
+      // --- Strength log ---
+      if (method === 'GET' && path === '/api/strength') {
+        return (await getOrComputeAnalytics(`strength:${today}:${timeZone}`, () =>
+          buildStrengthResponseAsync(store, today),
+        )) as T;
+      }
+
+      if (method === 'PUT' && path === '/api/strength') {
+        const parsed = parseStrengthPayload(body, timeZone, Math.floor(Date.now() / 1000));
+        if (!parsed) throw new Error('Invalid strength session payload.');
+        await store.saveStrengthSession(parsed.session, parsed.replaces);
+        invalidateAnalyticsCache();
+        return { ok: true } as T;
+      }
+
+      if (method === 'DELETE' && path.startsWith('/api/strength/')) {
+        const startTime = Number(path.slice('/api/strength/'.length));
+        if (!Number.isInteger(startTime)) throw new Error('Invalid strength session.');
+        await store.deleteStrengthSession(startTime);
         invalidateAnalyticsCache();
         return { ok: true } as T;
       }

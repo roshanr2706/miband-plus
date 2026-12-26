@@ -3,6 +3,7 @@ import {
   buildBodyAge,
   buildDailyOverview,
   buildHabitsResponse,
+  buildStrengthResponse,
   buildTrends,
   buildWeeklyPlan,
   dedupeStoredSleepRows,
@@ -11,6 +12,7 @@ import {
   getLocalHourInTz,
   parseHabitLogPayload,
   parseSleepRatingPayload,
+  parseStrengthPayload,
   resetTuningRow,
   resolveHabits,
   shiftIsoDate,
@@ -172,6 +174,45 @@ export function registerDashboardAndSettingsRoutes(app: Hono<AppEnv>, deps: Rout
   app.delete('/api/recovery/learning', (c) => {
     const today = formatDateInTz(Math.floor(Date.now() / 1000), config.timeZone);
     db.saveRecoveryTuning(resetTuningRow(today), c.get('userId'));
+    return c.json({ ok: true });
+  });
+
+  // --- Strength log (scoped per user) ---
+
+  app.get('/api/strength', (c) => {
+    const userId = c.get('userId');
+    const today = formatDateInTz(Math.floor(Date.now() / 1000), config.timeZone);
+    const ver = db.getDataVersion(userId);
+    const cacheKey = `strength:${userId}:${today}:v${ver}`;
+    const etag = `W/"${bootNonce}:${cacheKey}"`;
+    return cache.sendCachedJson(
+      c,
+      cacheKey,
+      etag,
+      userId,
+      ver,
+      () => buildStrengthResponse(db, today, userId),
+      'strength',
+    );
+  });
+
+  app.put('/api/strength', async (c) => {
+    const parsedBody = await readJsonObject(c);
+    const nowSec = Math.floor(Date.now() / 1000);
+    const parsed = parsedBody.ok ? parseStrengthPayload(parsedBody.data, config.timeZone, nowSec) : null;
+    if (!parsed) {
+      return c.json({ error: 'Invalid strength session payload.' }, 400);
+    }
+    db.saveStrengthSession(parsed.session, parsed.replaces, c.get('userId'));
+    return c.json({ ok: true });
+  });
+
+  app.delete('/api/strength/:startTime', (c) => {
+    const startTime = Number(c.req.param('startTime'));
+    if (!Number.isInteger(startTime)) {
+      return c.json({ error: 'Invalid strength session.' }, 400);
+    }
+    db.deleteStrengthSession(startTime, c.get('userId'));
     return c.json({ ok: true });
   });
 

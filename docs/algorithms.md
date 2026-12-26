@@ -15,6 +15,7 @@ All calculations live in `packages/core/src/analytics/`. They are pure functions
 - [Recovery](#recovery)
 - [Stress](#stress)
 - [Energy (calories)](#energy-calories)
+- [Strength log](#strength-log)
 - [Training load and strain target](#training-load-and-strain-target)
 - [Cardio fitness (VO2 max and fitness age)](#cardio-fitness-vo2-max-and-fitness-age)
 - [Health monitor](#health-monitor)
@@ -62,7 +63,9 @@ A date with no sleep has no resting heart rate. The lowest readings of a day spe
 
 **Heart-rate reserve.** `%HRR = (HR − resting HR) / (max HR − resting HR)`, clamped to 0–1.05. The reserve is never taken as less than 40 bpm. Resting HR falls back to 60 bpm when missing.
 
-**Zones** (Karvonen %HRR, Swain and Leutholtz 1997): zone 1 50–60 %, zone 2 60–70 %, zone 3 70–80 %, zone 4 80–90 %, zone 5 90 % and above. Aerobic minutes are zones 2–5.
+**Zones** (`hrZones.ts`): zone 1 50–60 %, zone 2 60–70 %, zone 3 70–80 %, zone 4 80–90 %, zone 5 90 % and above. Aerobic minutes are zones 2–5. The percentages are of heart-rate reserve (Karvonen; Swain and Leutholtz 1997) or, if chosen in Settings, of max heart rate. This changes zone times and aerobic minutes, never strain.
+
+**Workout zones** use the same limits, worked out from the heart-rate samples during the workout. When samples cover less than 80 % of it (each counts for at most 2 minutes), Xiaomi's own zone times are shown instead and labelled as such; their limits are not known.
 
 **TRIMP** (Banister 1991). For each heart-rate sample:
 
@@ -336,6 +339,16 @@ Neighbouring bins are lightly smoothed with weights 0.2, 0.6 and 0.2, never acro
 - **Everyday walking below the flex heart rate**: credited from the remaining steps.
 - **Time handling**: sleep time never counts as active, and gaps follow the same rules as strain.
 
+## Strength log
+
+`strength.ts`. Sessions are typed in: exercises, sets, reps, weight and one effort rating (1–10) for the whole session.
+
+**Load.** Wrist heart rate reads too low while gripping a bar, and lifting raises it less than the work deserves, so a rated session counts for at least its session effort times its minutes (session-RPE; Foster 2001, McGuigan 2004). Effort 1–10 is read as 10–100 % HRR in the TRIMP formula above, for the whole session. This mapping is this app's own. Only the part heart rate missed is added, so nothing counts twice; zones do not change, and a session without a rating adds nothing.
+
+**Sets per muscle** cover the last 7 days. A set counts 1 for the muscles an exercise trains and 0.5 for the ones that help (the fractional counting of Pelland et al.).
+
+**Records** compare sets by estimated one-rep max, `weight × (1 + reps / 30)` (Epley), for up to 10 reps. Exercises without weight compare reps, and holds compare seconds.
+
 ## Training load and strain target
 
 `calculateTrainingLoad` and `calculateTargetStrain` in `trainingLoad.ts`.
@@ -356,6 +369,8 @@ Neighbouring bins are lightly smoothed with weights 0.2, 0.6 and 0.2, never acro
 | Maintaining | Otherwise |
 
 **Weekly aerobic minutes** are compared with the WHO goal of 150 minutes.
+
+**Longest run** (`longRun.ts`). The suggested limit for the next run is 10 % beyond the longest of the past 30 days. A run past the limit that applied to it is pointed out for a week. In 5,205 runners, such runs came with more overuse injuries while the weekly load ratio did not predict them (Schuster Brandt Frandsen et al. 2025).
 
 **Strain target** (percent range for today, compared with the running strain):
 
@@ -447,6 +462,14 @@ The adaptation window is `ceil(hours / 1.2)` days eastward and `ceil(hours / 1.5
 - **What is skipped**: time during sleep or a logged workout.
 - **Labels**: running from 135 steps/min on average, walking from 60, otherwise cardio such as cycling or the gym.
 - **Band-confirmed**: when the band rated at least half the minutes as active.
+
+### Short hard bursts
+
+`calculateShortBursts` in `dailyLife.ts`. Minutes at 60 % HRR or more with at least 20 steps in that minute and the two before it, or at 130 steps/min or more, outside sleep, workouts and detected activities. Efforts of 10 minutes or more are left out as exercise. Needs per-minute steps, because heart rate alone cannot tell stairs from stress. Such bursts were linked to lower mortality in people who do not exercise (Stamatakis et al. 2022, observational), so the app shows the number and sets no goal.
+
+### Heart rate when walking
+
+`calculateWalkingHrTrend` in `dailyLife.ts`. The weekly median heart rate of minutes within 10 steps/min of your usual walking pace (80–129 steps/min), leaving out the first two minutes of a walk and weeks with under 10 such minutes. The change compares the last two weeks with the first two and needs four. Heat, hills, caffeine and illness move it too, so it is not part of any score.
 
 ### Bedtime planner
 

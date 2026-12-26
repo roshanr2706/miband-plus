@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import {
   DetectedActivitiesCard,
   DetectedActivitySheet,
-  effortHex,
 } from '../components/DetectedActivitiesCard';
+import { effortHex } from '../components/EffortPicker';
 import { copy, SUPPORTED_LANGUAGES } from '../lib/i18n';
 import type { DatedDetectedActivity } from '../lib/types';
 

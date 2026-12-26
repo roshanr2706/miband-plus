@@ -7,6 +7,9 @@ import { type ActivityLabelChoice, DetectedActivitiesCard } from './DetectedActi
 import type { PulseApiClient } from '../lib/api';
 import { BodyAgeCard } from './BodyAgeCard';
 import { WorkoutsCard } from './WorkoutsCard';
+import { BaselineLineChart } from './charts/BaselineLineChart';
+import { LongRunWarning } from './LongRunWarning';
+import { StrengthCard } from './strength/StrengthCard';
 import { CardStack } from './ui/CardStack';
 import { formatNumber } from '../lib/format';
 
@@ -17,8 +20,10 @@ interface ActivityViewProps {
   loading?: boolean;
   onChangeDays: (days: number) => void;
   onSaveActivityLabel?: (choice: ActivityLabelChoice) => Promise<void>;
-  /** Enables the body age card. */
+  /** Enables the cards that load their own data (strength log, body age). */
   api?: PulseApiClient | null;
+  /** Called after the strength log changed. */
+  onStrengthChanged?: () => Promise<void>;
 }
 
 export function ActivityView({
@@ -29,10 +34,12 @@ export function ActivityView({
   onChangeDays,
   onSaveActivityLabel,
   api,
+  onStrengthChanged,
 }: ActivityViewProps) {
   const t = copy[lang];
   const load = trends?.trainingLoad;
   const fitness = trends?.cardioFitness;
+  const walking = trends?.walkingHr;
 
   const ratingBadgeMap: Record<CardioFitnessRating, { label: string; cls: string }> = {
     superior: {
@@ -207,7 +214,29 @@ export function ActivityView({
                     />
                   </div>
                 </div>
+                {load.longRun && (
+                  <div className="mt-3 flex items-baseline justify-between gap-2 text-xs">
+                    <span className="text-zinc-600 dark:text-zinc-300">{t.longRunLimitLabel}</span>
+                    <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                      {(load.longRun.limitM / 1000).toFixed(1)} km
+                    </span>
+                  </div>
+                )}
+                {load.longRun?.over && <LongRunWarning lang={lang} over={load.longRun.over} />}
               </div>
+            ) : null,
+          },
+          {
+            id: 'strength',
+            label: t.strengthTitle,
+            wide: true,
+            node: api ? (
+              <StrengthCard
+                lang={lang}
+                api={api}
+                refreshKey={`${trends?.points.at(-1)?.date ?? ''}:${trends?.workouts[0]?.startTime ?? ''}`}
+                onChanged={onStrengthChanged}
+              />
             ) : null,
           },
           {
@@ -395,6 +424,44 @@ export function ActivityView({
                 )}
               </div>
             ) : null,
+          },
+          {
+            id: 'walking',
+            label: t.walkingHrTitle,
+            node:
+              walking && walking.weeks.length >= 2 ? (
+                <div className="rounded-2xl bg-surface-low p-4 md:p-5 lg:col-span-2">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h3 className="section-title">{t.walkingHrTitle}</h3>
+                    <span className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                      {t.walkingHrPace.replace('{n}', String(walking.cadence))}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex items-baseline gap-2 tabular-nums">
+                    <span className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
+                      {walking.weeks[walking.weeks.length - 1].bpm}
+                      <span className="ml-1 text-xs font-medium text-zinc-500">bpm</span>
+                    </span>
+                    {walking.changeBpm != null && walking.changeBpm !== 0 && (
+                      <span
+                        className={`text-xs font-medium ${walking.changeBpm < 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}
+                      >
+                        {walking.changeBpm > 0 ? '+' : '−'}
+                        {Math.abs(walking.changeBpm)} bpm
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-2">
+                    <BaselineLineChart
+                      points={walking.weeks.map((w) => ({ date: w.weekEnd, value: w.bpm }))}
+                      mean={null}
+                      std={null}
+                      color="#10b981"
+                      unit="bpm"
+                    />
+                  </div>
+                </div>
+              ) : null,
           },
           {
             id: 'calories',

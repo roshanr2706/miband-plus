@@ -105,6 +105,32 @@ export interface StandHourRecord {
 /** Types a user can pick for an automatically detected activity. */
 export type DetectedActivityKind = 'walking' | 'running' | 'cycling' | 'cardio' | 'other';
 
+/** One set: repetitions, and the weight (`null` = bodyweight). */
+export interface StrengthSet {
+  reps: number;
+  kg: number | null;
+}
+
+export interface StrengthExercise {
+  /** A built-in id from `STRENGTH_EXERCISES`, or `custom:<name>`. */
+  id: string;
+  /** The user's own name and main muscle; both `null` for built-in exercises. */
+  label: string | null;
+  muscle: string | null;
+  sets: StrengthSet[];
+}
+
+/** One strength session the user logged. */
+export interface StrengthSession {
+  startTime: number;
+  endTime: number;
+  /** Local date of `startTime`. */
+  date: string;
+  /** How hard the whole session felt, 1 (very easy) to 10 (max effort); `null` = not rated. */
+  effort: number | null;
+  exercises: StrengthExercise[];
+}
+
 /** A user's choice for one automatically detected activity, stored by its time span. */
 export interface ActivityLabel {
   startTime: number;

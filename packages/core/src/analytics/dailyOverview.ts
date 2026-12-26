@@ -7,6 +7,7 @@ import {
 import { buildDateList, shiftIsoDate } from '../time/index.js';
 import {
   attachWorkoutVo2Estimates,
+  attachWorkoutZones,
   averageSpo2,
   buildPrimaryOvernightMap,
   collectDailyTzOffsets,
@@ -40,12 +41,14 @@ import { planBedtime } from './bedtimePlanner.js';
 import { createCarryover } from './carryover.js';
 import { buildDailySummary } from './dailySummary.js';
 import { calculateBmrKcal } from './energy.js';
+import { calculateShortBursts } from './dailyLife.js';
 import { calculateCardioFitness } from './fitness.js';
 import { calculateHealthMonitor } from './healthMonitor.js';
 import {
   assembleDailySpo2FromBatch,
   planDailyQueryWindow,
 } from './queryPlanner.js';
+import { checkLongRun } from './longRun.js';
 import { calculateRecovery } from './recovery.js';
 import { TUNING_MIN_ANSWERS, tuningFor, tuningStart } from './tuningRows.js';
 import {
@@ -95,6 +98,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     standHoursByDate,
     sleepRatings,
     recoveryTunings,
+    strengthSessions,
     activityLabels,
     caloriesMap,
     allRecentWorkouts,
@@ -102,6 +106,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     todayWorkouts,
   } = snapshot;
   const yesterday = shiftIsoDate(effectiveDate, -1);
+  const strengthOn = (date: string) => strengthSessions?.filter((s) => s.date === date);
 
   // One max HR for every calculation on this date: a custom value, else the observed workout max
   // when it beats the age formula, else the age formula (see resolveEffectiveMaxHr). It is passed
@@ -164,6 +169,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
       resolveEffectiveMaxHrForDate(profile.age, profile.customMaxHr, carryWorkouts, date),
     sleepRatings,
     tunings: recoveryTunings,
+    strengthSessions,
   });
   const strainCeiling = carryover.strainCeiling(effectiveDate);
 
@@ -175,6 +181,8 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     sex: profile.sex,
     customMaxHr: effectiveMaxHr,
     restingHr: yRhr ?? rhrBaselineMean,
+    zoneMethod: profile.hrZoneMethod,
+    strength: strengthOn(yesterday),
     ceilingTrimp: strainCeiling,
   });
   const runningStrain = carryover.runningStrain(effectiveDate);
@@ -232,6 +240,8 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     sex: profile.sex,
     customMaxHr: effectiveMaxHr,
     restingHr: effectiveTodayRhr,
+    zoneMethod: profile.hrZoneMethod,
+    strength: strengthOn(effectiveDate),
     ceilingTrimp: strainCeiling,
   });
 
@@ -312,6 +322,8 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
       sex: profile.sex,
       customMaxHr: effectiveMaxHr,
       restingHr: dayRhr ?? rhrBaselineMean,
+      zoneMethod: profile.hrZoneMethod,
+      strength: strengthOn(d),
     });
     return {
       date: d,
@@ -326,7 +338,10 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
       isPartialDay: isPartialDayForHr(d, todayInTz, dayHr, nowHourInTz),
     };
   });
-  const trainingLoad = calculateTrainingLoad(loadEntries);
+  const trainingLoad = {
+    ...calculateTrainingLoad(loadEntries),
+    longRun: checkLongRun(allRecentWorkouts, effectiveDate),
+  };
   const targetStrain = calculateTargetStrain({
     recoveryScore: todayRecovery.score,
     recoveryZone: todayRecovery.zone,
@@ -345,10 +360,11 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     workouts: allRecentWorkouts,
   });
 
-  const enrichedTodayWorkouts = attachWorkoutVo2Estimates(
-    todayWorkouts,
-    hrProfile,
-    () => cardioFitness.restingHrUsed,
+  const enrichedTodayWorkouts = attachWorkoutZones(
+    attachWorkoutVo2Estimates(todayWorkouts, hrProfile, () => cardioFitness.restingHrUsed),
+    hrByDate,
+    () => ({ maxHr: todayStrain.maxHrUsed, restingHr: todayStrain.restingHrUsed }),
+    profile.hrZoneMethod,
   );
   const calibratedVo2 =
     cardioFitness.method === 'running_calibrated' || cardioFitness.method === 'walking_calibrated'
@@ -375,13 +391,18 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
   const stressWorkouts = allRecentWorkouts.filter(
     (w) => w.date === effectiveDate || w.date === yesterday,
   );
+  const exercise = [
+    ...stressWorkouts,
+    ...(strengthOn(yesterday) ?? []),
+    ...(strengthOn(effectiveDate) ?? []),
+  ];
   const stressBaselineRhr = todayRecovery.rhrBaseline?.mean ?? todayRhr;
   const detected = resolveDetectedActivitiesForDate({
     date: effectiveDate,
     dayHr: todayHr,
     prevDayHr: yHr,
     sleepIntervals: todaySleepIntervals,
-    workouts: stressWorkouts,
+    workouts: exercise,
     thresholdRhr: stressBaselineRhr,
     strainRhr: effectiveTodayRhr,
     strainCeiling,
@@ -390,6 +411,17 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     hourlySteps: todayHourlySteps,
     activeMinutesByDate,
     labels: activityLabels,
+  });
+  const shortBursts = calculateShortBursts({
+    hrSamples: todayHr,
+    minuteSteps: todayMinuteSteps,
+    maxHr: effectiveMaxHr,
+    restingHr: effectiveTodayRhr,
+    exclude: [
+      ...todaySleepIntervals,
+      ...exercise,
+      ...detected.listed,
+    ],
   });
   const { stress: todayStress, series: stressSeries } = resolveDailyStress({
     preference: profile.stressSource,
@@ -400,7 +432,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     baselineRhrBpm: stressBaselineRhr,
     age: profile.age,
     customMaxHr: effectiveMaxHr,
-    workouts: [...stressWorkouts, ...detected.stressExclusions],
+    workouts: [...exercise, ...detected.stressExclusions],
     hourlySteps: todayHourlySteps,
     minuteSteps: todayMinuteSteps ?? [],
   });
@@ -454,6 +486,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     cardioFitness,
     workouts: enrichedTodayWorkouts,
     detectedActivities: detected.listed,
+    shortBursts,
     hasRecentWorkouts: allRecentWorkouts.length > 0,
     recentWorkouts7d,
     hasRecentHrv,
@@ -523,6 +556,11 @@ export function buildDailyOverview(
   const activeMinutesByDate = db.getActiveMinutesByDateRange?.(activityStart, win.effectiveDate, userId);
   const standHoursByDate = db.getStandHoursByDateRange?.(activityStart, win.effectiveDate, userId);
   const sleepRatings = db.getSleepRatingsByDateRange?.(win.historyStart, win.effectiveDate, userId);
+  const strengthSessions = db.getStrengthSessionsByDateRange?.(
+    win.loadStart,
+    win.hrFetchEnd,
+    userId,
+  );
   const recoveryTunings = db.getRecoveryTuningByDateRange?.(
     win.historyStart,
     win.effectiveDate,
@@ -599,6 +637,7 @@ export function buildDailyOverview(
     standHoursByDate,
     sleepRatings,
     recoveryTunings,
+    strengthSessions,
     activityLabels,
     caloriesMap,
     allRecentWorkouts,
@@ -680,6 +719,11 @@ export async function buildDailyOverviewAsync(
         userId,
       )
     : [];
+  const strengthSessions = await db.getStrengthSessionsByDateRange?.(
+    win.loadStart,
+    win.hrFetchEnd,
+    userId,
+  );
   const recoveryTunings = await db.getRecoveryTuningByDateRange?.(
     win.historyStart,
     win.effectiveDate,
@@ -758,6 +802,7 @@ export async function buildDailyOverviewAsync(
     standHoursByDate,
     sleepRatings,
     recoveryTunings,
+    strengthSessions,
     activityLabels,
     caloriesMap,
     allRecentWorkouts,

@@ -9,6 +9,7 @@ import {
   MinuteStepsRecord,
   StandHourRecord,
   StepsRecord,
+  StrengthSession,
   StressSample,
   WorkoutRecord,
 } from '../domain/types.js';
@@ -20,6 +21,13 @@ export type ProfileLanguage = (typeof SUPPORTED_PROFILE_LANGUAGES)[number];
 
 export const SUPPORTED_STRESS_SOURCES = ['autonomic', 'device'] as const;
 export type StressSourcePreference = (typeof SUPPORTED_STRESS_SOURCES)[number];
+
+/**
+ * What heart rate zones are measured against: the reserve between resting and max heart rate, or
+ * max heart rate alone (as many watches and gym machines do).
+ */
+export const SUPPORTED_HR_ZONE_METHODS = ['hrr', 'max'] as const;
+export type HrZoneMethod = (typeof SUPPORTED_HR_ZONE_METHODS)[number];
 
 /** A one-off wake time the user set for one morning (bedtime planner). */
 export interface PlannedWake {
@@ -146,6 +154,8 @@ export interface UserProfileSettings {
   syncIntervalMinutes: number;
   language: ProfileLanguage;
   stressSource: StressSourcePreference;
+  /** Heart rate zone method; absent = `hrr`. */
+  hrZoneMethod?: HrZoneMethod;
   /** Wake time the user chose for one morning (bedtime planner); absent/null = usual wake time. */
   plannedWake?: PlannedWake | null;
   /** Habit journal list; absent = `DEFAULT_HABITS`. */
@@ -232,11 +242,22 @@ export function normalizeUserProfilePatch(
       partial.stressSource === 'autonomic' || partial.stressSource === 'device'
         ? partial.stressSource
         : current.stressSource,
+    ...hrZoneMethodPatch(current, partial),
     ...plannedWakePatch(current, partial),
     ...habitsPatch(current, partial),
     ...notificationsPatch(current, partial),
     ...weeklyTargetsPatch(current, partial),
   };
+}
+
+function hrZoneMethodPatch(
+  current: UserProfileSettings,
+  partial: Partial<UserProfileSettings>,
+): { hrZoneMethod?: HrZoneMethod } {
+  const next = partial.hrZoneMethod;
+  const value =
+    next != null && SUPPORTED_HR_ZONE_METHODS.includes(next) ? next : current.hrZoneMethod;
+  return value !== undefined ? { hrZoneMethod: value } : {};
 }
 
 function notificationsPatch(
@@ -499,6 +520,12 @@ export interface PulseDataReader {
     endDate: string,
     userId?: string,
   ): Map<string, Record<string, boolean>>;
+  /** Optional: strength sessions the user logged, oldest first. */
+  getStrengthSessionsByDateRange?(
+    startDate: string,
+    endDate: string,
+    userId?: string,
+  ): StrengthSession[];
   /** Optional: what was learned from the user's answers, one row per day it was worked out. */
   getRecoveryTuningByDateRange?(
     startDate: string,

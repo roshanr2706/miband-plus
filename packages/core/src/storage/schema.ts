@@ -16,7 +16,8 @@
 // v12: adds `activity_labels.effort` and `activity_labels.note` (how hard it felt, own note).
 // v13: adds `sleep_rating` (how the user says they feel each day, 1–5).
 // v14: adds `recovery_tuning` (what was learned from those answers, one row per day).
-export const SCHEMA_VERSION = 14;
+// v15: adds `strength_sessions` (exercises, sets and effort the user logged).
+export const SCHEMA_VERSION = 15;
 
 export const SLEEP_COLUMN_ADDITIONS: ReadonlyArray<readonly [column: string, sqlType: string]> = [
   ['in_bed_start_ts', 'INTEGER'],
@@ -182,6 +183,15 @@ ${uidCol}    date TEXT NOT NULL,
     reset INTEGER NOT NULL,
     ${pk('date')}${fk}
   );`,
+    `CREATE TABLE IF NOT EXISTS strength_sessions (
+${uidCol}    start_ts INTEGER NOT NULL,
+    end_ts INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    effort INTEGER,
+    exercises_json TEXT NOT NULL,
+    ${pk('start_ts')}${fk}
+  );`,
+    idx('idx_strength_date_ts', 'idx_strength_user_date_ts', 'strength_sessions', 'date, start_ts'),
     `CREATE TABLE IF NOT EXISTS calories_hourly (
 ${uidCol}    ts INTEGER NOT NULL,
     date TEXT NOT NULL,

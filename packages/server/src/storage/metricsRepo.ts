@@ -38,6 +38,9 @@ import {
   type RecoveryTuningDbRow,
   recoveryTuningFromDb,
   type RecoveryTuningRow,
+  type StrengthSession,
+  type StrengthSessionDbRow,
+  strengthSessionFromDb,
 } from '@miband-pulse/core';
 import type { CredentialsRepository } from './credentialsRepo.js';
 import type { KvRepository } from './kvRepo.js';
@@ -60,6 +63,7 @@ const METRIC_TABLES = [
   'habit_log',
   'sleep_rating',
   'recovery_tuning',
+  'strength_sessions',
 ] as const;
 
 function groupStepRowsByDate(
@@ -729,6 +733,43 @@ export class MetricsRepository {
          ON CONFLICT(user_id, date) DO UPDATE SET rating = excluded.rating`,
       )
       .run(userId, date, rating);
+    this.onMutate(userId);
+  }
+
+  getStrengthSessionsByDateRange(
+    startDate: string,
+    endDate: string,
+    userId = DEFAULT_USER_ID,
+  ): StrengthSession[] {
+    const rows = this.db
+      .prepare(
+        `SELECT start_ts, end_ts, date, effort, exercises_json FROM strength_sessions
+         WHERE user_id = ? AND date >= ? AND date <= ? ORDER BY start_ts ASC`,
+      )
+      .all(userId, startDate, endDate) as unknown as StrengthSessionDbRow[];
+    return rows.map(strengthSessionFromDb);
+  }
+
+  /** Saves a session; `replaces` is the start time it had before an edit. */
+  saveStrengthSession(s: StrengthSession, replaces: number | null, userId = DEFAULT_USER_ID): void {
+    this.kv.runInTransaction(() => {
+      this.db
+        .prepare('DELETE FROM strength_sessions WHERE user_id = ? AND start_ts IN (?, ?)')
+        .run(userId, s.startTime, replaces ?? s.startTime);
+      this.db
+        .prepare(
+          `INSERT INTO strength_sessions (user_id, start_ts, end_ts, date, effort, exercises_json)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .run(userId, s.startTime, s.endTime, s.date, s.effort, JSON.stringify(s.exercises));
+    });
+    this.onMutate(userId);
+  }
+
+  deleteStrengthSession(startTime: number, userId = DEFAULT_USER_ID): void {
+    this.db
+      .prepare('DELETE FROM strength_sessions WHERE user_id = ? AND start_ts = ?')
+      .run(userId, startTime);
     this.onMutate(userId);
   }
 

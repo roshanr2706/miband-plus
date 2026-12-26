@@ -1,12 +1,14 @@
-import type { HeartRateSample } from '../domain/types.js';
+import type { HeartRateSample, StrengthSession } from '../domain/types.js';
+import type { HrZoneMethod } from '../storage/types.js';
 import { shiftIsoDate } from '../time/index.js';
+import { hrZoneBounds, hrZoneOf } from './hrZones.js';
 
 export interface HrZonesMinutes {
-  zone1: number; // 50-60% HRR (Karvonen Warm-up / Easy)
-  zone2: number; // 60-70% HRR (Karvonen Aerobic / Fat burn)
-  zone3: number; // 70-80% HRR (Karvonen Tempo)
-  zone4: number; // 80-90% HRR (Karvonen Threshold)
-  zone5: number; // 90%+ HRR (Karvonen Anaerobic / VO2max)
+  zone1: number; // 50-60% (Warm-up / Easy)
+  zone2: number; // 60-70% (Aerobic / Fat burn)
+  zone3: number; // 70-80% (Tempo)
+  zone4: number; // 80-90% (Threshold)
+  zone5: number; // 90%+ (Anaerobic / VO2max)
 }
 
 export interface StrainResult {
@@ -21,7 +23,10 @@ export interface StrainResult {
   peakBpm: number | null;
   avgBpm: number | null;
   sampleCount: number;
+  /** Minutes per zone, by the user's zone method (see `hrZones.ts`). */
   zones: HrZonesMinutes;
+  /** Lowest bpm of zones 1–5. */
+  zoneBounds: number[];
 }
 
 export interface StrainOptions {
@@ -31,6 +36,9 @@ export interface StrainOptions {
   restingHr?: number | null;
   /** TRIMP that counts as 100 % for this person (see `resolveStrainCeiling`). */
   ceilingTrimp?: number;
+  zoneMethod?: HrZoneMethod;
+  /** Logged strength sessions in the same period; see `liftingTrimp`. */
+  strength?: ReadonlyArray<Pick<StrengthSession, 'startTime' | 'endTime' | 'effort'>>;
 }
 
 /**
@@ -232,6 +240,26 @@ export function strainFromTrimp(
   return { strainPct: Math.round(raw), strainIndex: Math.round((raw / 100) * 21 * 10) / 10 };
 }
 
+/** Load per minute at a share of heart rate reserve (see `calculateDailyStrain`). */
+function trimpPerMin(hrr: number, a: number, k: number): number {
+  if (hrr <= 0.25) return 0;
+  // Smooth quadratic ramp from light daily movement (0.25 HRR, weight 0.12)
+  // up to full Banister aerobic load (0.50 HRR, weight 1.0) to avoid step discontinuities.
+  const rampT = Math.min(1, (hrr - 0.25) / 0.25);
+  return (0.12 + 0.88 * rampT * rampT) * hrr * a * Math.exp(k * hrr);
+}
+
+/**
+ * Load of a strength session from how hard it felt: effort 1–10 is read as 10–100 % of heart rate
+ * reserve for its whole length. Session effort times minutes is the usual way to measure lifting
+ * load (Foster 2001, McGuigan 2004); wrist heart rate reads too low while gripping a bar, and
+ * lifting raises it less than the work deserves.
+ */
+export function liftingTrimp(effort: number, minutes: number, sex: StrainOptions['sex']): number {
+  const { a, k } = trimpCoefficients(sex);
+  return minutes * trimpPerMin(effort / 10, a, k);
+}
+
 /**
  * Computes daily cardiovascular strain using Banister's exponential TRIMP model:
  *   %HRR = clamp((HR - RHR) / max(40, HRmax - RHR), 0, 1.05)
@@ -242,8 +270,9 @@ export function strainFromTrimp(
  * at 50% HRR so light movement adds a little without a step. A sample covers the gap since the
  * previous one (at most 10 min, midpoint HR for gaps over 1 min); a gap over 15 minutes is
  * treated as off-wrist and credits one minute. The day's TRIMP is log-compressed to a 0–100%
- * strain (`ln(1 + T/14) / ln(1 + 240/14)`) and a 0–21 index. Also returns Karvonen %HRR zone
- * minutes (50/60/70/80/90%). See docs/algorithms.md.
+ * strain (`ln(1 + T/14) / ln(1 + 240/14)`) and a 0–21 index. Also returns zone minutes
+ * (see `hrZones.ts`). A rated strength session counts for at least its `liftingTrimp`: only the
+ * part heart rate missed is added. See docs/algorithms.md.
  */
 export function calculateDailyStrain(
   samples: HeartRateSample[],
@@ -266,19 +295,14 @@ export function calculateDailyStrain(
 
   const zones: HrZonesMinutes = { zone1: 0, zone2: 0, zone3: 0, zone4: 0, zone5: 0 };
 
-  if (samples.length === 0) {
-    return {
-      strainPct: 0,
-      strainIndex: 0,
-      rawTrimp: 0,
-      maxHrUsed: maxHr,
-      restingHrUsed: restingHr,
-      peakBpm: null,
-      avgBpm: null,
-      sampleCount: 0,
-      zones,
-    };
-  }
+  const zoneBounds = hrZoneBounds(maxHr, restingHr, options.zoneMethod);
+  const lifts = (options.strength ?? [])
+    .filter((s) => s.effort != null && s.endTime > s.startTime)
+    .map((s) => ({
+      ...s,
+      felt: liftingTrimp(s.effort as number, (s.endTime - s.startTime) / 60, options.sex),
+      fromHr: 0,
+    }));
 
   // Fast-path pre-sorted, valid, strictly increasing DB rows without allocating a Map or sorting.
   let isCleanAndStrictlyIncreasing = true;
@@ -323,20 +347,6 @@ export function calculateDailyStrain(
     sorted = [...dedupedByTs.values()].sort((a, b) => a.timestamp - b.timestamp);
   }
 
-  if (sorted.length === 0) {
-    return {
-      strainPct: 0,
-      strainIndex: 0,
-      rawTrimp: 0,
-      maxHrUsed: maxHr,
-      restingHrUsed: restingHr,
-      peakBpm: null,
-      avgBpm: null,
-      sampleCount: 0,
-      zones,
-    };
-  }
-
   let totalTrimp = 0;
   let peakBpm = 0;
   let weightedBpmSum = 0;
@@ -376,22 +386,16 @@ export function calculateDailyStrain(
     totalWeightMin += dtMin;
 
     const hrr = Math.max(0, Math.min(1.05, (effectiveBpm - restingHr) / hrrSpan));
-    // Karvonen %HRR five-zone model (Swain & Leutholtz 1997; ACSM): anchors intensity to
-    // personal Heart Rate Reserve rather than raw %HRmax so low-RHR users aren't over-credited.
-    if (hrr >= 0.9) zones.zone5 += dtMin;
-    else if (hrr >= 0.8) zones.zone4 += dtMin;
-    else if (hrr >= 0.7) zones.zone3 += dtMin;
-    else if (hrr >= 0.6) zones.zone2 += dtMin;
-    else if (hrr >= 0.5) zones.zone1 += dtMin;
+    const zone = hrZoneOf(effectiveBpm, maxHr, restingHr, options.zoneMethod);
+    if (zone > 0) zones[`zone${zone}` as keyof HrZonesMinutes] += dtMin;
 
-    if (hrr > 0.25) {
-      // Smooth quadratic ramp from light daily movement (0.25 HRR, weight 0.12)
-      // up to full Banister aerobic load (0.50 HRR, weight 1.0) to avoid step discontinuities.
-      const rampT = Math.min(1, (hrr - 0.25) / 0.25);
-      const weight = 0.12 + 0.88 * rampT * rampT;
-      totalTrimp += dtMin * weight * hrr * a * Math.exp(k * hrr);
+    const trimp = dtMin * trimpPerMin(hrr, a, k);
+    totalTrimp += trimp;
+    for (const l of lifts) {
+      if (s.timestamp >= l.startTime && s.timestamp <= l.endTime) l.fromHr += trimp;
     }
   }
+  for (const l of lifts) totalTrimp += Math.max(0, l.felt - l.fromHr);
 
   // Logarithmic compression calibrated to physiological daily TRIMP ranges:
   // Quiet office day (~5-10 TRIMP) -> 10-18% (2-4), 45-60m run (~60-120 TRIMP) -> 56-75% (12-16)
@@ -403,9 +407,10 @@ export function calculateDailyStrain(
     rawTrimp: Math.round(totalTrimp * 10) / 10,
     maxHrUsed: maxHr,
     restingHrUsed: restingHr,
-    peakBpm,
+    peakBpm: sorted.length > 0 ? peakBpm : null,
     avgBpm: totalWeightMin > 0 ? Math.round(weightedBpmSum / totalWeightMin) : null,
     sampleCount: sorted.length,
+    zoneBounds,
     zones: {
       zone1: Math.round(zones.zone1),
       zone2: Math.round(zones.zone2),

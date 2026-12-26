@@ -11,6 +11,7 @@ import {
   type RestingHrSample,
   type SleepSession,
   type SpO2Sample,
+  type StrengthSession,
   type MinuteStepsRecord,
   type ActiveMinuteRecord,
   type ActivityLabel,
@@ -509,6 +510,22 @@ export class PulseDatabase implements PulseDataReader {
 
   saveSleepRating(date: string, rating: number, userId = DEFAULT_USER_ID): void {
     this.metrics.saveSleepRating(date, rating, userId);
+  }
+
+  getStrengthSessionsByDateRange(
+    startDate: string,
+    endDate: string,
+    userId = DEFAULT_USER_ID,
+  ): StrengthSession[] {
+    return this.metrics.getStrengthSessionsByDateRange(startDate, endDate, userId);
+  }
+
+  saveStrengthSession(s: StrengthSession, replaces: number | null, userId = DEFAULT_USER_ID): void {
+    this.metrics.saveStrengthSession(s, replaces, userId);
+  }
+
+  deleteStrengthSession(startTime: number, userId = DEFAULT_USER_ID): void {
+    this.metrics.deleteStrengthSession(startTime, userId);
   }
 
   getRecoveryTuningByDateRange(

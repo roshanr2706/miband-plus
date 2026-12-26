@@ -898,6 +898,7 @@ export function App() {
                       loading={trendsLoading}
                       onChangeDays={setTrendDays}
                       onSaveActivityLabel={handleSaveActivityLabel}
+                      onStrengthChanged={reloadAfterEdit}
                       api={api}
                     />
                   </Suspense>

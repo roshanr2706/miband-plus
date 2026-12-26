@@ -47,6 +47,9 @@ import {
   STANDALONE_SQLITE_SCHEMA_STATEMENTS,
   StoredSleepRow,
   StoredWorkoutRow,
+  type StrengthSession,
+  type StrengthSessionDbRow,
+  strengthSessionFromDb,
   StressSample,
   SyncResult,
   SyncStatusInfo,
@@ -148,6 +151,10 @@ export interface MobileHealthStore extends AsyncPulseDataReader {
   saveSleepRating(date: string, rating: number): Promise<void>;
   getRecoveryTuningByDateRange(startDate: string, endDate: string): Promise<RecoveryTuningRow[]>;
   saveRecoveryTuning(row: RecoveryTuningRow): Promise<void>;
+  getStrengthSessionsByDateRange(startDate: string, endDate: string): Promise<StrengthSession[]>;
+  /** Saves a session; `replaces` is the start time it had before an edit. */
+  saveStrengthSession(session: StrengthSession, replaces: number | null): Promise<void>;
+  deleteStrengthSession(startTime: number): Promise<void>;
 }
 
 /**
@@ -563,6 +570,7 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
       { statement: 'DELETE FROM habit_log', values: [] },
       { statement: 'DELETE FROM sleep_rating', values: [] },
       { statement: 'DELETE FROM recovery_tuning', values: [] },
+      { statement: 'DELETE FROM strength_sessions', values: [] },
       {
         statement: `INSERT INTO kv_store (key, value, updated_at) VALUES ('sync_status', ?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
@@ -910,6 +918,43 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
     );
   }
 
+  async getStrengthSessionsByDateRange(startDate: string, endDate: string): Promise<StrengthSession[]> {
+    const db = await this.ensureDb();
+    const res = await db.query(
+      `SELECT start_ts, end_ts, date, effort, exercises_json FROM strength_sessions
+       WHERE date >= ? AND date <= ? ORDER BY start_ts ASC`,
+      [startDate, endDate],
+    );
+    return ((res.values ?? []) as StrengthSessionDbRow[]).map(strengthSessionFromDb);
+  }
+
+  async saveStrengthSession(session: StrengthSession, replaces: number | null): Promise<void> {
+    const db = await this.ensureDb();
+    const s = session;
+    await db.executeSet(
+      [
+        {
+          statement: 'DELETE FROM strength_sessions WHERE start_ts IN (?, ?)',
+          values: [s.startTime, replaces ?? s.startTime],
+        },
+        {
+          statement: `INSERT INTO strength_sessions (start_ts, end_ts, date, effort, exercises_json)
+           VALUES (?, ?, ?, ?, ?)`,
+          values: [s.startTime, s.endTime, s.date, s.effort, JSON.stringify(s.exercises)],
+        },
+      ],
+      true,
+    );
+  }
+
+  async deleteStrengthSession(startTime: number): Promise<void> {
+    const db = await this.ensureDb();
+    await db.executeSet(
+      [{ statement: 'DELETE FROM strength_sessions WHERE start_ts = ?', values: [startTime] }],
+      true,
+    );
+  }
+
   async getCaloriesByDateRange(startDate: string, endDate: string): Promise<Map<string, number>> {
     const db = await this.ensureDb();
     const res = await db.query(
@@ -959,6 +1004,7 @@ export class InMemoryHealthStore implements MobileHealthStore {
   private readonly calories = new Map<number, { date: string; calories: number }>();
   private readonly habitLog = new Map<string, Record<string, boolean>>();
   private readonly sleepRatings = new Map<string, number>();
+  private readonly strength = new Map<number, StrengthSession>();
   private readonly tunings = new Map<string, RecoveryTuningRow>();
   private readonly workouts = new Map<string, StoredWorkoutRow>();
 
@@ -1133,6 +1179,7 @@ export class InMemoryHealthStore implements MobileHealthStore {
     this.habitLog.clear();
     this.sleepRatings.clear();
     this.tunings.clear();
+    this.strength.clear();
     this.syncStatus = { ...EMPTY_SYNC_STATUS };
   }
 
@@ -1335,6 +1382,21 @@ export class InMemoryHealthStore implements MobileHealthStore {
 
   async saveRecoveryTuning(row: RecoveryTuningRow): Promise<void> {
     this.tunings.set(row.date, row);
+  }
+
+  async getStrengthSessionsByDateRange(startDate: string, endDate: string): Promise<StrengthSession[]> {
+    return [...this.strength.values()]
+      .filter((s) => s.date >= startDate && s.date <= endDate)
+      .sort((a, b) => a.startTime - b.startTime);
+  }
+
+  async saveStrengthSession(session: StrengthSession, replaces: number | null): Promise<void> {
+    if (replaces != null) this.strength.delete(replaces);
+    this.strength.set(session.startTime, session);
+  }
+
+  async deleteStrengthSession(startTime: number): Promise<void> {
+    this.strength.delete(startTime);
   }
 
   async getCaloriesByDateRange(startDate: string, endDate: string): Promise<Map<string, number>> {

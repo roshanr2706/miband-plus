@@ -6,6 +6,7 @@ import { WorkoutsCard } from '../WorkoutsCard';
 import { DaytimeStressCard } from './DaytimeStressCard';
 import { stressLevelCls } from './OverviewPanel';
 import type { PulseApiClient } from '../../lib/api';
+import { LongRunWarning } from '../LongRunWarning';
 import { TargetStrainCard } from './TargetStrainCard';
 import { WeeklyPlanCard } from './WeeklyPlanCard';
 import { CardStack } from '../ui/CardStack';
@@ -49,6 +50,9 @@ export const StrainPanel = memo(function StrainPanel({
     { n: 2, m: z.zone2, color: PULSE_HEX.strain, cls: 'text-strain' },
     { n: 1, m: z.zone1, color: PULSE_HEX.sleepBlue, cls: 'text-sleep-blue' },
   ];
+  const bounds = data.strain.zoneBounds;
+  const bursts = data.shortBursts;
+  const longRunOver = data.trainingLoad.longRun?.over;
 
   return (
     <CardStack
@@ -107,7 +111,10 @@ export const StrainPanel = memo(function StrainPanel({
           id: 'goal',
           label: t.targetStrainTitle,
           node: data.targetStrain ? (
-            <TargetStrainCard lang={lang} target={data.targetStrain} />
+            <>
+              <TargetStrainCard lang={lang} target={data.targetStrain} />
+              {longRunOver && <LongRunWarning lang={lang} over={longRunOver} />}
+            </>
           ) : null,
         },
         {
@@ -162,12 +169,29 @@ export const StrainPanel = memo(function StrainPanel({
                           Z{row.n}
                         </span>
                         <span className="font-mono text-mono-sm tabular-nums text-on-variant">
-                          {Math.round(pct * 100)}%
+                          {bounds ? `≥${bounds[row.n - 1]}` : `${Math.round(pct * 100)}%`}
                         </span>
                       </div>
                     );
                   })}
                 </div>
+              </Panel>
+            ) : null,
+        },
+        {
+          id: 'bursts',
+          label: t.shortBurstsTitle,
+          node:
+            bursts && bursts.count > 0 ? (
+              <Panel>
+                <PanelHeader
+                  title={t.shortBurstsTitle}
+                  right={
+                    <span className="font-mono text-mono-sm tabular-nums text-on-surface">
+                      {bursts.count} · {bursts.minutes} {t.minutesUnitShort}
+                    </span>
+                  }
+                />
               </Panel>
             ) : null,
         },
