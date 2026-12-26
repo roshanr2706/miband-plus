@@ -309,13 +309,13 @@ What that gives with an 8-hour base need:
 
 | Pattern | Points off Recovery |
 | --- | --- |
-| One night of 5 h, or one of 4 h | 1, or 6 (the sleep score drops as well) |
+| One night of 5 h, or one of 4 h | 0 (the sleep score already drops) |
 | 45 hours awake, then two nights of 9 h | 9, then 4 |
 | Sleeping 10 h every other day | 12 after 4 days, 19 after 6, 34 after 14, 40 after 28: it falls, then levels out |
 | Sleeping 8 h every other day | 22 after 4 days, 40 after 8, then the 45 limit |
 | 7 h every night | 2 after a week, 7 after two, 9 after four |
 | 6 h every night | 16 after a week, 24 after two, 29 after four |
-| 4 h every night | 23 after 3 nights, 44 after a week, then the 45 limit |
+| 4 h every night | 20 after 3 nights, 41 after a week, then the 45 limit |
 | Back to 8 h a night after 14 days of 10 h every other day | 29, 23, 19, 15, 12, 9, 6, 4, 2, then 0 |
 
 In the published model one unit is 18.35 missed responses (lapses) on a 10-minute reaction test. So 0.07 is 1.3 lapses, each lapse beyond that costs about 8 points, and the limit is reached at 6.8.
