@@ -139,7 +139,7 @@ export const RecoveryPanel = memo(function RecoveryPanel({
                       )}
                       {data.restingHrBpm != null && (
                         <>
-                          {t.rhr} {data.restingHrBpm} bpm
+                          {t.rhr} {rec.rhrBpm ?? data.restingHrBpm} bpm
                           {rec.rhrDeltaBpm != null && (
                             <span
                               className={

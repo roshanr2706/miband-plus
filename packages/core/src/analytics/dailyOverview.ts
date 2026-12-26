@@ -259,7 +259,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
 
   const healthMonitor = calculateHealthMonitor({
     hrvMs: todayHrv.avg,
-    restingHrBpm: todayRhr,
+    restingHrBpm: vitals.restingHrBpm,
     overnightSpo2Median: vitals.spo2Avg,
     breathRate: todaySleep.breathRate ?? null,
     baselineHrvValues: vitals.baselineHrvValues,
@@ -459,7 +459,7 @@ export function buildDailyOverview(
   const sleepRows = db.getSleepSessionsByDateRange(win.sleepFetchStart, win.sleepFetchEnd, userId);
   const rhrMap = db.getRestingHrRange(win.historyStart, win.hrFetchEnd, userId);
   const hrByDate = db.getHeartRateByDateRange(win.hrFetchStart, win.hrFetchEnd, userId);
-  const hrSummaries = loadDayHrSummaries(db, win.hrSummaryStart, win.effectiveDate, userId);
+  const hrSummaries = loadDayHrSummaries(db, win, hrByDate, win.effectiveDate, userId);
   const spo2Map = db.getSpO2ByDateRange(win.effectiveDate, win.effectiveDate, userId);
   const stressMap =
     db.getStressByDateRange?.(win.effectiveDate, win.effectiveDate, userId) ??
@@ -578,6 +578,7 @@ export async function buildDailyOverviewAsync(
   userId = DEFAULT_USER_ID,
 ): Promise<DailyOverview> {
   const win = planDailyQueryWindow(targetDate, timeZone);
+  const rawHr = db.getHeartRateByDateRange(win.hrFetchStart, win.hrFetchEnd, userId);
 
   const [
     profile,
@@ -598,7 +599,7 @@ export async function buildDailyOverviewAsync(
     db.getUserProfile(userId),
     db.getSleepSessionsByDateRange(win.sleepFetchStart, win.sleepFetchEnd, userId),
     db.getRestingHrRange(win.historyStart, win.hrFetchEnd, userId),
-    db.getHeartRateByDateRange(win.hrFetchStart, win.hrFetchEnd, userId),
+    rawHr,
     db.getSpO2ByDateRange(win.effectiveDate, win.effectiveDate, userId),
     db.getStressByDateRange
       ? db.getStressByDateRange(win.effectiveDate, win.effectiveDate, userId)
@@ -626,7 +627,7 @@ export async function buildDailyOverviewAsync(
       : Promise.resolve(undefined),
     db.getCaloriesByDateRange(win.effectiveDate, win.effectiveDate, userId),
     db.getWorkoutsByDateRange(win.workoutStart, win.effectiveDate, userId),
-    loadDayHrSummariesAsync(db, win.hrSummaryStart, win.effectiveDate, userId),
+    loadDayHrSummariesAsync(db, win, rawHr, win.effectiveDate, userId),
   ]);
   const carryWorkouts = dedupeWorkoutRows(rawCarryWorkouts);
   const allRecentWorkouts = carryWorkouts.filter((w) => w.date >= win.baselineStart);

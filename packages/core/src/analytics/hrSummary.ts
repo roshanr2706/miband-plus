@@ -1,9 +1,10 @@
 import type { HeartRateSample } from '../domain/types.js';
 import type { AsyncPulseDataReader, DayHrSummary, PulseDataReader } from '../storage/types.js';
+import { shiftIsoDate } from '../time/index.js';
 import { cleanHrSamples, forEachHrSlice, OFF_WRIST_GAP_SEC } from './hrSlices.js';
 import { createEffortMeter, type EffortTotals, type StrainOptions } from './strain.js';
 
-/** The same summary as `buildDayHrSummarySql`, from raw readings of one date. */
+/** The same summary as `DAY_HR_SUMMARY_SQL`, bit for bit, from raw readings of one date. */
 export function summarizeDayHr(date: string, samples: HeartRateSample[]): DayHrSummary {
   const secByBpm = new Map<number, number>();
   let wornSec = 0;
@@ -14,7 +15,7 @@ export function summarizeDayHr(date: string, samples: HeartRateSample[]): DayHrS
   return {
     date,
     wornMin: wornSec / 60,
-    minutesByBpm: [...secByBpm].map(([bpm, sec]) => [bpm, sec / 60]),
+    minutesByBpm: [...secByBpm].sort((a, b) => a[0] - b[0]).map(([bpm, sec]) => [bpm, sec / 60]),
   };
 }
 
@@ -44,26 +45,61 @@ const byDate = (rows: DayHrSummary[]) => new Map(rows.map((r) => [r.date, r]));
 const fromRaw = (hr: Map<string, HeartRateSample[]>) =>
   new Map([...hr].map(([date, samples]) => [date, summarizeDayHr(date, samples)]));
 
-/** Day summaries by date, from raw readings when the reader cannot sum them up itself. */
+/** First day of the load history, and the later day from which its raw readings are loaded anyway. */
+interface HrSummaryWindow {
+  hrSummaryStart: string;
+  hrFetchStart: string;
+}
+
+/** `older` with the days up to `endDate` added, worked out from the readings already loaded. */
+function withRecentDays(
+  older: Map<string, DayHrSummary>,
+  hrByDate: Map<string, HeartRateSample[]>,
+  endDate: string,
+): Map<string, DayHrSummary> {
+  for (const [date, samples] of hrByDate) {
+    if (date > endDate) continue;
+    const summary = summarizeDayHr(date, samples);
+    // A date without a usable reading has no row in the database query either.
+    if (summary.minutesByBpm.length > 0) older.set(date, summary);
+  }
+  return older;
+}
+
+/**
+ * Day summaries by date up to `endDate`. Only the days before `hrFetchStart` are asked for, from the
+ * reader's own summaries or from raw readings when it has none; the later ones are in `hrByDate`.
+ */
 export function loadDayHrSummaries(
   db: PulseDataReader,
-  startDate: string,
+  window: HrSummaryWindow,
+  hrByDate: Map<string, HeartRateSample[]>,
   endDate: string,
   userId: string,
 ): Map<string, DayHrSummary> {
-  return db.getDayHrSummaryByDateRange
-    ? byDate(db.getDayHrSummaryByDateRange(startDate, endDate, userId))
-    : fromRaw(db.getHeartRateByDateRange(startDate, endDate, userId));
+  const startDate = window.hrSummaryStart;
+  const lastOlder = shiftIsoDate(window.hrFetchStart, -1);
+  const older = db.getDayHrSummaryByDateRange
+    ? byDate(db.getDayHrSummaryByDateRange(startDate, lastOlder, userId))
+    : fromRaw(db.getHeartRateByDateRange(startDate, lastOlder, userId));
+  return withRecentDays(older, hrByDate, endDate);
 }
 
 /** Async variant of `loadDayHrSummaries`. */
 export async function loadDayHrSummariesAsync(
   db: AsyncPulseDataReader,
-  startDate: string,
+  window: HrSummaryWindow,
+  hrByDate: Promise<Map<string, HeartRateSample[]>>,
   endDate: string,
   userId: string,
 ): Promise<Map<string, DayHrSummary>> {
-  return db.getDayHrSummaryByDateRange
-    ? byDate(await db.getDayHrSummaryByDateRange(startDate, endDate, userId))
-    : fromRaw(await db.getHeartRateByDateRange(startDate, endDate, userId));
+  const startDate = window.hrSummaryStart;
+  const lastOlder = shiftIsoDate(window.hrFetchStart, -1);
+  const [older, recent] = await Promise.all([
+    db.getDayHrSummaryByDateRange
+      ? db.getDayHrSummaryByDateRange(startDate, lastOlder, userId).then(byDate)
+      : db.getHeartRateByDateRange(startDate, lastOlder, userId).then(fromRaw),
+    hrByDate,
+  ]);
+  return withRecentDays(older, recent, endDate);
 }

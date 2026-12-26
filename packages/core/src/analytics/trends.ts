@@ -25,6 +25,8 @@ import {
   type DatedDetectedActivity,
   resolveDetectedActivitiesForDate,
   resolveRestingHr,
+  resolveRestingHrReading,
+  type RestingHrSource,
   summarizeXiaomiActivity,
   xiaomiActivityWindowStart,
   resolveSleepRegularityForDate,
@@ -133,12 +135,16 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
   });
   const dailyHrv = new Map<string, number>();
   const dailyRhr = new Map<string, number>();
+  const dailyRhrSource = new Map<string, RestingHrSource>();
   for (const d of allDatesInFetch) {
     const sess = sleepByDate.get(d) ?? [];
     const hrv = extractHrvFromPrimaryEpisode(primaryEpisodeByDate.get(d)).avg;
     if (hrv != null) dailyHrv.set(d, hrv);
-    const rhr = resolveRestingHr(d, rhrMap, sess);
-    if (rhr != null) dailyRhr.set(d, rhr);
+    const rhr = resolveRestingHrReading(d, rhrMap, sess);
+    if (rhr) {
+      dailyRhr.set(d, rhr.bpm);
+      dailyRhrSource.set(d, rhr.source);
+    }
   }
 
   const computeRollingRhrBaseline = (targetDate: string): number | null => {
@@ -370,6 +376,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       sleepDurationMin: sleep.durationMin,
       hrvMs,
       restingHrBpm,
+      restingHrSource: dailyRhrSource.get(d) ?? null,
       spo2Avg,
       stressAvg: dayStress.avg,
       highStressMin: dayStress.highStressMin,
@@ -515,7 +522,7 @@ export function buildTrends(
   const sleepRows = db.getSleepSessionsByDateRange(win.sleepFetchStart, win.sleepFetchEnd, userId);
   const rhrMap = db.getRestingHrRange(win.historyStart, win.hrFetchEnd, userId);
   const hrByDate = db.getHeartRateByDateRange(win.hrFetchStart, win.hrFetchEnd, userId);
-  const hrSummaries = loadDayHrSummaries(db, win.hrSummaryStart, endDate, userId);
+  const hrSummaries = loadDayHrSummaries(db, win, hrByDate, endDate, userId);
   const spo2Map = db.getSpO2ByDateRange(win.evalDates[0], endDate, userId);
   const stressByDate =
     db.getStressByDateRange?.(win.evalDates[0], endDate, userId) ??
@@ -618,6 +625,7 @@ export async function buildTrendsAsync(
   timeZone = 'Asia/Taipei',
 ): Promise<TrendsResponse> {
   const win = planTrendsQueryWindow(days, endDate, timeZone);
+  const rawHr = db.getHeartRateByDateRange(win.hrFetchStart, win.hrFetchEnd, userId);
 
   const [
     profile,
@@ -639,7 +647,7 @@ export async function buildTrendsAsync(
     db.getUserProfile(userId),
     db.getSleepSessionsByDateRange(win.sleepFetchStart, win.sleepFetchEnd, userId),
     db.getRestingHrRange(win.historyStart, win.hrFetchEnd, userId),
-    db.getHeartRateByDateRange(win.hrFetchStart, win.hrFetchEnd, userId),
+    rawHr,
     db.getSpO2ByDateRange(win.evalDates[0], endDate, userId),
     db.getStressByDateRange
       ? db.getStressByDateRange(win.evalDates[0], endDate, userId)
@@ -662,7 +670,7 @@ export async function buildTrendsAsync(
     db.getSpO2SamplesWithTimestampsByDateRange
       ? db.getSpO2SamplesWithTimestampsByDateRange(win.spo2BatchStart, win.spo2BatchEnd, userId)
       : Promise.resolve(null),
-    loadDayHrSummariesAsync(db, win.hrSummaryStart, endDate, userId),
+    loadDayHrSummariesAsync(db, win, rawHr, endDate, userId),
   ]);
   const allWorkouts = dedupeWorkoutRows(rawAllWorkouts);
   const recoveryTunings = await db.getRecoveryTuningByDateRange?.(

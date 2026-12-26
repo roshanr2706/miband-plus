@@ -67,6 +67,11 @@ export interface RecoveryResult {
   rhrBaseline: BaselineStats | null;
   hrvDeltaPct: number | null;
   rhrDeltaBpm: number | null;
+  /**
+   * The value `rhrDeltaBpm` compares with `rhrBaseline`: tonight's resting HR, or its average
+   * sleeping HR while there are too few nights from the same source (see `createNightlyVitals`).
+   */
+  rhrBpm?: number | null;
   /** SDs above (+) or below (-) the usual HRV and resting HR, before any jet lag softening. */
   hrvZScore?: number | null;
   rhrZScore?: number | null;
@@ -254,8 +259,9 @@ function resolveWeights(
  *
  * A component counts once it has a reading tonight and `MIN_BASELINE_NIGHTS` earlier nights to
  * compare it with. The others drop out and the remaining weights renormalize. While a new user has
- * no baseline that long, there is no score and the zone is `calibrating`. Bands that send HRV on
- * some nights keep the HRV formula on every night.
+ * no baseline that long, there is no score and the zone is `calibrating`. The same goes for a night
+ * whose heart readings have nothing to be compared with, as after a change of band. Bands that send
+ * HRV on some nights keep the HRV formula on every night.
  */
 export function calculateRecovery(input: RecoveryInput): RecoveryResult {
   const notes: string[] = [];
@@ -351,13 +357,15 @@ export function calculateRecovery(input: RecoveryInput): RecoveryResult {
     breath: (input.baselineBreathRates ?? []).filter(isValidBreath).length,
   };
   const comparedKeys = used.filter((key) => key !== 'sleep');
+  const hasHeartReading = hrvTonight != null || isValidRhr(input.restingHrBpm);
+  const hasLongBaseline = Object.values(baselineNights).some((n) => n >= MIN_BASELINE_NIGHTS);
   // The band does read the body, tonight or before, but no baseline is long enough yet to judge it.
+  // Sleep alone must not stand in for a heart reading, however long the other baselines are.
   const nothingToCompare =
     comparedKeys.length === 0 &&
-    (hrvTonight != null ||
-      isValidRhr(input.restingHrBpm) ||
-      Object.values(baselineNights).some((n) => n > 0)) &&
-    Object.values(baselineNights).every((n) => n < MIN_BASELINE_NIGHTS);
+    (hasHeartReading
+      ? !hasLongBaseline || sleepComponent != null
+      : !hasLongBaseline && Object.values(baselineNights).some((n) => n > 0));
   const calibrating =
     nothingToCompare ||
     comparedKeys.some((key) => (baselineNights[key] ?? 0) < CALIBRATION_NIGHTS);
@@ -372,6 +380,7 @@ export function calculateRecovery(input: RecoveryInput): RecoveryResult {
     rhrBaseline: rhrStats ? roundedBaseline(rhrStats.mean, rhrStats) : null,
     hrvDeltaPct,
     rhrDeltaBpm,
+    rhrBpm: rhrComponent != null ? input.restingHrBpm : null,
     hrvZScore,
     rhrZScore,
     notes,

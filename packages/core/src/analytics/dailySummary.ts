@@ -12,6 +12,7 @@ export const SUMMARY_AWAKE_HOURS = 20;
 export const SUMMARY_MAX_REASONS = 2;
 
 export type SummaryCode =
+  | 'learning'
   | 'calibrating'
   | 'recovery_green'
   | 'recovery_yellow'
@@ -56,9 +57,12 @@ export interface SummaryInput {
  */
 export function buildDailySummary(o: SummaryInput): DailySummary {
   const r = o.recovery;
-  // No headline until there is a Recovery score; the reasons and advice below don't wait for it.
+  // Before there is a Recovery score the headline only says so when the usual levels are still being
+  // learned; the reasons and advice below don't wait for it.
   let headline: SummaryLine | null = null;
-  if (r.zone === 'pending' || r.score == null) {
+  if (r.score == null && r.zone === 'calibrating') {
+    headline = { code: 'learning', values: {} };
+  } else if (r.zone === 'pending' || r.score == null) {
     headline = null;
   } else if (r.calibrating || r.zone === 'calibrating') {
     headline = { code: 'calibrating', values: { score: Math.round(r.score) } };

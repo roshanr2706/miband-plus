@@ -49,6 +49,8 @@ export interface ComparisonDailyPoint {
   recoveryScore: number | null;
   hrvMs: number | null;
   restingHrBpm: number | null;
+  /** Where `restingHrBpm` came from (`RestingHrSource`). */
+  restingHrSource?: string | null;
   sleepDurationMin: number;
   spo2Avg?: number | null;
   steps: number;
@@ -75,6 +77,8 @@ interface MetricSpec {
   geometric?: boolean;
   optionalUnlessHistorical?: boolean;
   extract: (p: ComparisonDailyPoint) => number | null;
+  /** Whether an earlier day can be compared with the target day; every day when unset. */
+  comparable?: (prior: ComparisonDailyPoint, target: ComparisonDailyPoint) => boolean;
 }
 
 const METRIC_SPECS: readonly MetricSpec[] = [
@@ -109,6 +113,8 @@ const METRIC_SPECS: readonly MetricSpec[] = [
       p.restingHrBpm <= 130
         ? p.restingHrBpm
         : null,
+    // The same person's resting HR differs by several bpm between sources.
+    comparable: (prior, target) => prior.restingHrSource === target.restingHrSource,
   },
   {
     key: 'sleep',
@@ -273,18 +279,20 @@ export function computePeriodComparison(input: PeriodComparisonInput): PeriodCom
   const activeDates30d = new Set<string>();
 
   for (const spec of METRIC_SPECS) {
+    const priorValue = (pt: ComparisonDailyPoint) =>
+      targetPoint && spec.comparable && !spec.comparable(pt, targetPoint) ? null : spec.extract(pt);
     const vals7d: number[] = [];
     const vals30d: number[] = [];
 
     for (const pt of prior7dPoints) {
-      const v = spec.extract(pt);
+      const v = priorValue(pt);
       if (v != null) {
         vals7d.push(v);
         activeDates7d.add(pt.date);
       }
     }
     for (const pt of prior30dPoints) {
-      const v = spec.extract(pt);
+      const v = priorValue(pt);
       if (v != null) {
         vals30d.push(v);
         activeDates30d.add(pt.date);

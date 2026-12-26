@@ -388,6 +388,7 @@ export const zhCN: CopyDict = {
   weeklyCancel: '取消',
   weeklySaveFailed: '无法保存，请重试。',
   summaryTitle: '今日白话摘要',
+  summaryLearning: '暂无恢复度分数：App 仍在了解你的平时水平。',
   summaryCalibrating: '恢复度 {score}%，但 App 仍在学习你的基准，仅供粗略参考。',
   summaryRecoveryGreen: '恢复度 {score}%：身体恢复得很好。',
   summaryRecoveryYellow: '恢复度 {score}%：身体部分恢复。',

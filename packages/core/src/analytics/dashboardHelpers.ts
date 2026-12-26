@@ -166,6 +166,8 @@ export interface TrendPoint {
   sleepDurationMin: number;
   hrvMs: number | null;
   restingHrBpm: number | null;
+  /** Where `restingHrBpm` came from; values from two sources are not compared. */
+  restingHrSource?: RestingHrSource | null;
   spo2Avg: number | null;
   stressAvg: number | null;
   highStressMin: number;

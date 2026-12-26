@@ -3,6 +3,7 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { HealthPanel } from '../components/today/HealthPanel';
 import { RecoveryBreakdownCard } from '../components/today/RecoveryBreakdownCard';
+import { RecoveryPanel } from '../components/today/RecoveryPanel';
 import { demoApiRequest } from '../lib/demoData';
 import { copy, SUPPORTED_LANGUAGES } from '../lib/i18n';
 import type { DailyOverview } from '../lib/types';
@@ -74,6 +75,23 @@ describe('Recovery for bands without HRV (web)', () => {
     expect(html).toContain('61 bpm');
     expect(html).toContain('62.3 bpm');
     expect(html).not.toContain('into the night');
+  });
+
+  it('shows the value that was compared when resting HR had no nights of its own kind', async () => {
+    // Resting HR 72, judged by an average sleeping HR of 80 against a usual 63.
+    const recovery = { ...noHrvDay.recovery, rhrBpm: 80, rhrDeltaBpm: 17 };
+    recovery.rhrBaseline = { mean: 63, std: 2.5, count: 60 };
+    const day = await withDemo({ ...noHrvDay, restingHrBpm: 72, recovery });
+    const panel = { lang: 'en' as const, data: day, loading: false, onGoSettings: () => {} };
+    for (const card of [
+      createElement(RecoveryBreakdownCard, { lang: 'en', data: day }),
+      createElement(RecoveryPanel, panel),
+      createElement(HealthPanel, { lang: 'en', data: day, banners: null, onGoSettings: () => {} }),
+    ]) {
+      const html = strip(renderToString(card)).replace(/<[^>]*>/g, ' ');
+      expect(html).toMatch(/\b80 +bpm/);
+      expect(html).not.toMatch(/\b72 +bpm/);
+    }
   });
 
   it('shows a reading whose baseline is too short as calibrating, without a number or a share', () => {

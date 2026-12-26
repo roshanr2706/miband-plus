@@ -61,21 +61,34 @@ export function resolveHabits(profileHabits: HabitDefinition[] | undefined): Hab
   return profileHabits ?? DEFAULT_HABITS;
 }
 
+type HabitPoint = Pick<TrendPoint, HabitMetricKey | 'restingHrSource'>;
+
+/** Where resting HR came from on most of `points`; its sources run at different levels. */
+function mainRestingHrSource(points: HabitPoint[]): HabitPoint['restingHrSource'] {
+  const counts = new Map<HabitPoint['restingHrSource'], number>();
+  for (const p of points) {
+    if (p.restingHrBpm != null) counts.set(p.restingHrSource, (counts.get(p.restingHrSource) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+}
+
 /**
  * Compares the morning after days with a habit to the morning after logged days without it:
- * next-day resting HR, sleep score (the night that followed) and recovery. Shown only after
- * `HABIT_MIN_LOGGED_DAYS` logged days and with `HABIT_MIN_GROUP_DAYS` on each side, and only when
- * it is clearer than chance: a t-test per comparison (`compareGroupsPValue`), then the
+ * next-day resting HR (from its most common source only), sleep score (the night that followed) and
+ * recovery. Shown only after `HABIT_MIN_LOGGED_DAYS` logged days and with `HABIT_MIN_GROUP_DAYS` on
+ * each side, and only when it is clearer than chance: a t-test per comparison (`compareGroupsPValue`), then the
  * false-discovery rule over every comparison on the card. This is an association in the user's
  * own data, not proof of cause.
  */
 export function analyzeHabitImpact(
   habits: HabitDefinition[],
   logByDate: Map<string, Record<string, boolean>>,
-  pointsByDate: Map<string, Pick<TrendPoint, HabitMetricKey>>,
+  pointsByDate: Map<string, HabitPoint>,
 ): { loggedDays: number; impact: HabitImpact[] } {
   const loggedDates = [...logByDate.keys()].sort();
   const loggedDays = loggedDates.length;
+  const mornings = loggedDates.flatMap((d) => pointsByDate.get(shiftIsoDate(d, 1)) ?? []);
+  const rhrSource = mainRestingHrSource(mornings);
   /** Every comparison with enough days, for the false-discovery rule after the loop. */
   const tested: Array<{ metric: HabitMetricImpact; p: number }> = [];
   const impact = habits.map((habit): HabitImpact => {
@@ -93,7 +106,9 @@ export function analyzeHabitImpact(
     const metrics = HABIT_METRICS.map((metric): HabitMetricImpact => {
       const daysFor = (dates: string[], done: boolean): HabitDay[] =>
         dates.flatMap((date) => {
-          const value = pointsByDate.get(shiftIsoDate(date, 1))?.[metric];
+          const point = pointsByDate.get(shiftIsoDate(date, 1));
+          if (metric === 'restingHrBpm' && point?.restingHrSource !== rhrSource) return [];
+          const value = point?.[metric];
           return value != null && Number.isFinite(value) ? [{ date, done, value }] : [];
         });
       const daysW = daysFor(withDates, true);

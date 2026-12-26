@@ -9,6 +9,8 @@ import {
   calculateHealthMonitor,
   calculateRecovery,
   DEFAULT_USER_PROFILE,
+  type HealthMonitorInput,
+  type HealthMonitorResult,
   type PulseDataReader,
   shiftIsoDate,
   type StoredSleepRow,
@@ -31,15 +33,22 @@ function penalty(tonight: number, usual: number[]) {
   }).spo2Penalty;
 }
 
+const monitorInput = (
+  tonight: number,
+  usual: number[],
+  previousNight: HealthMonitorResult | null = null,
+): HealthMonitorInput => ({
+  hrvMs: null,
+  restingHrBpm: 55,
+  overnightSpo2Median: tonight,
+  baselineHrvValues: [],
+  baselineRhrValues: rhr,
+  baselineSpo2Values: usual,
+  previousNight,
+});
+
 function monitor(tonight: number, usual: number[]) {
-  const r = calculateHealthMonitor({
-    hrvMs: null,
-    restingHrBpm: 55,
-    overnightSpo2Median: tonight,
-    baselineHrvValues: [],
-    baselineRhrValues: rhr,
-    baselineSpo2Values: usual,
-  });
+  const r = calculateHealthMonitor(monitorInput(tonight, usual));
   return { ...r, signal: r.signals.find((s) => s.key === 'spo2')! };
 }
 
@@ -48,6 +57,46 @@ describe('usual overnight SpO2', () => {
     expect(usualOvernightSpo2(nights(96, 13))).toBeNull();
     expect(usualOvernightSpo2([...nights(96, 13), 80])).toBe(96);
     expect(usualOvernightSpo2([...nights(96, 13), Number.NaN])).toBeNull();
+  });
+});
+
+describe('a new steady SpO2 level', () => {
+  const moved = (n: number, level = 91, before = 53) => [...nights(96, before), ...nights(level, n)];
+
+  it('becomes the usual after 7 nights in a row, and not before', () => {
+    expect(usualOvernightSpo2(moved(6))).toBe(96);
+    expect(usualOvernightSpo2(moved(7))).toBe(91);
+    // With as few as 7 nights before the change, and with the old level nearly gone.
+    expect(usualOvernightSpo2(moved(7, 91, 7))).toBe(91);
+    for (let n = 7; n <= 60; n++) expect(usualOvernightSpo2(moved(n, 91, 60 - n))).toBe(91);
+  });
+
+  it('needs all 7 nights more than 2 points under the old usual', () => {
+    expect(usualOvernightSpo2(moved(12, 94))).toBe(96);
+    expect(usualOvernightSpo2([...moved(6), 94])).toBe(96);
+    expect(usualOvernightSpo2([...nights(96, 53), 91, 92, 93, 91, 90, 91, 92])).toBe(91);
+  });
+
+  it('never takes a level under 90 as usual early', () => {
+    expect(usualOvernightSpo2(moved(12, 89))).toBe(96);
+    expect(usualOvernightSpo2(moved(12, 90))).toBe(90);
+  });
+
+  it('goes back up at once after coming home', () => {
+    expect(usualOvernightSpo2([...moved(10, 91, 49), 96])).toBe(96);
+  });
+
+  it('stops taking points off and advising rest, but still sees a further drop', () => {
+    expect(penalty(91, moved(6))).toBe(15);
+    expect(penalty(91, moved(7))).toBe(0);
+    expect(penalty(88, moved(7))).toBe(5);
+    const night7 = monitor(91, moved(6));
+    expect(calculateHealthMonitor(monitorInput(91, moved(6), night7)).recommendRest).toBe(true);
+    expect(calculateHealthMonitor(monitorInput(91, moved(7), night7))).toMatchObject({
+      status: 'normal',
+      recommendRest: false,
+    });
+    expect(monitor(88, moved(7)).signal.severity).toBe('alert');
   });
 });
 

@@ -205,7 +205,7 @@ z < 0: 70 + 26 × z   (z capped at −2.5 → 5)
 The steeper negative slope makes real illness or fatigue reach the red zone reliably. The mapping is this app's own choice.
 
 - **Baseline**: the 60 nights before, never the night itself (Quer et al. 2021 used up to 60 days). A component counts once its baseline has 7 nights. For over 80 % of people a usual resting HR was settled after seven nights (Alavi et al. 2022, PMC8799466).
-- **Resting HR**: compared only with nights whose value came from the same [source](#resting-heart-rate). The band's own value and the average over the night can differ by 10 bpm for the same person, and mixing them looked like a jump. After a lasting change of source, a new baseline builds up over 7 nights and resting HR is left out until then.
+- **Resting HR**: compared only with nights whose value came from the same [source](#resting-heart-rate). The band's own value and the average over the night can differ by 10 bpm for the same person, and mixing them looked like a jump. Until there are 7 nights from tonight's source, the average sleeping HR is compared with its own earlier nights instead, so a sick night still shows on one odd night or in the first week with another band. The app stores no name of the band with its readings, so a new band that measures the same way but reads higher or lower still looks like a change in you for some weeks.
 - During jet-lag adaptation, HRV and resting-HR Z-scores that count against you are multiplied by 0.65.
 - Missing components drop out and the remaining weights are rescaled to 100 %. `calculateRecovery` returns the share each one got, and takes other weights if a caller passes them.
 - **Why these weights**: no study gives weights, and no band maker has published its own (Doherty et al. 2025). HRV and resting HR count the same because studies disagree on which one says more: resting HR for illness and alcohol (Altini and Plews 2021, PMC8659706) and training overload (Nuuttila et al. 2024, PMC11541970), HRV for how people say they feel (Flatt et al. 2018, PMC6162498).
@@ -232,7 +232,7 @@ Used when there is no HRV tonight and none in the baseline, for example on a Xia
 - **Your own rating**: add −8, −4, 0, +2 or +4 for how you say you feel (see [How you feel](#how-you-feel)).
 - **What was learned from your answers**: up to 8 points either way, off until it has proved itself (see [Learning from your answers](#learning-from-your-answers)).
 - **Zone**: 67 or more is green, 34–66 yellow, below 34 red. The cut-offs split the scale in thirds and are this app's own choice.
-- **Calibrating**: until one baseline has 7 nights there is nothing to compare with, so there is no score and Recovery reads "calibrating". The label stays until the baselines in use have 14 nights (this app's own choice).
+- **Calibrating**: until one baseline has 7 nights there is nothing to compare with, so there is no score and Recovery reads "calibrating". The same goes for a later night whose heart readings have nothing to be compared with; the sleep score never stands in for them. The label stays until the baselines in use have 14 nights (this app's own choice).
 
 ### Usual SpO2
 
@@ -244,6 +244,7 @@ usual not known yet:              points off = min(15, max(0, 5 × (90 − tonig
 ```
 
 - Why not one cut-off for everyone: the average night in 33,080 watch users was 95.4 ± 1.5 % (https://www.nature.com/articles/s41746-023-00851-6), readings run lower with age (95.1 ± 2.0 over 60, https://pubmed.ncbi.nlm.nih.gov/8989066/) and at altitude (86.9 % at 2,761 m, PMC8035920), and wrist sensors can be 2 to 4 points off (PMC10674783). Someone who always sleeps at 92 % loses nothing; someone who usually sleeps at 96 % still loses 5 points at 93 %.
+- **A new level**: when the last 7 measured nights (tonight left out) are all more than 2 points under the usual of the nights before them, and their median is 90 % or more, that median becomes the usual at once. People settle at altitude over one to two weeks, and another band can read a few points lower. A new level under 90 % is not taken over this way and stays flagged as a drop. The 7 nights are this app's own choice.
 - The 14 nights, the 2 points of slack, 5 points per % and the limit of 15 are this app's own choice. No study links wrist SpO2 to next-day recovery, and no accuracy study was found for Xiaomi bands.
 
 ### Lost sleep
@@ -466,7 +467,7 @@ Each value sits at the middle of its decade (24.5, 34.5 and so on) with straight
 
 ## Health monitor
 
-`calculateHealthMonitor` in `healthMonitor.ts`. It says how far the night was from your own usual, not why: in the study behind the two-night rule, alerts also came from stress, hard exercise, alcohol, travel and vaccines (Alavi et al. 2022, PMC8799466). It is not a test for illness. Resting HR and HRV need 7 earlier nights before they are judged, and resting HR is compared only with nights from the same [source](#resting-heart-rate).
+`calculateHealthMonitor` in `healthMonitor.ts`. It says how far the night was from your own usual, not why: in the study behind the two-night rule, alerts also came from stress, hard exercise, alcohol, travel and vaccines (Alavi et al. 2022, PMC8799466). It is not a test for illness. Resting HR and HRV need 7 earlier nights before they are judged, and resting HR is compared only with nights from the same [source](#resting-heart-rate), or average sleeping HR with average sleeping HR while there are fewer than 7 of those, as in Recovery.
 
 | Signal | Elevated | Alert |
 | --- | --- | --- |
@@ -481,7 +482,7 @@ Breathing uses fixed limits of 20 and 21 breaths/min only until there are 7 earl
 
 SpO2 needs 14 earlier nights before it is compared with your usual level. A night below 90 % is flagged from the first night on, because it is far under what healthy sleepers show even when it is usual for you. By itself it gives "watch" with a suggestion to talk to a doctor if it keeps happening, not a rest day every day.
 
-**Status: alert.** It takes two recorded nights in a row (at most 3 days apart): tonight meets one of the rules below, and the night before was at least "watch" for something other than a steady SpO2 under 90 %. One night is enough when resting HR is 7 bpm or more above usual, the median rise in Mishra et al. 2020 (PMC9020268), and a second signal is off. A first night shows as "watch".
+**Status: alert.** It takes two recorded nights in a row (at most 3 days apart): tonight meets one of the rules below, and the night before was at least "watch" for something other than a steady SpO2 under 90 %. One night is enough when it meets one of these rules, resting HR is 7 bpm or more above usual (the median rise in Mishra et al. 2020, PMC9020268) and a second signal is off. Any other first night shows as "watch".
 
 - Resting HR and HRV both at alert.
 - SpO2 at alert.
@@ -529,7 +530,7 @@ bedtime = wake time − time in bed, rounded to 5 minutes
 
 ### Daily summary
 
-`buildDailySummary` in `dailySummary.ts`. A headline from Recovery, up to two reasons, and one piece of advice from the health monitor and strain target. The reasons, strongest first:
+`buildDailySummary` in `dailySummary.ts`. A headline from Recovery (or that your usual levels are still being learned), up to two reasons, and one piece of advice from the health monitor and strain target. The reasons, strongest first:
 
 - HRV or resting HR at least 1 SD from your usual. A fixed 10 % or 3 bpm would be an ordinary night for many people: HRV varies by about 27 % from night to night in the same person (Miller et al. 2020, PMC7728254) and resting HR by about 3 bpm (Quer et al. 2020, PMC7001906). 1 SD is this app's own choice.
 - Sleep debt of 60 minutes or more.
@@ -538,7 +539,7 @@ bedtime = wake time − time in bed, rounded to 5 minutes
 
 ### Today against your averages
 
-`computePeriodComparison` in `comparison.ts`. Compares a day with the averages of the 7 and the 30 days before it, never including the day itself. A change gets a colour only when it is larger than the dead band:
+`computePeriodComparison` in `comparison.ts`. Compares a day with the averages of the 7 and the 30 days before it, never including the day itself. Resting HR is compared only with days from the same [source](#resting-heart-rate). A change gets a colour only when it is larger than the dead band:
 
 ```
 dead band = max(fixed value, 0.5 × SD of your own values in the 30 days before)
@@ -548,7 +549,7 @@ Your own spread is used once there are 7 values, and the fixed value alone befor
 
 ### Habit journal
 
-`buildHabitsResponse` in `habits.ts`. Compares the morning after days with a habit to the morning after logged days without it: next-day resting HR, sleep score and recovery over the last 90 days.
+`buildHabitsResponse` in `habits.ts`. Compares the morning after days with a habit to the morning after logged days without it: next-day resting HR (only from its most common [source](#resting-heart-rate) on those mornings), sleep score and recovery over the last 90 days.
 
 - **When it shows**: after 21 logged days, with at least 4 days on each side.
 - **Effect size**: Cohen's d. 0.2 or more is small, 0.5 or more moderate, 0.8 or more strong.

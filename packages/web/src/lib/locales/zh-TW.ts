@@ -386,6 +386,7 @@ export const zhTW = {
   weeklyCancel: '取消',
   weeklySaveFailed: '無法儲存，請再試一次。',
   summaryTitle: '今日白話摘要',
+  summaryLearning: '尚無恢復度分數：App 仍在了解你平常的水準。',
   summaryCalibrating: '恢復度 {score}%，但 App 仍在學習你的基準，僅供粗略參考。',
   summaryRecoveryGreen: '恢復度 {score}%：身體恢復得很好。',
   summaryRecoveryYellow: '恢復度 {score}%：身體部分恢復。',

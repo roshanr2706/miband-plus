@@ -85,6 +85,11 @@ describe('buildDailySummary', () => {
     expect(early.advice).not.toBeNull();
     expect(buildDailySummary(input({ recovery: { calibrating: true, zone: 'calibrating' } })).headline?.code).toBe('calibrating');
   });
+
+  it('says why there is no score while the usual levels are being learned', () => {
+    const s = buildDailySummary(input({ recovery: { score: null, zone: 'calibrating', calibrating: true } }));
+    expect(s.headline).toEqual({ code: 'learning', values: {} });
+  });
 });
 
 describe('summary on Today', () => {

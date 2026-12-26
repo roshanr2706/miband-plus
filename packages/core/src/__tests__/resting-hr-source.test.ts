@@ -95,7 +95,8 @@ describe('resting HR is compared with nights from the same source', () => {
       expect(missing.restingHrBpm).toBe(64);
       expect(['normal', 'calibrating']).toContain(missing.healthMonitor.status);
       expect(missing.healthMonitor.flaggedCount).toBe(0);
-      expect(missing.recovery.rhrDeltaBpm).toBeNull();
+      // The average is compared with the other nights' averages.
+      expect(Math.abs(missing.recovery.rhrDeltaBpm!)).toBeLessThanOrEqual(1);
       expect(Math.abs(missing.recovery.score! - usual.recovery.score!)).toBeLessThanOrEqual(4);
       expect(missing.recovery.zone).toBe(usual.recovery.zone);
       expect(missing.recovery.calibrating).toBe(false);

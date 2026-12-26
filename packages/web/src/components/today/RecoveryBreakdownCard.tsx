@@ -15,6 +15,7 @@ export const RecoveryBreakdownCard = memo(function RecoveryBreakdownCard({
   const t = useCopy(lang);
 
   const weights = data.recovery.weights ?? {};
+  const rhrBpm = data.recovery.rhrBpm ?? data.restingHrBpm;
   const hrvRows = [
     {
       key: 'hrv' as const,
@@ -50,12 +51,12 @@ export const RecoveryBreakdownCard = memo(function RecoveryBreakdownCard({
       key: 'rhr' as const,
       label: t.rhrContrib,
       value: data.recovery.rhrComponent,
-      hasReading: data.restingHrBpm != null,
+      hasReading: rhrBpm != null,
       detail:
-        data.restingHrBpm != null ? (
+        rhrBpm != null ? (
           <>
             <span className="font-medium text-zinc-700 dark:text-zinc-200">
-              {data.restingHrBpm} bpm
+              {rhrBpm} bpm
             </span>
             {data.recovery.rhrComponent != null && data.recovery.rhrBaseline ? (
               <>

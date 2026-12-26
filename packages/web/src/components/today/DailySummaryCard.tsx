@@ -4,6 +4,7 @@ import type { DailySummary, SummaryLine } from '../../lib/types';
 import { Card } from '../ui';
 
 const KEYS: Record<SummaryLine['code'], keyof CopyDict> = {
+  learning: 'summaryLearning',
   calibrating: 'summaryCalibrating',
   recovery_green: 'summaryRecoveryGreen',
   recovery_yellow: 'summaryRecoveryYellow',

@@ -396,6 +396,7 @@ export const en: CopyDict = {
   weeklyCancel: 'Cancel',
   weeklySaveFailed: 'Could not save. Try again.',
   summaryTitle: 'Today in Plain Words',
+  summaryLearning: 'No Recovery score yet: the app is still learning your usual levels.',
   summaryCalibrating: 'Recovery is {score}%, but the app is still learning your normal levels, so treat it as a rough guide.',
   summaryRecoveryGreen: 'Recovery is {score}%: your body is well recovered.',
   summaryRecoveryYellow: 'Recovery is {score}%: you are partly recovered.',

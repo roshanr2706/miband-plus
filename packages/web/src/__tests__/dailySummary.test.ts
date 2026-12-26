@@ -47,9 +47,9 @@ describe('Daily summary text', () => {
     }
   });
 
-  it('has all 16 strings in every language', () => {
+  it('has all 17 strings in every language', () => {
     const keys = Object.keys(copy.en).filter((k) => k.startsWith('summary'));
-    expect(keys.length).toBe(16);
+    expect(keys.length).toBe(17);
     for (const { code } of SUPPORTED_LANGUAGES) for (const k of keys) expect(copy[code][k as keyof typeof copy.en]).toBeTruthy();
   });
 });

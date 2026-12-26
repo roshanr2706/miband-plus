@@ -9,7 +9,7 @@ import {
   resolveRestingHrReading,
 } from './dashboardHelpers.js';
 import { calculateHealthMonitor, type HealthMonitorResult } from './healthMonitor.js';
-import type { RecoveryInput } from './recovery.js';
+import { MIN_BASELINE_NIGHTS, type RecoveryInput } from './recovery.js';
 import { calculateTravelStatus, type TravelStatusResult } from './travel.js';
 
 /** Days before a night that its personal baselines are built from (Quer et al. 2021 used up to 60). */
@@ -100,16 +100,24 @@ export function createNightlyVitals(data: NightlyVitalsData): NightlyVitals {
     // compared with nights from its own source. Without one tonight, the latest night's is shown.
     const priorHr = prior.map((n) => n.restingHr).filter(present);
     const source = (night.restingHr ?? priorHr[priorHr.length - 1])?.source;
+    const sameSource = priorHr.filter((r) => r.source === source).map((r) => r.bpm);
+    const priorSleepHr = prior.map((n) => n.sleepHrBpm).filter(present);
+    // Too few nights from tonight's source: compare the average sleeping HR with its own nights,
+    // which is still one source against itself, so a sick night is seen after a band change too.
+    const useSleepHr =
+      night.sleepHrBpm != null &&
+      sameSource.length < MIN_BASELINE_NIGHTS &&
+      priorSleepHr.length >= MIN_BASELINE_NIGHTS;
     return {
       hrvMs: night.hrvMs,
-      restingHrBpm: night.restingHr?.bpm ?? null,
+      restingHrBpm: useSleepHr ? night.sleepHrBpm : (night.restingHr?.bpm ?? null),
       sleepHrBpm: night.sleepHrBpm,
       breathRate: night.breathRate,
       spo2Avg: night.spo2,
       baselineHrvValues: prior.map((n) => n.hrvMs).filter(present),
-      baselineRhrValues: priorHr.filter((r) => r.source === source).map((r) => r.bpm),
+      baselineRhrValues: useSleepHr ? priorSleepHr : sameSource,
       baselineBreathRates: prior.map((n) => n.breathRate).filter(present),
-      baselineSleepHrValues: prior.map((n) => n.sleepHrBpm).filter(present),
+      baselineSleepHrValues: priorSleepHr,
       baselineSpo2Values: prior.map((n) => n.spo2).filter(present),
       jetLagProtection: travelFor(date).active,
     };

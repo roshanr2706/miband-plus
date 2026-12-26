@@ -68,7 +68,7 @@ export const HealthPanel = memo(function HealthPanel({
   // With no resting HR for this day (no sleep, or the band was off), show the last one, dated.
   const rhr =
     data.restingHrBpm != null
-      ? { bpm: data.restingHrBpm, suffix: '' }
+      ? { bpm: data.recovery.rhrBpm ?? data.restingHrBpm, suffix: '' }
       : data.lastRestingHr
         ? {
             bpm: data.lastRestingHr.bpm,

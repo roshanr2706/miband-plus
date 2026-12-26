@@ -459,6 +459,7 @@ export function createCarryover(data: CarryoverData): Carryover {
         sleepHrComponent: null,
         hrvDeltaPct: null,
         rhrDeltaBpm: null,
+        rhrBpm: null,
         hrvZScore: null,
         rhrZScore: null,
         weights: {},

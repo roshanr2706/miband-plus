@@ -1,6 +1,6 @@
 import type { DayHrSummary } from './types.js';
 
-/** One date of `buildDayHrSummarySql`: seconds worn and `bpm2:seconds` pairs joined with commas. */
+/** One date of `DAY_HR_SUMMARY_SQL`: seconds worn and `bpm2:seconds` pairs joined with commas. */
 export interface RawDayHrSummaryRow {
   date: string;
   worn_sec: number;
@@ -15,10 +15,10 @@ export interface RawDayHrSummaryRow {
  * the midpoint of two readings whole. The date column already holds the local date of each reading.
  *
  * Starts with SELECT, not WITH, because it runs through Android's `rawQuery`-style API.
- * Bind parameters: `[userId,] startDate, endDate`.
+ * Bind parameters: `startDate, endDate`. For the phone's tables only: the server has no bridge to
+ * cross and sums the readings up itself, which is faster than these window functions.
  */
-export function buildDayHrSummarySql(options: { multiUser: boolean }): string {
-  return `SELECT date, SUM(worn) AS worn_sec, GROUP_CONCAT(bpm2 || ':' || sec) AS slices
+export const DAY_HR_SUMMARY_SQL = `SELECT date, SUM(worn) AS worn_sec, GROUP_CONCAT(bpm2 || ':' || sec) AS slices
   FROM (
     SELECT date, bpm2, SUM(sec) AS sec, SUM(worn) AS worn
     FROM (
@@ -36,7 +36,7 @@ export function buildDayHrSummarySql(options: { multiUser: boolean }): string {
           LAG(bpm) OVER (PARTITION BY date ORDER BY ts) AS prev_bpm,
           LEAD(ts) OVER (PARTITION BY date ORDER BY ts) - ts AS next_gap
         FROM heart_rate_samples
-        WHERE ${options.multiUser ? 'user_id = ? AND ' : ''}date >= ? AND date <= ?
+        WHERE date >= ? AND date <= ?
           AND ts >= 0 AND bpm >= 25 AND bpm <= 240
       )
     )
@@ -44,7 +44,6 @@ export function buildDayHrSummarySql(options: { multiUser: boolean }): string {
   )
   GROUP BY date
   ORDER BY date ASC`;
-}
 
 export function mapDayHrSummaryRow(row: RawDayHrSummaryRow): DayHrSummary {
   const minutesByBpm = (row.slices ?? '')

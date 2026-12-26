@@ -3,6 +3,7 @@ export type {
   CaloriesSource,
   DailyOverview,
   DatedDetectedActivity,
+  RestingHrSource,
   TrendPoint,
   TrendsResponse,
   WorkoutSummary,
