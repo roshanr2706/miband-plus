@@ -96,6 +96,14 @@ describe('i18n multi-language support (zh-TW, zh-CN, en)', () => {
     }
   });
 
+  it('uses no em dashes in any language', () => {
+    for (const lang of SUPPORTED_LANGUAGES) {
+      for (const [key, val] of Object.entries(copy[lang.code])) {
+        expect(val, `${lang.code}.${key}`).not.toMatch(/—/);
+      }
+    }
+  });
+
   it('enforces single-line display-width budgets so compact badges, headers, and forms stay balanced across all locales', () => {
     // Approximate rendered display width: CJK / full-width chars ≈ 1.7× Latin chars
     const visualWidth = (text: string): number => {

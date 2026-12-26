@@ -1,7 +1,9 @@
+import { classifyStressLevel, type StressLevel } from '@miband-pulse/core';
 import { Check, ChevronDown, ChevronRight, Moon, Sunrise, TriangleAlert } from 'lucide-react';
 import { memo, type ReactNode, useState } from 'react';
 import { formatClockHmWithOffset } from '../../lib/format';
 import { type Lang, useCopy } from '../../lib/i18n';
+import type { CopyDict } from '../../lib/locales/types';
 import type { DailyOverview, DatedDetectedActivity } from '../../lib/types';
 import { formatHm, Panel, PanelHeader, PULSE_HEX, recoveryHex, Ring } from '../ui/pulse';
 import { localizeSportName, sportVisual, formatWorkoutTime } from '../workouts/workoutMeta';
@@ -40,6 +42,30 @@ export function stressLevelCls(level: string | null | undefined): string {
   return 'text-on-variant';
 }
 
+const STRESS_HEX = {
+  relaxed: PULSE_HEX.sleepBlue,
+  normal: PULSE_HEX.recoveryGreen,
+  moderate: PULSE_HEX.stressAmber,
+  high: PULSE_HEX.stressHigh,
+} as const;
+
+/** The number on the stress tile, the latest value of the day, with the level it belongs to. */
+export function stressReading(
+  st: DailyOverview['stress'] | null | undefined,
+  t: CopyDict,
+): { value: number | null; level: StressLevel | null; text: string } {
+  const value = st ? (st.latest ?? st.avg) : null;
+  if (value == null) return { value: null, level: null, text: '—' };
+  const level = classifyStressLevel(value);
+  const text = {
+    relaxed: t.stressRelaxed,
+    normal: t.stressNormal,
+    moderate: t.stressModerate,
+    high: t.stressHigh,
+  }[level];
+  return { value, level, text };
+}
+
 /** Mini stress line for the Overview tile (collage stress card), coloured by stress level. */
 function StressSpark({ points }: { points: Array<{ ts: number; value: number }> }) {
   const pts = points.filter((p) => Number.isFinite(p.value) && Number.isFinite(p.ts));
@@ -52,14 +78,7 @@ function StressSpark({ points }: { points: Array<{ ts: number; value: number }> 
     v: p.value,
   }));
   const last = xy[xy.length - 1];
-  const color = (v: number) =>
-    v >= 76
-      ? PULSE_HEX.stressHigh
-      : v >= 51
-        ? PULSE_HEX.stressAmber
-        : v >= 26
-          ? PULSE_HEX.recoveryGreen
-          : PULSE_HEX.sleepBlue;
+  const color = (v: number) => STRESS_HEX[classifyStressLevel(v)];
   return (
     <svg viewBox="-2 0 86 32" className="h-9 w-20 shrink-0 overflow-visible" aria-hidden="true">
       {xy.slice(1).map((p, i) => (
@@ -150,17 +169,7 @@ export const OverviewPanel = memo(function OverviewPanel({
 
   // Stress monitor summary
   const st = data?.stress && data.stress.sampleCount > 0 ? data.stress : null;
-  const stressValue = st ? (st.latest ?? st.avg) : null;
-  const stressLevelText =
-    st?.level === 'relaxed'
-      ? t.stressRelaxed
-      : st?.level === 'moderate'
-        ? t.stressModerate
-        : st?.level === 'high'
-          ? t.stressHigh
-          : st?.level === 'normal'
-            ? t.stressNormal
-            : '—';
+  const stress = stressReading(st, t);
 
   // Today's activities: sleep, workouts
   const sleep = data?.sleep;
@@ -281,12 +290,12 @@ export const OverviewPanel = memo(function OverviewPanel({
                       <span className="flex items-end justify-between gap-2">
                         <span className="flex min-w-0 flex-col">
                           <span className="font-headline text-headline-md tabular-nums text-on-surface">
-                            {stressValue != null ? Math.round(stressValue) : '—'}
+                            {stress.value != null ? Math.round(stress.value) : '—'}
                           </span>
                           <span
-                            className={`font-label text-label-sm uppercase ${stressLevelCls(st?.level)}`}
+                            className={`font-label text-label-sm uppercase ${stressLevelCls(stress.level)}`}
                           >
-                            {stressLevelText}
+                            {stress.text}
                           </span>
                         </span>
                         <StressSpark points={data?.stressSeries ?? []} />

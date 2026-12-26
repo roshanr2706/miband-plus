@@ -4,7 +4,7 @@ import type { DailyOverview } from '../../lib/types';
 import { formatHm, Panel, PanelHeader, PULSE_HEX, Ring, StressGauge } from '../ui/pulse';
 import { WorkoutsCard } from '../WorkoutsCard';
 import { DaytimeStressCard } from './DaytimeStressCard';
-import { stressLevelCls } from './OverviewPanel';
+import { stressLevelCls, stressReading } from './OverviewPanel';
 import type { PulseApiClient } from '../../lib/api';
 import { TargetStrainCard } from './TargetStrainCard';
 import { WeeklyPlanCard } from './WeeklyPlanCard';
@@ -26,17 +26,7 @@ export const StrainPanel = memo(function StrainPanel({
 }: StrainPanelProps) {
   const t = useCopy(lang);
   const st = data.stress && data.stress.sampleCount > 0 ? data.stress : null;
-  const stressValue = st ? (st.latest ?? st.avg) : null;
-  const levelText =
-    st?.level === 'relaxed'
-      ? t.stressRelaxed
-      : st?.level === 'moderate'
-        ? t.stressModerate
-        : st?.level === 'high'
-          ? t.stressHigh
-          : st?.level === 'normal'
-            ? t.stressNormal
-            : '—';
+  const stress = stressReading(st, t);
 
   // No heart rate means strain is unknown, not 0.
   const hasHr = data.heartRateSeries.length > 0;
@@ -87,14 +77,14 @@ export const StrainPanel = memo(function StrainPanel({
                     <span className="font-label text-label-sm uppercase text-on-surface">
                       {t.stressMonitor}
                     </span>
-                    <StressGauge pct={stressValue != null ? stressValue / 100 : null}>
+                    <StressGauge pct={stress.value != null ? stress.value / 100 : null}>
                       <span className="font-display text-display-lg-mobile tabular-nums text-on-surface">
-                        {stressValue != null ? Math.round(stressValue) : '—'}
+                        {stress.value != null ? Math.round(stress.value) : '—'}
                       </span>
                       <span
-                        className={`font-label text-label-sm uppercase ${stressLevelCls(st?.level)}`}
+                        className={`font-label text-label-sm uppercase ${stressLevelCls(stress.level)}`}
                       >
-                        {levelText}
+                        {stress.text}
                       </span>
                     </StressGauge>
                   </div>

@@ -21,7 +21,7 @@ export interface TravelStatusResult {
   transitionDate: string | null;
   /** Elapsed calendar days since `transitionDate` (0 on arrival day). */
   daysSinceArrival: number | null;
-  /** Estimated total days needed to adapt (2–7 days; eastward adapts slightly slower than westward). */
+  /** Estimated total days needed to adapt (2–10 days; eastward adapts slower than westward). */
   estimatedAdaptationDays: number | null;
   /** Remaining adaptation days including today (`estimatedAdaptationDays - daysSinceArrival`). */
   remainingAdaptationDays: number | null;

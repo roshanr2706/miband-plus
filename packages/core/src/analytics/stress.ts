@@ -128,7 +128,8 @@ const UNLOGGED_VIGOROUS_COOLDOWN_SEC = 15 * 60;
  */
 const MINUTE_STEPS_MIN_HOUR_COVERAGE = 0.9;
 
-function classifyStressLevel(score: number): StressLevel {
+/** Level of one stress value: under 30 relaxed, under 60 normal, under 80 moderate, else high. */
+export function classifyStressLevel(score: number): StressLevel {
   if (score < 30) return 'relaxed';
   if (score < 60) return 'normal';
   if (score < 80) return 'moderate';

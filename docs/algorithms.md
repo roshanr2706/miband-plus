@@ -4,8 +4,27 @@ This page explains every score in MiBand Pulse, from the data the band sends to 
 
 All calculations live in `packages/core/src/analytics/`. They are pure functions: the server and the phone app load the data, and core turns it into numbers, so both always show the same result.
 
+## Where the numbers come from
+
+There is no agreed formula for a recovery score. Wearable makers don't publish their weights, and no study gives any (Doherty et al. 2025, [doi 10.1515/teb-2025-0001](https://doi.org/10.1515/teb-2025-0001)). So the scores here mix two kinds of numbers, and each section says which is which.
+
+**Parts with studies behind them:**
+
+- The formulas for training load (Banister), max heart rate (Tanaka), resting burn (Mifflin–St Jeor), calories from heart rate (Keytel) and VO2 max (ACSM and Rockport), and the fitness age table (FRIEND).
+- Which signals to watch, and in which direction: resting HR up, HRV down, breathing up, short or irregular sleep.
+- The guideline sleep need for your age, the shape of the lost-sleep model and its time constants.
+- The WHO goal of 150 cardio minutes a week, where a hard minute counts as two.
+
+**Choices made for this app:**
+
+- How much each part weighs in Recovery and in the sleep score, and how a reading becomes points.
+- The colour limits, the strain scale and target ranges, the stress formula, and most minimum day counts, caps and rounding.
+
+Nothing here was fitted on real users of this app. The choices were checked against published figures and on made-up people, not against how real users recovered. Treat the scores as a guide to your own ups and downs, not as a measurement to compare with someone else's.
+
 ## Contents
 
+- [Where the numbers come from](#where-the-numbers-come-from)
 - [Shared building blocks](#shared-building-blocks)
 - [Max heart rate](#max-heart-rate)
 - [Resting heart rate](#resting-heart-rate)
@@ -30,9 +49,11 @@ All calculations live in `packages/core/src/analytics/`. They are pure functions
 - With 7 or more values, the list is first Winsorized: values further than 3 robust SDs from the median are pulled in to that limit. The robust SD is `1.4826 × median absolute deviation`, the factor that makes it match the SD of normally distributed data. One fever or loose-strap night therefore cannot widen the SD for weeks and hide real fatigue.
 - The SD never falls below a floor per metric (HRV 5 ms, ln HRV 0.12, resting and sleeping HR 2.5 bpm, breathing 0.7 breaths/min in Recovery and 1.0 in the health monitor), so a very steady person's tiny night-to-night changes do not turn into big Z-scores.
 
+The 60 days follow Quer et al. 2021. The 3 robust SDs, the 7 values and the floors are this app's own choice.
+
 **Z-scores** are `(today − baseline mean) / baseline SD`. HRV is compared in log space (ln RMSSD, the Plews and Buchheit method) because HRV is skewed; its "percent from baseline" uses the geometric mean `exp(mean(ln HRV))` so it always has the same sign as the Z-score.
 
-**Main overnight sleep** (`getPrimaryOvernightEpisode` in `dashboardHelpers.ts`). Sessions less than 2 hours apart are joined into one episode, so a night split by a long awakening counts once. The night's main sleep is the longest episode, however short; nothing is classed as a nap. Each night belongs to the date you woke up.
+**Main overnight sleep** (`getPrimaryOvernightEpisode` in `dashboardHelpers.ts`). Sessions up to 2 hours apart are joined into one episode, with 2 hours of gaps in all, so a night split by a long awakening counts once. A sleep under 90 minutes is not joined to one of 6 hours or more when they are over 1 hour apart, because that is a separate nap. The night's main sleep is the longest episode, however short; nothing is classed as a nap. Each night belongs to the date you woke up. These limits are this app's own choice.
 
 ## Max heart rate
 
@@ -41,6 +62,8 @@ All calculations live in `packages/core/src/analytics/`. They are pure functions
 1. A max heart rate you enter in Settings (120–230 bpm) always wins.
 2. Otherwise, the second-highest `maxHr` among workouts of at least 10 minutes in the 365 days up to the evaluated date, when it is higher than the age formula. A year is safe because max heart rate only falls about 0.7 bpm a year (Tanaka 2001), and it keeps two easy months from changing every score. The second-highest is used so one optical spike cannot set it. It may exceed the age formula by at most 25 bpm and never exceeds 220 bpm.
 3. Otherwise the Tanaka (2001) formula: `208 − 0.7 × age`.
+
+The formula is published. The 10 minutes, the 365 days, the second-highest value and the limits of 25 and 220 bpm are this app's own choice.
 
 Workouts after a date never change that date's max heart rate, so past days are not rewritten by later training.
 
@@ -52,7 +75,7 @@ For each date, the first available of:
 2. Resting heart rate from sleep (`calculateSleepRestingHr` in `sleepRestingHr.ts`): the lowest steady 15-minute stretch of sleeping heart rate. A 15-minute window slides across the night minute by minute; it needs at least 8 minutes with a reading, and its highest and lowest minute may differ by at most 8 bpm. The result is the mean of the qualifying window with the lowest mean, rounded to whole bpm, and only kept if it is within 30–130 bpm. It is computed after each sync and stored per sleep session.
 3. The night's duration-weighted average sleeping heart rate (main sleep only).
 
-Values outside 30–130 bpm are ignored everywhere.
+Values outside 30–130 bpm are ignored everywhere. The 15-minute stretch, its 8 readings and the 8 bpm are this app's own choice.
 
 The three run at different levels for the same person, so each value keeps its source. Recovery and the health monitor compare a night only with nights from its own source. Strain, stress, calories and fitness use all of them.
 
@@ -80,8 +103,10 @@ dTRIMP = minutes × weight × %HRR × a × exp(k × %HRR)
 | Female | 0.86 | 1.67 |
 | Other / not set | 0.75 | 1.80 |
 
+The values for men and women are the published ones. The row between them is this app's own choice, about halfway.
+
 - Only effort above 30 % HRR counts, with a weight of `0.12 + 0.88 × t²` where `t` goes from 0 at 30 % HRR to 1 at 40 %, and full weight above that. The 30 % floor and a lower weight below 40 % follow Google's Cardio Load paper (2025), which also scores wrist heart rate all day; 40 % is where moderate effort starts (ACSM). The 0.12 and the square are this app's own choice. Sitting usually stays under 30 % HRR, so a desk day adds little or nothing.
-- A sample covers the time since the previous one, up to 10 minutes. For gaps over 1 minute the midpoint heart rate is used, so one spike does not stretch across the whole gap. A gap over 15 minutes is treated as the band being off the wrist and only credits a single minute.
+- A sample covers the time since the previous one, up to 10 minutes. For gaps over 1 minute the midpoint heart rate is used, so one spike does not stretch across the whole gap. A gap over 15 minutes is treated as the band being off the wrist and only credits a single minute. The 10 and 15 minutes are this app's own choice.
 
 **Strain percent and index.** The day's TRIMP is compressed on a log scale:
 
@@ -108,7 +133,7 @@ without a sleep: carried = total so far
 running strain = strain %(carried + effort since)
 ```
 
-**How much a sleep clears.** `cleared = min(1, sleep / (0.9 × base need)) × quality`. Quality is 1 for a normal night. It drops by up to 0.3 when deep and REM are under half their target shares (16 % and 21 %, the same as in the sleep score), and by up to 0.2 when efficiency is under 85 % (all of it at 75 %). A full, normal night clears up to your ceiling, the load that scores 100 % for you, so every ordinary day is gone by morning. What is above that, as after a marathon, stays for the next night. Measurements in runners support the direction (Hynynen 2010: the night after a marathon looked far less recovered than after moderate exercise; Stanley 2013: hard sessions need more than a day). The size of one night is this app's own choice.
+**How much a sleep clears.** `cleared = min(1, sleep / (0.9 × base need)) × quality`, where 0.9 × base need is never taken as less than 3 hours. Quality is 1 for a normal night. It drops by up to 0.3 when deep and REM are under half their target shares (16 % and 21 %, the same as in the sleep score), and by up to 0.2 when efficiency is under 85 % (all of it at 75 %). A full, normal night clears up to your ceiling, the load that scores 100 % for you, so every ordinary day is gone by morning. What is above that, as after a marathon, stays for the next night. Measurements in runners support the direction (Hynynen 2010: the night after a marathon looked far less recovered than after moderate exercise; Stanley 2013: hard sessions need more than a day). The size of one night is this app's own choice.
 
 **When there was no sleep.** The total is carried only if the band was on. The app looks at heart rate from 18:00 the evening before (or your last wake-up, if later) until noon:
 
@@ -119,7 +144,7 @@ running strain = strain %(carried + effort since)
 | 3 hours or more within 5 bpm of your usual sleeping heart rate | Probably a sleep that did not sync: nothing is carried |
 | Today, no readings for 3 hours or more and less than 24 hours awake | Not synced yet: nothing is carried |
 
-- Your usual sleeping heart rate is the median of up to 7 recent nights. Without one, nothing is carried.
+- Your usual sleeping heart rate is the median of up to 7 nights in the last 14 days. Without one, nothing is carried.
 - Each date is worked out from the 7 days before it, so Today and Trends show the same value.
 - A past day runs until bed, so effort after midnight stays with the day before.
 
@@ -180,7 +205,7 @@ Circular SDs treat 23:50 and 00:10 as 20 minutes apart. Each night is read in th
 
 ### Other sleep values
 
-- **Breathing rate** (`checkBreathRate` in `breathing.ts`): compared with your own usual once 7 earlier nights have one; "watch" and "high" use the same limits as the [health monitor](#health-monitor). Under 10 breaths/min is "low" when it is also at least 1.5 under your usual. Until 7 nights, 10, 20 and 21 are the limits for everyone.
+- **Breathing rate** (`checkBreathRate` in `breathing.ts`): compared with your own usual once 7 earlier nights have one; "watch" and "high" use the same limits as the [health monitor](#health-monitor). Under 10 breaths/min is "low" when it is also at least 1.5 under your usual. Until 7 nights, 10, 20 and 21 are the limits for everyone. A breath quality score from the band under 70 also shows as "watch" (app's own choice).
 - **Overnight heart-rate low point** (`calculateOvernightHrDip`): where the night's lowest 15-minute heart rate falls, as a share of the night. Shown as a plain fact and in no score.
 
 ## Recovery
@@ -233,6 +258,20 @@ Used when there is no HRV tonight and none in the baseline, for example on a Xia
 - **What was learned from your answers**: up to 8 points either way, off until it has proved itself (see [Learning from your answers](#learning-from-your-answers)).
 - **Zone**: 67 or more is green, 34–66 yellow, below 34 red. The cut-offs split the scale in thirds and are this app's own choice.
 - **Calibrating**: until one baseline has 7 nights there is nothing to compare with, so there is no score and Recovery reads "calibrating". The same goes for a later night whose heart readings have nothing to be compared with; the sleep score never stands in for them. The label stays until the baselines in use have 14 nights (this app's own choice).
+- **A band that has never given heart data in sleep**: Recovery is the sleep score alone, less the points for SpO2 and lost sleep.
+
+### 7-day HRV status
+
+`calculateHrvStatus` in `recovery.ts`, shown in Trends. It is not part of Recovery. It compares the average ln HRV of the last 7 nights with the 60 nights before, in SDs (never less than 0.12):
+
+| Status | 7-night average |
+| --- | --- |
+| Low | more than 1.0 SD under your usual |
+| Slightly low | 0.5 to 1.0 SD under |
+| Balanced | from 0.5 SD under to 1.0 SD over |
+| Elevated | more than 1.0 SD over |
+
+It needs 3 nights in the last 7 and 14 in the 60 before. A 7-day average of ln HRV, with half an SD as the smallest change worth noticing, is the method of Plews, Laursen and Buchheit. The other two limits and the night counts are this app's own choice.
 
 ### Usual SpO2
 
@@ -271,7 +310,7 @@ What that gives with an 8-hour base need:
 | Pattern | Points off Recovery |
 | --- | --- |
 | One night of 5 h, or one of 4 h | 1, or 6 (the sleep score drops as well) |
-| 45 hours awake, then 9 h of sleep | 9, then 4 the next morning |
+| 45 hours awake, then two nights of 9 h | 9, then 4 |
 | Sleeping 10 h every other day | 12 after 4 days, 19 after 6, 34 after 14, 40 after 28: it falls, then levels out |
 | Sleeping 8 h every other day | 22 after 4 days, 40 after 8, then the 45 limit |
 | 7 h every night | 2 after a week, 7 after two, 9 after four |
@@ -359,13 +398,14 @@ Neighbouring bins are lightly smoothed with weights 0.2, 0.6 and 0.2, never acro
 
 **What it can and cannot say.** The score shows how high heart rate runs while you are not exercising. Coffee, heat, illness, standing and excitement raise it as well. In 730 students a watch's stress score hardly followed how stressed they said they were (Siepe and Fried 2025), and in 657 workers HRV from a watch explained about 1 % of it (PMC9389384). Every number in the formula is this app's own choice, and two people's scores cannot be compared.
 
-**Stress and next-night HRV** (`calculateStressHrvCorrelation`): days split at a stress of 45, or at your own median when too few fall on one side. It needs 21 days with an HRV reading the night after and 7 on each side, and says "lower" or "higher" only when the gap in mean ln HRV is more than 2 standard errors. Otherwise it says there is no clear difference. The 7 is this app's own choice; the 21 matches the habit journal.
+**Stress and next-night HRV** (`calculateStressHrvCorrelation`): days split at a stress of 45, or at your own median when too few fall on one side. It needs 21 days with an HRV reading the night after, 7 on each side, and average stress at least 6 points apart between the two sides. It says "lower" or "higher" only when the gap in mean ln HRV is more than 2 standard errors. Otherwise it says there is no clear difference. The 7 and the 6 points are this app's own choice; the 21 matches the habit journal.
 
 ## Energy (calories)
 
 `calculateBmrKcal`, `keytelKcalPerMin`, `calculateHrEnergy` and `totalBurnKcal` in `energy.ts`.
 
 - **Resting burn (BMR)**: Mifflin–St Jeor (1990), from height, weight, age and sex.
+- **Where active burn comes from**: heart rate, when your weight is set and there are at least 2 hours of readings while awake. With 30 minutes to 2 hours, heart rate is used only if it gives at least as much as the band's own calories. Otherwise the band's own calories are shown. These limits are this app's own choice.
 - **Active burn**: above the flex heart rate, Keytel et al. (2005) equation 2, which uses heart rate, weight, age and VO2 max. When no VO2 max has been calibrated, or only a rough one from walks under 30, the FRIEND median for your age and sex is used (see [Cardio fitness](#cardio-fitness-vo2-max-and-fitness-age)). The equation comes from people aged 18 to 45 who exercise regularly, so it is less certain for others.
 - **Flex heart rate**: `max(95, resting HR + 30 % HRR)`, with a 12 bpm ramp-in so the switch is smooth. The flex heart rate method is published (Spurr et al. 1988; Ceesay et al. 1989), but there each person's value is measured in a laboratory. The 95, the 30 % and the 12 are this app's own choices.
 - **Checked against steps.** Heart rate alone overestimates, because a long shift, stress, caffeine or lack of sleep raise it without exercise. As in the branched model of Brage et al. (2004), minutes above the flex heart rate use heart rate in full when you are both walking (30–60 steps a minute, ramped) and above about 50 % HRR (ramped from 40 to 60 %), half when only one is true, and movement alone when neither is. Movement is the energy of the steps, plus 1 MET for being on your feet when there are 50 or more steps in the quarter hour around it (the 2024 Compendium of Physical Activities gives 1.8 METs for light standing work and 2 for very slow walking). The step limits are this app's own choice.
@@ -393,6 +433,8 @@ Neighbouring bins are lightly smoothed with weights 0.2, 0.6 and 0.2, never acro
 | Productive | ACWR 1.0 or more |
 | Maintaining | Otherwise |
 
+The app shows overreaching as "Rising fast". Polar uses about the same limits (0.8, 1.0 and 1.3). The 1.35, the TRIMP limits, the 8 in the ratio and the day counts are this app's own choice. The ratio says how fast your load is changing. It does not predict injuries: a review of that idea concluded it should be dropped (Impellizzeri et al. 2020, PMC7534938).
+
 **Weekly cardio minutes** (see [Strain and heart-rate zones](#strain-and-heart-rate-zones)) in the last 7 days are compared with the WHO goal for adults of 150 moderate-equivalent minutes.
 
 **Strain target** (percent range for today, compared with the running strain):
@@ -405,16 +447,18 @@ Neighbouring bins are lightly smoothed with weights 0.2, 0.6 and 0.2, never acro
 | Red | 0–25 % |
 | Not scored yet | 35–55 % |
 
+These ranges and the adjustments below are this app's own choice, except where a study is named.
+
 Adjustments:
 
 - A health-monitor alert caps the target at 0–25 %.
-- Overreaching lowers both ends by 10 points (the top never goes below 15 %).
+- Overreaching lowers both ends by 10 points (the top never goes below 15 %). A red day already has the lowest range and stays as it is.
 - Undertraining on a green day is marked as a boost.
 - Lost sleep scales the whole range by the estimated exercise capacity: `100 − 0.3 × (hours awake − 16) − 30 × excess`, never below 85 %. The 0.3 % per hour is from Craven et al. 2022; the 30 and the 85 % limit are this app's own sizing (see [Lost sleep](#lost-sleep)).
 
 ## Cardio fitness (VO2 max and fitness age)
 
-`evaluateWorkoutVo2Detailed` and `calculateCardioFitness` in `fitness.ts`. Only real outdoor workouts count; there is no estimate from resting heart rate alone.
+`evaluateWorkoutVo2Detailed` and `calculateCardioFitness` in `fitness.ts`. Only real outdoor workouts from the last 60 days count; there is no estimate from resting heart rate alone.
 
 **Runs.** Qualifying runs:
 
@@ -438,9 +482,11 @@ The 0.200 is the ACSM running equation, used at every speed. Published energy co
 - **Forgotten stop**: heart-rate zones covering less than 65 % of a run, or 35 % of a walk.
 - **Elevation glitches**: elevation readings that are impossible are ignored rather than counted.
 
+The limits for a qualifying run or walk, these guards and the smoothing below are this app's own choice.
+
 **Smoothing.** The latest 10 estimates are combined in date order with a clamped exponential average: `α = 0.3`, each step limited to ±2.5 mL/kg/min. The first two are averaged to start.
 
-A result under 12 mL/kg/min is raised to 12 (app's own choice).
+A walk also needs your weight. A result under 12 mL/kg/min is raised to 12, and one above 78 for a run or 62 for a walk is lowered to that (app's own choice).
 
 **Fitness age.** The age at which the median VO2 max for your sex equals yours, from `min(20, age)` to `max(84.5, age)`, rounded. People under 20 are compared with age 20 and people over 84.5 with age 84.5, and the distance from there is added to their real age (app's own choice, so that nobody's fitness age jumps at the edge of the reference table).
 
@@ -487,7 +533,7 @@ SpO2 needs 14 earlier nights before it is compared with your usual level. A nigh
 - Resting HR and HRV both at alert.
 - SpO2 at alert.
 - Any two alerts.
-- Resting HR Z ≥ 2.5 together with two flagged signals.
+- Resting HR Z ≥ 2.5 and at least one other signal off.
 
 **Status: watch.**
 
@@ -500,9 +546,9 @@ SpO2 needs 14 earlier nights before it is compared with your usual level. A nigh
 
 ## Travel and jet lag
 
-`calculateTravelStatus` in `travel.ts`. Travel is detected when the recorded UTC offset shifts by 3 hours or more from a time zone held for at least 2 days, so 1-hour DST changes and short hops are ignored.
+`calculateTravelStatus` in `travel.ts`. Travel is detected when the recorded UTC offset shifts by 3 hours or more from a time zone held for at least 2 days, so 1-hour DST changes and short hops are ignored. Both limits are this app's own choice.
 
-The adaptation window is one day per hour eastward and `ceil(hours / 1.5)` days westward, each clamped to 2–10 days. The body clock shifts by about 57 minutes a day after flying east and 92 after flying west (PMC2829880); the CDC gives 1 and 1.5 hours. The 10-day limit is this app's own choice. During it, Recovery and the health monitor soften negative signals as described above.
+The adaptation window is one day per hour eastward and `ceil(hours / 1.5)` days westward, each clamped to 2–10 days. The body clock shifts by about 57 minutes a day after flying east and 92 after flying west (PMC2829880); the CDC gives 1 and 1.5 hours. The 10-day limit is this app's own choice. During it, Recovery and the health monitor soften negative signals as described above. No study was found for the 0.65 used in Recovery; it is this app's own choice.
 
 ## Coaching features
 
@@ -514,6 +560,8 @@ The adaptation window is one day per hour eastward and `ceil(hours / 1.5)` days 
 - **What is skipped**: time during sleep or a logged workout.
 - **Labels**: running from 135 steps/min on average, walking from 60, otherwise cardio such as cycling or the gym.
 - **Band-confirmed**: when the band rated at least half the minutes as active.
+
+All of these numbers are this app's own choice.
 
 ### Bedtime planner
 
@@ -545,7 +593,7 @@ bedtime = wake time − time in bed, rounded to 5 minutes
 dead band = max(fixed value, 0.5 × SD of your own values in the 30 days before)
 ```
 
-Your own spread is used once there are 7 values, and the fixed value alone before that. Fixed values: Recovery 2, HRV 1 ms, resting HR 1 bpm, sleep 10 minutes, SpO2 0.5, steps 300, active burn 30 kcal, strain 3, stress 2. All of these, the half and the 7 are this app's own choices. As a guide to size, resting HR varied by about 3 bpm within a person in a study of 92,457 adults with a wearable (PMC7001906).
+Your own spread is used once there are 7 values, and the fixed value alone before that. Fixed values: Recovery 2, HRV 1 ms, resting HR 1 bpm, sleep 10 minutes, SpO2 0.5, steps 300, active burn 30 kcal, strain 3, stress 2. All of these, the half and the 7 are this app's own choices. As a guide to size, resting HR varied by about 3 bpm within a person in a study of 92,457 adults with a wearable (PMC7001906). While today is still running, steps, active burn and strain below the average are not marked as worse.
 
 ### Habit journal
 
@@ -572,6 +620,8 @@ It shows an association in your own data, not proof of cause.
 | Cardio | 150 minutes | Cardio minutes: moderate once, vigorous twice |
 | Average strain | 35 % | Average over finished days on which the band was worn (see [Strain and heart-rate zones](#strain-and-heart-rate-zones)) |
 | Bedtime spread | 30 minutes | Circular SD of bedtimes over the last 7 nights, needs 3 |
+
+The 150 minutes are the WHO goal. 30 minutes is the limit for consistent sleep under [Sleep regularity](#sleep-regularity-0100). The 35 % is this app's own choice.
 
 The bedtime spread always uses the latest 7 nights with a main sleep (3 hours or more, see [Sleep regularity](#sleep-regularity-0100)), whichever week they fall in, so it does not restart on Monday. Other nights are passed over, looking back at most 14 days. The card says how many nights it used. A finished week counts back from its Sunday.
 
@@ -618,7 +668,7 @@ Steps and cardio follow straight lines between the points and stay flat outside 
 
 ## Data quality rules
 
-These ranges are applied everywhere a value is read. Anything outside is treated as a sensor artifact and ignored.
+These ranges are applied everywhere a value is read. Anything outside is treated as a sensor artifact and ignored. The ranges are this app's own choice.
 
 | Value | Accepted range |
 | --- | --- |
@@ -629,6 +679,6 @@ These ranges are applied everywhere a value is read. Anything outside is treated
 | SpO2 | 70–100 % |
 | Main overnight sleep | any length; 3 hours or more to count toward usual bedtimes, wake times and time awake |
 | Band off the wrist | a heart-rate gap over 15 minutes |
-| Worn day, for load and average strain | 10 hours of heart rate, or a load as high as usual |
+| Worn day, for load and average strain | 10 hours of heart rate, or at least half your usual load (and 15 TRIMP or more) |
 
-**Nothing new from the band.** After a successful sync, the app compares the sync time with the newest heart-rate reading or end of sleep. If that is 6 hours old or more, a banner says since when and asks the user to open Mi Fitness, because a band that was worn but not synced looks the same as one that was off. No value is estimated for the gap. Dismissing it covers that gap for the rest of the day. It is not shown when the band has recorded nothing in the loaded days.
+**Nothing new from the band.** After a successful sync, the app compares the sync time with the newest heart-rate reading or end of sleep. If that is 6 hours old or more, a banner says since when and asks the user to open Mi Fitness, because a band that was worn but not synced looks the same as one that was off. The 6 hours are this app's own choice. No value is estimated for the gap. Dismissing it covers that gap for the rest of the day. It is not shown when the band has recorded nothing in the loaded days.

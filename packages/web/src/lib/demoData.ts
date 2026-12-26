@@ -47,11 +47,18 @@ interface DemoMemberState {
   rhrMean: number;
   /** Habit journal entries, seeded on first use. */
   habitLog?: Map<string, Record<string, boolean>>;
+  /** Answers to "How do you feel?" (1–5), seeded with the first reader. */
   sleepRatings?: Map<string, number>;
   tunings?: RecoveryTuningRow[];
 }
 
 const HISTORY_DAYS = 95; // Enough for 60D Trends + 60D rolling baseline lookback
+/** Days before today that can hold an answer. Today is left to answer. */
+const ANSWERED_DAYS = 42;
+/** Share of those days with an answer: nobody answers every morning. */
+const ANSWER_SHARE = 0.85;
+/** Steps a minute while the demo person walks around. */
+const WALKING_CADENCE = 100;
 const INITIAL_NOW_SEC = Math.floor(Date.now() / 1000);
 
 function detectDemoTimeZone(): string {
@@ -80,6 +87,13 @@ function localTzOffsetMinForDate(isoDate: string): number {
 function seededUnit(seed: number): number {
   const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
   return x - Math.floor(x);
+}
+
+/** An answer from 1 to 5, or null on a day without one. */
+function demoAnswer(value: number, seed: number): number | null {
+  if (seededUnit(seed) > ANSWER_SHARE) return null;
+  const noise = (seededUnit(seed + 7) - 0.5) * 1.6;
+  return Math.min(5, Math.max(1, Math.round(value + noise)));
 }
 
 function buildSleepStages(
@@ -136,6 +150,7 @@ class DemoPulseDataReader implements PulseDataReader {
   private readonly stressByDate = new Map<string, StressSample[]>();
   private readonly stepsByDate = new Map<string, number>();
   private readonly hourlyStepsByDate = new Map<string, Array<{ ts: number; steps: number }>>();
+  private readonly minuteStepsByDate = new Map<string, Array<{ ts: number; steps: number }>>();
   private readonly caloriesByDate = new Map<string, number>();
   private readonly workouts: StoredWorkoutRow[] = [];
 
@@ -148,6 +163,7 @@ class DemoPulseDataReader implements PulseDataReader {
 
   private populate(): void {
     const { seedOffset, hrvMean, rhrMean, user } = this.member;
+    const sleepRatings = new Map<string, number>();
     const isAlex = user.id === 'demo-alex';
     const basePace = isAlex ? 320 : 358; // ~5:20/km (Alex) vs ~5:58/km (Jamie)
     // Compute a single DST-invariant local offset from anchorDate so pre-trip origin days sit
@@ -187,14 +203,16 @@ class DemoPulseDataReader implements PulseDataReader {
       // Sleep session (bedtime ~23:10 +/- 25m, duration ~7.2-8.2h, latency 9-18m)
       const bedtimeJitterMin = Math.round((u2 - 0.5) * 40);
       const sleepStart = dayStart - 50 * 60 + bedtimeJitterMin * 60;
+      // `durationMin` is minutes asleep, as the band reports it; time awake in between comes on top.
       const durationMin = isAlertDay
         ? 375
         : Math.round(435 + (u1 - 0.45) * 80);
-      const sleepEnd = sleepStart + durationMin * 60;
+      const awakeMin = Math.round(10 + u2 * 12);
+      const windowMin = durationMin + awakeMin;
+      const sleepEnd = sleepStart + windowMin * 60;
       const deepMin = Math.round(durationMin * (0.21 + (u3 - 0.5) * 0.06));
       const remMin = Math.round(durationMin * (0.22 + (u1 - 0.5) * 0.05));
-      const awakeMin = Math.round(10 + u2 * 12);
-      const lightMin = Math.max(20, durationMin - deepMin - remMin - awakeMin);
+      const lightMin = Math.max(20, durationMin - deepMin - remMin);
       const latencyMin = 10 + Math.round(u3 * 8);
       const breathRate = isAlertDay
         ? 18.6
@@ -209,8 +227,8 @@ class DemoPulseDataReader implements PulseDataReader {
         lightMin,
         remMin,
         awakeMin,
-        efficiency: Math.min(98, Math.max(82, Math.round(((durationMin - awakeMin) / durationMin) * 100))),
-        stages: buildSleepStages(sleepStart, durationMin, deepMin, remMin, awakeMin),
+        efficiency: Math.min(98, Math.max(82, Math.round((durationMin / windowMin) * 100))),
+        stages: buildSleepStages(sleepStart, windowMin, deepMin, remMin, awakeMin),
         avgHrvMs: hrv,
         minHrvMs: Math.max(18, hrv - 14),
         maxHrvMs: hrv + 18,
@@ -222,6 +240,13 @@ class DemoPulseDataReader implements PulseDataReader {
         breathQuality: isAlertDay ? 72 : 91,
         tzOffsetMin,
       });
+
+      if (daysAgo >= 1 && daysAgo <= ANSWERED_DAYS) {
+        const slept = (durationMin - 440) / 35;
+        const body = (hrv - hrvMean) / 8 - (rhr - rhrMean) / 4;
+        const answer = demoAnswer(4.2 + body * 0.35 + slept * 0.4, seed + 401);
+        if (answer != null) sleepRatings.set(date, answer);
+      }
 
       // Add a realistic 30-min afternoon nap on today's demo day so the Sleep card showcases naps cleanly.
       if (daysAgo === 0) {
@@ -249,7 +274,7 @@ class DemoPulseDataReader implements PulseDataReader {
 
       // Workouts: today has a crisp outdoor run; 1 hilly trail run on daysAgo=4 so
       // cardioFitness.excludedHillyWorkoutsCount === 1; regular running/cycling/strength cadence.
-      let workoutWindow: { start: number; end: number; peakHr: number } | null = null;
+      let workoutWindow: { start: number; end: number; peakHr: number; cadence?: number } | null = null;
       const isFlatRunDay =
         daysAgo === 0 || (daysAgo > 0 && daysAgo !== 4 && !isAlertDay && daysAgo % 3 === 1);
       const isHillyTrailDay = daysAgo === 4;
@@ -264,7 +289,8 @@ class DemoPulseDataReader implements PulseDataReader {
         const avgHr = isHillyTrailDay ? 158 : Math.round(146 + (u2 - 0.5) * 8);
         const maxHr = avgHr + 16;
         const cal = Math.round((durationSec / 60) * (isAlex ? 10.8 : 8.9));
-        workoutWindow = { start: wStart, end: wEnd, peakHr: avgHr };
+        const cadence = 168 + Math.round(u3 * 6);
+        workoutWindow = { start: wStart, end: wEnd, peakHr: avgHr, cadence };
         this.workouts.push({
           startTime: wStart,
           endTime: wEnd,
@@ -280,8 +306,8 @@ class DemoPulseDataReader implements PulseDataReader {
           minHr: avgHr - 28,
           avgPaceSecPerKm: Math.round(durationSec / (distanceM / 1000)),
           maxSpeedKmh: Math.round((3600 / (basePace - 35)) * 10) / 10,
-          steps: Math.round((durationSec / 60) * 170),
-          avgCadence: 168 + Math.round(u3 * 6),
+          steps: Math.round((durationSec / 60) * cadence),
+          avgCadence: cadence,
           zonesSec: {
             warmup: Math.round(durationSec * 0.08),
             fatBurn: Math.round(durationSec * 0.16),
@@ -433,26 +459,39 @@ class DemoPulseDataReader implements PulseDataReader {
       }
       this.stressByDate.set(date, stressSamples);
 
-      // Hourly steps + total steps & device calories
+      // Steps by the minute: short walks through the day and the run itself. Hours and the day add up.
+      const minuteSteps: Array<{ ts: number; steps: number }> = [];
       const hourlySteps: Array<{ ts: number; steps: number }> = [];
       let totalSteps = 0;
       for (let h = 7; h <= 22; h++) {
-        const ts = dayStart + h * 3600;
-        const isWorkoutHour = workoutWindow && ts >= workoutWindow.start - 1800 && ts <= workoutWindow.end;
-        const baseHour = isWorkoutHour
-          ? 2400
-          : h === 8 || h === 12 || h === 18
-            ? 850
-            : 320;
-        const s = Math.max(40, Math.round(baseHour * (0.75 + seededUnit(ts + seed) * 0.55)));
-        hourlySteps.push({ ts, steps: s });
-        totalSteps += s;
+        const hourStart = dayStart + h * 3600;
+        const baseHour = h === 8 || h === 12 || h === 18 ? 850 : 320;
+        const variation = seededUnit(hourStart + seed);
+        let walkLeft = Math.max(40, Math.round(baseHour * (0.75 + variation * 0.55)));
+        const walkFrom = hourStart + Math.floor(variation * 20) * 60;
+        let hourTotal = 0;
+        for (let ts = hourStart; ts < hourStart + 3600; ts += 60) {
+          const asleep =
+            ts < sleepEnd || (napStart != null && napEnd != null && ts >= napStart && ts < napEnd);
+          const inWorkout = workoutWindow != null && ts >= workoutWindow.start && ts < workoutWindow.end;
+          let steps = 0;
+          if (inWorkout) steps = workoutWindow?.cadence ?? 0;
+          else if (!asleep && ts >= walkFrom) steps = Math.min(walkLeft, WALKING_CADENCE);
+          if (steps === 0) continue;
+          if (!inWorkout) walkLeft -= steps;
+          minuteSteps.push({ ts, steps });
+          hourTotal += steps;
+        }
+        hourlySteps.push({ ts: hourStart, steps: hourTotal });
+        totalSteps += hourTotal;
       }
+      this.minuteStepsByDate.set(date, minuteSteps);
       this.hourlyStepsByDate.set(date, hourlySteps);
       this.stepsByDate.set(date, totalSteps);
       this.caloriesByDate.set(date, Math.round(totalSteps * 0.042 + (workoutWindow ? 320 : 120)));
     }
 
+    this.member.sleepRatings ??= sleepRatings;
     this.spo2Samples.sort((a, b) => a.timestamp - b.timestamp);
     this.workouts.sort((a, b) => b.startTime - a.startTime);
   }
@@ -511,6 +550,15 @@ class DemoPulseDataReader implements PulseDataReader {
   ): Map<string, Array<{ ts: number; steps: number }>> {
     const out = new Map<string, Array<{ ts: number; steps: number }>>();
     for (const [d, v] of this.hourlyStepsByDate) if (d >= startDate && d <= endDate) out.set(d, v);
+    return out;
+  }
+
+  getMinuteStepsByDateRange(
+    startDate: string,
+    endDate: string,
+  ): Map<string, Array<{ ts: number; steps: number }>> {
+    const out = new Map<string, Array<{ ts: number; steps: number }>>();
+    for (const [d, v] of this.minuteStepsByDate) if (d >= startDate && d <= endDate) out.set(d, v);
     return out;
   }
 
