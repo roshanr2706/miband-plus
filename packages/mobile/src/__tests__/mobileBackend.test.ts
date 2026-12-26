@@ -327,7 +327,7 @@ describe('Standalone Mobile Backend Adapter (Zero-Server E2E)', () => {
     expect(today.steps).toBe(6400);
     expect(today.activeCalories).toBe(480);
     expect(today.bmrCalories).toBeGreaterThan(1500);
-    expect(today.totalCalories).toBe((today.bmrCalories ?? 0) + 480);
+    expect(today.totalCalories).toBe(Math.round(((today.bmrCalories ?? 0) + 480) / 0.9));
     expect(today.workouts).toHaveLength(1);
     expect(today.workouts[0].elevationGainM).toBe(42.5);
     expect(today.workouts[0].elevationLossM).toBe(41);

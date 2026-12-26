@@ -282,9 +282,9 @@ export const zhTW = {
   methodWalkingCalibrated: '戶外快走校正',
   cardioFitnessUncalibratedTitle: '完成戶外有氧運動以解鎖推估',
   cardioFitnessCalibrating:
-    '尚無合格的戶外有氧紀錄。佩戴手環完成一次 15 分鐘以上平地戶外跑步（≥ 1.5 km）或戶外快走（≥ 1.6 km、時速 ≥ 5 km/h，需於「設定」填寫體重）後，即可推算 VO₂ max 與體能年齡。',
+    '尚無合格的戶外有氧紀錄。佩戴手環完成一次 15 分鐘以上平地戶外跑步（≥ 1.5 km）或戶外快走（≥ 1.6 km、時速 ≥ 5 km/h，需年滿 30 歲並於「設定」填寫體重）後，即可推算 VO₂ max 與體能年齡。',
   tipCardioFitness:
-    '依近 60 天真實戶外有氧運動推算並採近因加權 EWMA 平滑：有戶外跑步（≥15 分、≥1.5 km）採 ACSM 跑步公式（慢於 7\'30"/km 慢跑區間套用平滑經濟性補償）；否則改採戶外快走（≥15 分、≥1.6 km、時速 ≥5 km/h，需先於設定填寫體重）Rockport 公式，自動排除坡度起伏與忘記停錶等異常紀錄，再依同齡常模換算體能年齡。',
+    '依近 60 天真實戶外有氧運動推算並採近因加權 EWMA 平滑：有戶外跑步（≥15 分、≥1.5 km）採 ACSM 跑步公式；否則改採戶外快走（≥15 分、≥1.6 km、時速 ≥5 km/h，需年滿 30 歲並先於設定填寫體重）Rockport 公式，自動排除坡度起伏與忘記停錶等異常紀錄，再依同齡常模換算體能年齡。',
   detectedActivitiesTitle: '自動記錄',
   detectedCadence: '每分鐘 {n} 步',
   detectedSaveFailed: '無法儲存，請再試一次。',
@@ -326,7 +326,7 @@ export const zhTW = {
   habitsSaved: '已儲存',
   habitsCancel: '取消',
   habitsSaveFailed: '無法儲存，請再試一次。',
-  habitsImpactTitle: '對隔天的影響',
+  habitsImpactTitle: '對隔天的影響（僅顯示比偶然波動更明確的）',
   habitsCollecting: '已記錄 {n}/{min} 天。滿 {min} 天後顯示影響。',
   habitsNotEnough: '有與沒有的天數都還不夠',
   habitsNoEffect: '無明顯影響',
@@ -455,7 +455,7 @@ export const zhTW = {
   dailyBurnTitle: '今日熱量消耗',
   setBodyMetricsHint: '設定身高體重以心率估算熱量',
   tipDailyBurn:
-    '活動消耗在填寫體重且清醒心率覆蓋 ≥ 2 小時時，依超過 30% 心率儲備門檻的心率與步行日常消耗（NEAT）估算；否則改採手環紀錄。基礎代謝（BMR）依身高體重估算，兩者相加為全日總消耗。',
+    '活動消耗在填寫體重且清醒心率覆蓋 ≥ 2 小時時，依超過 30% 心率儲備門檻的心率與步行日常消耗（NEAT）估算；否則改採手環紀錄。基礎代謝（BMR）依身高體重估算。總消耗為兩者相加，再加上約 10% 的消化食物消耗。',
   caloriesFromHr: '依心率估算',
   caloriesFromDevice: '手環紀錄',
   stepGoalLabel: '每日目標步數',
@@ -471,7 +471,7 @@ export const zhTW = {
   caloriesTrendTitle: '每日熱量消耗趨勢',
   avgDailyActiveLabel: '日均活動',
   estTotalShort: '估計總消耗',
-  tipCaloriesTrend: '顯示每日活動熱量消耗（有填體重且當日心率覆蓋 ≥ 2 小時時，採 Spurr Flex-HR／Keytel 心率模型搭配低心率步行 NEAT 估算；未填體重或配戴不足時採手環紀錄），虛線為區間平均值；點擊或滑過長條可看單日活動消耗與估計總消耗。',
+  tipCaloriesTrend: '顯示每日活動熱量消耗（有填體重且當日心率覆蓋 ≥ 2 小時時，採 Spurr Flex-HR／Keytel 心率模型搭配低心率步行 NEAT 估算；未填體重或配戴不足時採手環紀錄），虛線為區間平均值；點擊或滑過長條可看單日活動消耗與估計總消耗（總消耗含基礎代謝與約 10% 的消化食物消耗）。',
   standaloneSection: '本機儲存與維護',
   standaloneBadge: '本機 SQLite',
   standaloneStorageSummary: '健康紀錄存於手機本機 SQLite，憑證加密保存於系統 Keychain / Keystore。',
@@ -649,7 +649,7 @@ export const zhTW = {
   activityTitle: '活動與訓練',
   comparisonTitle: '今日 vs. 7 天 vs. 30 天',
   tipComparison:
-    '將今日指標與過去 7 天（D-7～D-1）及 30 天（D-30～D-1）個人均值對比（排除今日避免自我稀釋）。極小日常波動維持中性色；今日進行中的累積指標（步數、熱量、負荷）低於全日均值時不標紅字。',
+    '將今日指標與過去 7 天（D-7～D-1）及 30 天（D-30～D-1）個人均值對比（排除今日避免自我稀釋）。在你平日波動範圍內的變化維持中性色；今日進行中的累積指標（步數、熱量、負荷）低於全日均值時不標紅字。',
   comparisonColToday: '今日',
   comparisonCol7d: '7 天均',
   comparisonCol30d: '30 天均',

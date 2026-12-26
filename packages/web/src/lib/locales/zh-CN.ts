@@ -284,9 +284,9 @@ export const zhCN: CopyDict = {
   methodWalkingCalibrated: '户外快走校准',
   cardioFitnessUncalibratedTitle: '完成户外有氧运动以解锁估算',
   cardioFitnessCalibrating:
-    '暂无合格的户外有氧记录。佩戴手环完成一次 15 分钟以上平地户外跑步（≥ 1.5 km）或户外快走（≥ 1.6 km、时速 ≥ 5 km/h，需在「设置」填写体重）后，即可推算 VO₂ max 与体能年龄。',
+    '暂无合格的户外有氧记录。佩戴手环完成一次 15 分钟以上平地户外跑步（≥ 1.5 km）或户外快走（≥ 1.6 km、时速 ≥ 5 km/h，需年满 30 岁并在「设置」填写体重）后，即可推算 VO₂ max 与体能年龄。',
   tipCardioFitness:
-    '基于近 60 天真实户外有氧运动估算并采用近因加权 EWMA 平滑：有户外跑步（≥15 分钟、≥1.5 km）采用 ACSM 跑步公式（慢于 7\'30"/km 慢跑区间套用平滑经济性补偿）；否则采用户外快走（≥15 分钟、≥1.6 km、时速 ≥5 km/h，需先填写体重）Rockport 公式，自动排除坡度起伏与忘记停表等异常记录，再对照同龄常模换算体能年龄。',
+    '基于近 60 天真实户外有氧运动估算并采用近因加权 EWMA 平滑：有户外跑步（≥15 分钟、≥1.5 km）采用 ACSM 跑步公式；否则采用户外快走（≥15 分钟、≥1.6 km、时速 ≥5 km/h，需年满 30 岁并先填写体重）Rockport 公式，自动排除坡度起伏与忘记停表等异常记录，再对照同龄常模换算体能年龄。',
   detectedActivitiesTitle: '自动记录',
   detectedCadence: '每分钟 {n} 步',
   detectedSaveFailed: '无法保存，请重试。',
@@ -328,7 +328,7 @@ export const zhCN: CopyDict = {
   habitsSaved: '已保存',
   habitsCancel: '取消',
   habitsSaveFailed: '无法保存，请重试。',
-  habitsImpactTitle: '对第二天的影响',
+  habitsImpactTitle: '对第二天的影响（仅显示比偶然波动更明确的）',
   habitsCollecting: '已记录 {n}/{min} 天。满 {min} 天后显示影响。',
   habitsNotEnough: '有与没有的天数都还不够',
   habitsNoEffect: '无明显影响',
@@ -457,7 +457,7 @@ export const zhCN: CopyDict = {
   dailyBurnTitle: '今日热量消耗',
   setBodyMetricsHint: '填写身高体重以按心率估算热量',
   tipDailyBurn:
-    '活动消耗在填写体重且清醒心率覆盖 ≥ 2 小时时，按超过 30% 心率储备阈值的心率与步行日常消耗（NEAT）估算；否则改采手环记录。基础代谢（BMR）按身高体重估算，两者相加即为全日总消耗。',
+    '活动消耗在填写体重且清醒心率覆盖 ≥ 2 小时时，按超过 30% 心率储备阈值的心率与步行日常消耗（NEAT）估算；否则改采手环记录。基础代谢（BMR）按身高体重估算。总消耗为两者相加，再加上约 10% 的消化食物消耗。',
   caloriesFromHr: '按心率估算',
   caloriesFromDevice: '手环记录',
   stepGoalLabel: '每日目标步数',
@@ -473,7 +473,7 @@ export const zhCN: CopyDict = {
   caloriesTrendTitle: '每日热量消耗趋势',
   avgDailyActiveLabel: '日均活动',
   estTotalShort: '估算总消耗',
-  tipCaloriesTrend: '展示每日活动热量消耗（填写体重且当日心率覆盖 ≥ 2 小时时，按 Spurr Flex-HR / Keytel 心率模型搭配低心率步行 NEAT 估算；未填体重或佩戴不足时采用手环记录），虚线为区间均值；点击或悬停柱条可查看单日活动与总消耗。',
+  tipCaloriesTrend: '展示每日活动热量消耗（填写体重且当日心率覆盖 ≥ 2 小时时，按 Spurr Flex-HR / Keytel 心率模型搭配低心率步行 NEAT 估算；未填体重或佩戴不足时采用手环记录），虚线为区间均值；点击或悬停柱条可查看单日活动与总消耗（总消耗含基础代谢与约 10% 的消化食物消耗）。',
   standaloneSection: '本地存储与维护',
   standaloneBadge: '本地 SQLite',
   standaloneStorageSummary: '健康记录保存在手机本地 SQLite，登录凭证加密存储于系统 Keychain / Keystore。',
@@ -651,7 +651,7 @@ export const zhCN: CopyDict = {
   activityTitle: '活动与训练',
   comparisonTitle: '今日 vs. 7 天 vs. 30 天',
   tipComparison:
-    '将今日指标与过去 7 天（D-7～D-1）及 30 天（D-30～D-1）个人均值对比（排除今日避免自我稀释）。极小日常波动维持中性色；今日进行中的累积指标（步数、热量、负荷）低于全日均值时不标红字。',
+    '将今日指标与过去 7 天（D-7～D-1）及 30 天（D-30～D-1）个人均值对比（排除今日避免自我稀释）。在你平日波动范围内的变化维持中性色；今日进行中的累积指标（步数、热量、负荷）低于全日均值时不标红字。',
   comparisonColToday: '今日',
   comparisonCol7d: '7 天均',
   comparisonCol30d: '30 天均',

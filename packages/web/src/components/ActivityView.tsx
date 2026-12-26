@@ -412,13 +412,10 @@ export function ActivityView({
                       <span className="shrink-0 text-[11px] font-medium tabular-nums text-amber-600 dark:text-amber-400">
                         {t.avgDailyActiveLabel}{' '}
                         {formatNumber(trends!.avgActiveCalories as number)} kcal
-                        {Number.isFinite(trends?.bmrCalories) && (
+                        {Number.isFinite(trends?.avgTotalCalories) && (
                           <span className="ml-1.5 text-zinc-500 dark:text-zinc-400">
                             · {t.estTotalShort} ≈{' '}
-                            {formatNumber(
-                              (trends!.avgActiveCalories as number) +
-                              (trends!.bmrCalories as number),
-                            )}{' '}
+                            {formatNumber(trends!.avgTotalCalories as number)}{' '}
                             kcal
                           </span>
                         )}
@@ -429,7 +426,6 @@ export function ActivityView({
                     <CaloriesTrendChart
                       points={trends?.points ?? []}
                       avgActiveCalories={trends?.avgActiveCalories ?? null}
-                      bmrCalories={trends?.bmrCalories ?? null}
                       activeLabel={t.activeCaloriesLabel}
                       totalLabel={t.estTotalShort}
                     />

@@ -107,6 +107,7 @@ export interface DailyOverview {
   activeCalories: number;
   caloriesSource: CaloriesSource;
   bmrCalories: number | null;
+  /** Resting plus active burn plus about 10 % for digesting food (`totalBurnKcal`). */
   totalCalories: number | null;
   stepGoal: number;
   sleepStages: SleepStage[];
@@ -166,6 +167,8 @@ export interface TrendPoint {
   activeMinutes7d?: number | null;
   standHours?: number | null;
   activeCalories: number;
+  /** Same value as `DailyOverview.totalCalories` for this date. */
+  totalCalories?: number | null;
 }
 
 export interface TrendsResponse {
@@ -184,6 +187,8 @@ export interface TrendsResponse {
   cardioFitness: CardioFitnessResult;
   avgActiveCalories: number | null;
   bmrCalories: number | null;
+  /** Total burn for a day with `avgActiveCalories`; null without height and weight. */
+  avgTotalCalories?: number | null;
   avgStress: number | null;
   /** Active signal engine behind rendered stress points (`autonomic`, `device`, or `none`). */
   stressSource?: StressSource;

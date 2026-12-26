@@ -340,14 +340,15 @@ Neighbouring bins are lightly smoothed with weights 0.2, 0.6 and 0.2, never acro
 
 ## Energy (calories)
 
-`calculateBmrKcal`, `keytelKcalPerMin` and `calculateHrEnergy` in `energy.ts`.
+`calculateBmrKcal`, `keytelKcalPerMin`, `calculateHrEnergy` and `totalBurnKcal` in `energy.ts`.
 
 - **Resting burn (BMR)**: Mifflin–St Jeor (1990), from height, weight, age and sex.
-- **Active burn**: above the flex heart rate, Keytel et al. (2005) equation 2, which uses heart rate, weight, age and VO2 max. When no VO2 max has been calibrated, the FRIEND Registry median for your age and sex is used: male `54.4 − 0.38 × age`, female `45.8 − 0.34 × age`, other `50.1 − 0.36 × age`.
-- **Flex heart rate** (Spurr et al. 1988): `max(95, resting HR + 30 % HRR)`, with a 12 bpm ramp-in so the switch is smooth.
+- **Active burn**: above the flex heart rate, Keytel et al. (2005) equation 2, which uses heart rate, weight, age and VO2 max. When no VO2 max has been calibrated, the FRIEND median for your age and sex is used (see [Cardio fitness](#cardio-fitness-vo2-max-and-fitness-age)). The equation comes from people aged 18 to 45 who exercise regularly, so it is less certain for others.
+- **Flex heart rate**: `max(95, resting HR + 30 % HRR)`, with a 12 bpm ramp-in so the switch is smooth. The flex heart rate method is published (Spurr et al. 1988; Ceesay et al. 1989), but there each person's value is measured in a laboratory. The 95, the 30 % and the 12 are this app's own choices.
 - **Checked against steps.** Heart rate alone overestimates, because a long shift, stress, caffeine or lack of sleep raise it without exercise. As in the branched model of Brage et al. (2004), minutes above the flex heart rate use heart rate in full when you are both walking (30–60 steps a minute, ramped) and above about 50 % HRR (ramped from 40 to 60 %), half when only one is true, and movement alone when neither is. Movement is the energy of the steps, plus 1 MET for being on your feet when there are 50 or more steps in the quarter hour around it (the 2024 Compendium of Physical Activities gives 1.8 METs for light standing work and 2 for very slow walking). The step limits are this app's own choice.
 - **Logged workouts and activities you confirmed** always use heart rate in full. An unlogged ride has no steps, so confirm or log it to have it counted in full.
-- **Everyday walking below the flex heart rate**: credited from the remaining steps.
+- **Everyday walking below the flex heart rate**: credited from the remaining steps, at 0.032 kcal per step at 70 kg, scaled by weight (app's own choice, inside the range of published walking costs).
+- **Total burn**: `(resting + active) / 0.9`. Digesting food takes about 10 % of a day's energy, range 5 to 15 % (Westerterp 2004). Resting and active burn are shown without it.
 - **Time handling**: sleep time never counts as active, and gaps follow the same rules as strain.
 
 ## Training load and strain target
@@ -401,12 +402,12 @@ Adjustments:
 - Flat.
 
 ```
-VO2 max = 3.5 + (c × speed in m/min) / %HRR
+VO2 max = 3.5 + (0.200 × speed in m/min) / %HRR
 ```
 
-Here `c = 0.200` (the ACSM running equation) at 134 m/min or faster, rising linearly to 0.220 at 90 m/min, because slow jogging costs more oxygen per metre (Hall et al. 2004).
+The 0.200 is the ACSM running equation, used at every speed. Published energy costs for slow jogging (2024 Adult Compendium) sit slightly below it, not above.
 
-**Brisk walks.** Qualifying walks: 15 minutes or more, 1.6 km or more, 83–125 m/min, 30–85 % HRR, flat. They use the Kline et al. (1987) Rockport 1-mile walk test equation. Walks are only used when there are no qualifying runs.
+**Brisk walks.** Qualifying walks: 15 minutes or more, 1.6 km or more, 83–125 m/min, 30–85 % HRR, flat. They use the Kline et al. (1987) Rockport 1-mile walk test equation. Walks are only used when there are no qualifying runs, and only from age 30: the test was built on people of 30 to 69, and in college students it read 16 to 23 % too high. The paper uses the heart rate of the last quarter mile and the app the average of the whole walk, which reads slightly high (about 1 mL/kg/min).
 
 **Guards** that reject a workout:
 
@@ -416,7 +417,30 @@ Here `c = 0.200` (the ACSM running equation) at 134 m/min or faster, rising line
 
 **Smoothing.** The latest 10 estimates are combined in date order with a clamped exponential average: `α = 0.3`, each step limited to ±2.5 mL/kg/min. The first two are averaged to start.
 
-**Fitness age.** The age at which your VO2 max equals the FRIEND Registry median, clamped to `min(18, age)` – `max(80, age)`. The rating (poor to superior) uses the FRIEND percentile bands for your age and sex.
+A result under 12 mL/kg/min is raised to 12 (app's own choice).
+
+**Fitness age.** The age at which the median VO2 max for your sex equals yours, from `min(20, age)` to `max(84.5, age)`, rounded. People under 20 are compared with age 20 and people over 84.5 with age 84.5, and the distance from there is added to their real age (app's own choice, so that nobody's fitness age jumps at the edge of the reference table).
+
+**Reference values.** Treadmill percentiles from the FRIEND registry, 22,379 tests at ages 20 to 89 (Kaminsky et al. 2022), in mL/kg/min:
+
+| | 20s | 30s | 40s | 50s | 60s | 70s | 80s |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Men 20th | 35.2 | 29.8 | 26.7 | 22.2 | 18.5 | 15.9 | 14.8 |
+| Men 40th | 43.6 | 37.0 | 32.4 | 26.9 | 22.8 | 19.1 | 16.6 |
+| Men 50th | 46.5 | 39.7 | 35.3 | 29.2 | 24.6 | 20.6 | 17.6 |
+| Men 60th | 49.0 | 43.4 | 37.9 | 31.8 | 26.5 | 22.2 | 18.4 |
+| Men 80th | 54.5 | 50.0 | 45.2 | 38.3 | 32.0 | 25.9 | 21.4 |
+| Women 20th | 27.2 | 21.9 | 19.7 | 18.5 | 15.4 | 14.0 | 12.6 |
+| Women 40th | 34.0 | 26.4 | 23.9 | 21.5 | 18.3 | 16.2 | 14.7 |
+| Women 50th | 36.6 | 28.3 | 25.7 | 22.9 | 19.6 | 17.2 | 15.4 |
+| Women 60th | 39.0 | 31.0 | 27.7 | 24.6 | 20.9 | 18.3 | 16.0 |
+| Women 80th | 44.8 | 37.0 | 33.0 | 28.4 | 24.3 | 20.8 | 18.4 |
+
+These numbers are from secondary sources: two sites that print the same table and cite the paper, with a third that agrees on the median. The paper's own table was not available to check against. FRIEND is a registry of US laboratories.
+
+Each value sits at the middle of its decade (24.5, 34.5 and so on) with straight lines between. Below 24.5 the slope between the 20s and 30s continues down to age 20, then stays flat. Above 84.5 it is flat. "Other" is the mean of men and women.
+
+**Rating.** Poor below the 20th percentile, fair up to the 40th, good up to the 60th, excellent up to the 80th, superior above. The percentiles are data; the five labels are this app's own choice.
 
 ## Health monitor
 
@@ -485,12 +509,29 @@ bedtime = wake time − time in bed, rounded to 5 minutes
 - Awake for 20 hours or more.
 - A sleep score of 85 or more.
 
+### Today against your averages
+
+`computePeriodComparison` in `comparison.ts`. Compares a day with the averages of the 7 and the 30 days before it, never including the day itself. A change gets a colour only when it is larger than the dead band:
+
+```
+dead band = max(fixed value, 0.5 × SD of your own values in the 30 days before)
+```
+
+Your own spread is used once there are 7 values, and the fixed value alone before that. Fixed values: Recovery 2, HRV 1 ms, resting HR 1 bpm, sleep 10 minutes, SpO2 0.5, steps 300, active burn 30 kcal, strain 3, stress 2. All of these, the half and the 7 are this app's own choices. As a guide to size, resting HR varied by about 3 bpm within a person in a study of 92,457 adults with a wearable (PMC7001906).
+
 ### Habit journal
 
 `buildHabitsResponse` in `habits.ts`. Compares the morning after days with a habit to the morning after logged days without it: next-day resting HR, sleep score and recovery over the last 90 days.
 
 - **When it shows**: after 21 logged days, with at least 4 days on each side.
 - **Effect size**: Cohen's d. 0.2 or more is small, 0.5 or more moderate, 0.8 or more strong.
+- **Clearer than chance**: an effect is shown only when it passes a test. Otherwise the card says "no clear effect".
+  - Each habit and metric gets a two-sided t-test on `t = d × √(days with × days without / n × q)` with `max(2, n × q − 2)` degrees of freedom.
+  - `q = (1 − rY × rH) / (1 + rY × rH)` shrinks the sample when both the metric (`rY`) and the habit (`rH`) carry over from one day to the next. Each is the correlation over pairs of consecutive dates, held between 0 and 0.9, and 0 with fewer than 10 pairs.
+  - All comparisons on the card are then judged together with the Benjamini-Hochberg rule at 0.10, so about one shown effect in ten may be chance.
+  - No spread inside the groups means no claim.
+
+The t-test and the Benjamini-Hochberg rule are published methods. The one-line form of `q`, the 0.10, the minimum days and the 90 days are this app's own choices. Cohen's labels describe size only and are arbitrary cut-offs (Lakens 2013). With everyday effect sizes, expect "no clear effect" for the first month or two.
 
 It shows an association in your own data, not proof of cause.
 
@@ -521,17 +562,31 @@ The bedtime spread always uses the latest 7 nights with sleep, whichever week th
 `buildBodyAge` in `bodyAge.ts`. A weekly estimate for the last 8 weeks, shown as an estimate for motivation and not a medical measure.
 
 ```
-start = age + 0.5 × (fitness age − age)      (age when there is no fitness age)
-body age = start + sum of factors, factors clamped to ±8 years in total,
-           result clamped to [max(15, age − 12), age + 12]
+body age = age + clamp(V + R + S + A, −8, 8), never below min(15, age)
 ```
 
-| Factor | Years |
-| --- | --- |
-| Resting HR | (resting HR − 60) / 5, clamped to ±3 |
-| Sleep regularity | (70 − regularity) / 15, clamped to ±2 |
-| Steps | above 7000: −(steps − 7000) / 2000, at most −1.5; below 7000: (7000 − steps) / 2000, at most +2 |
-| Vigorous minutes per week, zones 2–5 (left out for a week with no heart rate) | 1 − minutes / 75, clamped to −2 – +1 |
+| Part | Years | Size taken from |
+| --- | --- | --- |
+| V, VO2 max | −0.33 × (VO2 max − median for age and sex), clamped to ±5; 0 when there is no VO2 max | Hazard ratio 0.89 per MET, pooled review (PMC11103301) |
+| R, resting HR | (resting HR − 65) × 0.086, clamped to −1.5 – +3 | Risk ratio 1.09 per 10 bpm (PMC4754196) |
+| S, sleep regularity | below 70: (70 − regularity) / 15, at most +3; above: −(regularity − 70) / 40 | Hazard ratios by fifth, 1 / 0.80 / 0.75 / 0.72 / 0.70 (PMC10782501) |
+| A, activity | mean of the steps and cardio years below; the one that is known when the other is missing | |
+| Steps a day | 3500: +5.5, 5800: +0.5, 7000: 0, 7800: −0.4, 10900: −1.9 | Hazard ratios 1 / 0.60 / 0.55 / 0.47 at 3,553 / 5,801 / 7,842 / 10,901 steps (PubMed 35247352) |
+| Cardio minutes a week (60 % HRR or more) | 0: +3.7, 37.5: +1.1, 75: 0, 150: −0.4 | Risk ratios 0.77 / 0.69 / 0.66 at 4.375 / 8.75 / 17.5 MET hours a week ([pooled analysis](https://ora.ox.ac.uk/objects/uuid:c40754db-0077-4fbc-9d17-4bc9a65a8d9b/files/rfx719p96m)) |
+
+Steps and cardio follow straight lines between the points and stay flat outside them.
+
+**From risk to years.** `years = 10 × ln(hazard ratio)`, because the yearly risk of dying rises by about 10 % per year of age (Spiegelhalter 2016). This holds from about 30 to 95, so the estimate is weaker for younger people.
+
+**What is this app's own choice**:
+
+- Adding effects from separate studies. They overlap, they are not proof of cause, and the sum is rough.
+- Counting steps and cardio as one factor, because they measure the same behaviour.
+- The neutral points of 70 for regularity, 7,000 steps and 75 minutes, all the limits, and the lowest body age of 15. The app's regularity score is not the index the study used, so only the size of the effect matches.
+- A resting HR of 65 is neutral, close to the mean of 65.5 bpm in 92,457 adults with a wearable (PMC7001906). Without a resting HR from the band the app uses one from sleep, which is lower, so those users get a bonus of under a year.
+- Low step counts partly reflect existing illness, so +5.5 is an upper bound.
+
+**Days needed.** Steps and cardio are each judged only in a week with at least 4 finished days of data (app's own choice), so a new user or a week with the band off is not read as inactive. Today's unfinished steps are left out of the average.
 
 ## Data quality rules
 

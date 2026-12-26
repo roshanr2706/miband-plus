@@ -1,4 +1,10 @@
 import { shiftIsoDate } from '../time/index.js';
+import { mean } from './stats.js';
+
+/** Earlier values needed before a person's own spread sets the dead band (app's own choice). */
+const PERSONAL_DEADBAND_MIN_VALUES = 7;
+/** Share of that spread (standard deviation) treated as an ordinary day (app's own choice). */
+const PERSONAL_DEADBAND_SD_SHARE = 0.5;
 
 export type ComparisonMetricKey =
   | 'recovery'
@@ -63,6 +69,7 @@ type Polarity = 'higher_better' | 'lower_better' | 'cumulative';
 interface MetricSpec {
   key: ComparisonMetricKey;
   polarity: Polarity;
+  /** Smallest change that gets a colour (app's own choice); see `personalDeadband`. */
   deadband: number;
   decimals: 0 | 1;
   geometric?: boolean;
@@ -196,10 +203,22 @@ function classifySentiment(
   return isTargetToday ? 'neutral' : 'negative';
 }
 
+/**
+ * Changes smaller than this stay neutral: half the standard deviation of the person's own values
+ * in the 30 days before, never less than the metric's fixed dead band.
+ */
+function personalDeadband(prior30d: number[], fixed: number): number {
+  if (prior30d.length < PERSONAL_DEADBAND_MIN_VALUES) return fixed;
+  const m = mean(prior30d)!;
+  const variance = prior30d.reduce((s, v) => s + (v - m) ** 2, 0) / (prior30d.length - 1);
+  return Math.max(fixed, PERSONAL_DEADBAND_SD_SHARE * Math.sqrt(variance));
+}
+
 function buildWindowStat(
   todayVal: number,
   priorValues: number[],
   spec: MetricSpec,
+  deadband: number,
   isTargetToday: boolean,
 ): ComparisonWindowStat {
   const rawAvg = averageValues(priorValues, spec.geometric);
@@ -208,7 +227,7 @@ function buildWindowStat(
   }
   const avg = roundTo(rawAvg, spec.decimals);
   const delta = roundTo(todayVal - avg, spec.decimals);
-  const sentiment = classifySentiment(delta, spec.polarity, spec.deadband, isTargetToday);
+  const sentiment = classifySentiment(delta, spec.polarity, deadband, isTargetToday);
   return {
     avg,
     delta,
@@ -281,11 +300,12 @@ export function computePeriodComparison(input: PeriodComparisonInput): PeriodCom
     }
 
     const todayValue = roundTo(rawToday, spec.decimals);
+    const deadband = personalDeadband(vals30d, spec.deadband);
     rows.push({
       key: spec.key,
       todayValue,
-      w7: buildWindowStat(todayValue, vals7d, spec, isTargetToday),
-      w30: buildWindowStat(todayValue, vals30d, spec, isTargetToday),
+      w7: buildWindowStat(todayValue, vals7d, spec, deadband, isTargetToday),
+      w30: buildWindowStat(todayValue, vals30d, spec, deadband, isTargetToday),
     });
   }
 

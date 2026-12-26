@@ -1,4 +1,5 @@
 import type { HeartRateSample } from '../domain/types.js';
+import { friendVo2, VO2_MAX_MIN_PLAUSIBLE } from './friendNorms.js';
 import { estimateMaxHr } from './strain.js';
 
 export interface EnergyProfile {
@@ -43,22 +44,23 @@ export function calculateBmrKcal(profile: EnergyProfile): number | null {
   return Math.round(base - 78);
 }
 
+/** Share of a day's energy used to digest food: about 10 %, range 5 to 15 % (Westerterp 2004). */
+const DIGESTION_SHARE = 0.1;
+
 /**
- * FRIEND Registry 50th-percentile linear age-sex VO2 max reference norm (mL/kg/min).
- * Used as a seamless, sex- and age-matched fallback inside Keytel (2005) Equation 2
- * whenever outdoor VO2 max calibration is not yet available, preventing the ~50% drop
- * between Keytel Eq1 (which implicitly assumes athletic VO2 ≈ 54) and Eq2 while also
- * guaranteeing a positive weight coefficient for both sexes.
+ * Total burn for a day, kcal: resting plus active burn, plus the share used for digesting food.
+ * Null when resting burn is unknown (no height or weight).
+ */
+export function totalBurnKcal(bmrKcal: number | null, activeKcal: number): number | null {
+  return bmrKcal == null ? null : Math.round((bmrKcal + activeKcal) / (1 - DIGESTION_SHARE));
+}
+
+/**
+ * Median VO2 max (mL/kg/min) for an age and sex from the FRIEND registry (`friendVo2`). Used in
+ * Keytel (2005) equation 2 when no VO2 max has been calibrated from outdoor workouts.
  */
 export function estimateFriendMedianVo2(age: number, sex: EnergyProfile['sex']): number {
-  const safeAge = Number.isFinite(age) ? Math.min(100, Math.max(12, age)) : 30;
-  const params =
-    sex === 'male'
-      ? { intercept: 54.4, slope: 0.38 }
-      : sex === 'female'
-        ? { intercept: 45.8, slope: 0.34 }
-        : { intercept: 50.1, slope: 0.36 };
-  return Math.max(15, Math.min(70, params.intercept - params.slope * safeAge));
+  return friendVo2(age, sex, 50);
 }
 
 /**
@@ -75,7 +77,7 @@ export function keytelKcalPerMin(
   vo2Max?: number | null,
 ): number {
   const effectiveVo2 =
-    vo2Max != null && Number.isFinite(vo2Max) && vo2Max >= 20 && vo2Max <= 85
+    vo2Max != null && Number.isFinite(vo2Max) && vo2Max >= VO2_MAX_MIN_PLAUSIBLE && vo2Max <= 85
       ? vo2Max
       : estimateFriendMedianVo2(age, sex);
   const male = -95.7735 + 0.634 * hr + 0.404 * effectiveVo2 + 0.394 * weightKg + 0.271 * age;

@@ -38,7 +38,7 @@ import {
   type TrendsSnapshot,
   type WorkoutSummary,
 } from './dashboardHelpers.js';
-import { calculateBmrKcal } from './energy.js';
+import { calculateBmrKcal, totalBurnKcal } from './energy.js';
 import { calculateCardioFitness } from './fitness.js';
 import { loadDayHrSummaries, loadDayHrSummariesAsync } from './hrSummary.js';
 import { createLoadHistory } from './loadHistory.js';
@@ -426,6 +426,8 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       ).kcal,
     };
   });
+  const bmrCalories = calculateBmrKcal(profile);
+  for (const p of allEvalPoints) p.totalCalories = totalBurnKcal(bmrCalories, p.activeCalories);
 
   const points = allEvalPoints.slice(-clampedDays);
   const periodComparison = computePeriodComparison({
@@ -487,7 +489,6 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
   const calVals = points.map((p) => p.activeCalories).filter((v) => v > 0);
   const avgActiveCalories =
     calVals.length > 0 ? Math.round(calVals.reduce((a, b) => a + b, 0) / calVals.length) : null;
-  const bmrCalories = calculateBmrKcal(profile);
 
   const stressVals = points.map((p) => p.stressAvg).filter((v): v is number => v != null);
   const avgStress =
@@ -522,6 +523,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     cardioFitness,
     avgActiveCalories,
     bmrCalories,
+    avgTotalCalories: avgActiveCalories != null ? totalBurnKcal(bmrCalories, avgActiveCalories) : null,
     avgStress,
     stressSource,
     stressHrvCorrelation,

@@ -39,7 +39,7 @@ import {
 import { planBedtime } from './bedtimePlanner.js';
 import { createCarryover } from './carryover.js';
 import { buildDailySummary } from './dailySummary.js';
-import { calculateBmrKcal } from './energy.js';
+import { calculateBmrKcal, totalBurnKcal } from './energy.js';
 import { calculateCardioFitness } from './fitness.js';
 import { calculateHealthMonitor } from './healthMonitor.js';
 import { loadDayHrSummaries, loadDayHrSummariesAsync } from './hrSummary.js';
@@ -337,7 +337,7 @@ export function computeDailyOverview(snapshot: DailySnapshot): DailyOverview {
     { minuteSteps: todayMinuteSteps, hourlySteps: todayHourlySteps, labels: activityLabels },
   );
   const bmrCalories = calculateBmrKcal(profile);
-  const totalCalories = bmrCalories != null ? bmrCalories + activeCalories : null;
+  const totalCalories = totalBurnKcal(bmrCalories, activeCalories);
 
   const todaySleepEnvelopes = extractSleepEnvelopeIntervalsForDate(effectiveDate, sleepByDate);
   const stressWorkouts = allRecentWorkouts.filter(

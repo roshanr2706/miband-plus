@@ -3,6 +3,7 @@ import { DEFAULT_HABITS, DEFAULT_USER_ID } from '../storage/types.js';
 import { shiftIsoDate } from '../time/index.js';
 import type { TrendPoint } from './dashboardHelpers.js';
 import { buildTrends, buildTrendsAsync } from './trends.js';
+import { benjaminiHochberg, compareGroupsPValue, groupDifference, type HabitDay } from './habitStats.js';
 import { mean } from './stats.js';
 
 /** Logged days needed before any impact is shown (about 3 weeks). */
@@ -13,6 +14,9 @@ export const HABIT_MIN_GROUP_DAYS = 4;
 export const HABIT_LOOKBACK_DAYS = 90;
 /** Journal days returned for display (most recent first in the UI). */
 export const HABIT_RECENT_LOG_DAYS = 14;
+
+/** Share of shown effects that may be false on average (Benjamini-Hochberg). App's own choice. */
+export const HABIT_FALSE_DISCOVERY_RATE = 0.1;
 
 export type HabitMetricKey = 'restingHrBpm' | 'sleepScore' | 'recoveryScore';
 export const HABIT_METRICS: readonly HabitMetricKey[] = ['restingHrBpm', 'sleepScore', 'recoveryScore'];
@@ -25,7 +29,10 @@ export interface HabitMetricImpact {
   withoutMean: number | null;
   withDays: number;
   withoutDays: number;
-  /** |delta| ÷ pooled SD (Cohen's d) bucketed; `none` below 0.2. */
+  /**
+   * |delta| ÷ pooled SD (Cohen's d) bucketed; `none` below 0.2 or when the difference is not
+   * clearer than chance.
+   */
   strength: 'none' | 'small' | 'moderate' | 'strong' | null;
   /** True when the change is in the bad direction (higher resting HR, lower sleep/recovery). */
   worse: boolean | null;
@@ -54,15 +61,13 @@ export function resolveHabits(profileHabits: HabitDefinition[] | undefined): Hab
   return profileHabits ?? DEFAULT_HABITS;
 }
 
-function variance(xs: number[], m: number): number {
-  return xs.length > 1 ? xs.reduce((a, x) => a + (x - m) ** 2, 0) / (xs.length - 1) : 0;
-}
-
 /**
  * Compares the morning after days with a habit to the morning after logged days without it:
  * next-day resting HR, sleep score (the night that followed) and recovery. Shown only after
- * `HABIT_MIN_LOGGED_DAYS` logged days and with `HABIT_MIN_GROUP_DAYS` on each side; this is an
- * association in the user's own data, not proof of cause.
+ * `HABIT_MIN_LOGGED_DAYS` logged days and with `HABIT_MIN_GROUP_DAYS` on each side, and only when
+ * it is clearer than chance: a t-test per comparison (`compareGroupsPValue`), then the
+ * false-discovery rule over every comparison on the card. This is an association in the user's
+ * own data, not proof of cause.
  */
 export function analyzeHabitImpact(
   habits: HabitDefinition[],
@@ -71,6 +76,8 @@ export function analyzeHabitImpact(
 ): { loggedDays: number; impact: HabitImpact[] } {
   const loggedDates = [...logByDate.keys()].sort();
   const loggedDays = loggedDates.length;
+  /** Every comparison with enough days, for the false-discovery rule after the loop. */
+  const tested: Array<{ metric: HabitMetricImpact; p: number }> = [];
   const impact = habits.map((habit): HabitImpact => {
     const withDates: string[] = [];
     const withoutDates: string[] = [];
@@ -84,16 +91,20 @@ export function analyzeHabitImpact(
       withDates.length >= HABIT_MIN_GROUP_DAYS &&
       withoutDates.length >= HABIT_MIN_GROUP_DAYS;
     const metrics = HABIT_METRICS.map((metric): HabitMetricImpact => {
-      const values = (dates: string[]) =>
-        dates
-          .map((d) => pointsByDate.get(shiftIsoDate(d, 1))?.[metric])
-          .filter((v): v is number => v != null && Number.isFinite(v));
-      const w = values(withDates);
-      const wo = values(withoutDates);
+      const daysFor = (dates: string[], done: boolean): HabitDay[] =>
+        dates.flatMap((date) => {
+          const value = pointsByDate.get(shiftIsoDate(date, 1))?.[metric];
+          return value != null && Number.isFinite(value) ? [{ date, done, value }] : [];
+        });
+      const daysW = daysFor(withDates, true);
+      const daysWo = daysFor(withoutDates, false);
+      const w = daysW.map((d) => d.value);
+      const wo = daysWo.map((d) => d.value);
       const mw = mean(w);
       const mwo = mean(wo);
+      const diff = groupDifference(w, wo);
       const enough = ready && w.length >= HABIT_MIN_GROUP_DAYS && wo.length >= HABIT_MIN_GROUP_DAYS;
-      if (!enough || mw == null || mwo == null) {
+      if (!enough || mw == null || mwo == null || !diff) {
         return {
           metric,
           delta: null,
@@ -105,14 +116,11 @@ export function analyzeHabitImpact(
           worse: null,
         };
       }
-      const delta = mw - mwo;
-      const pooled = Math.sqrt(
-        ((w.length - 1) * variance(w, mw) + (wo.length - 1) * variance(wo, mwo)) /
-          Math.max(1, w.length + wo.length - 2),
-      );
-      const d = pooled > 0 ? Math.abs(delta) / pooled : Math.abs(delta) > 0 ? Infinity : 0;
+      const { delta, pooledSd } = diff;
+      // No spread inside the groups leaves nothing to compare the difference with.
+      const d = pooledSd > 0 ? Math.abs(delta) / pooledSd : 0;
       const strength = d >= 0.8 ? 'strong' : d >= 0.5 ? 'moderate' : d >= 0.2 ? 'small' : 'none';
-      return {
+      const result: HabitMetricImpact = {
         metric,
         delta: Math.round(delta * 10) / 10,
         withMean: Math.round(mw * 10) / 10,
@@ -122,6 +130,8 @@ export function analyzeHabitImpact(
         strength,
         worse: strength === 'none' ? false : metric === 'restingHrBpm' ? delta > 0 : delta < 0,
       };
+      tested.push({ metric: result, p: compareGroupsPValue([...daysW, ...daysWo]) });
+      return result;
     });
     return {
       habit,
@@ -130,6 +140,12 @@ export function analyzeHabitImpact(
       daysWithout: withoutDates.length,
       metrics,
     };
+  });
+  const passes = benjaminiHochberg(tested.map((c) => c.p), HABIT_FALSE_DISCOVERY_RATE);
+  tested.forEach(({ metric }, i) => {
+    if (passes[i]) return;
+    metric.strength = 'none';
+    metric.worse = false;
   });
   return { loggedDays, impact };
 }

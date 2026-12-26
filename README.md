@@ -51,7 +51,7 @@ Everything in MiBand Pulse 0.2.7, plus:
 - **Detected activities.** Exercise you didn't log is found from heart rate and listed with your other activities. You can set its type, how hard it felt (1–10) and a note.
 - **Sleep.** Bedtime and wake-time consistency count toward the sleep score, and a bedtime planner suggests when to go to bed tonight.
 - **Habits and planning.**
-  - A habit journal shows how each habit affects the next day.
+  - A habit journal shows which habits go with a clear difference the next day.
   - A weekly plan ends with a Sunday recap.
   - Today opens with a plain-words summary.
 - **On your phone.**
@@ -73,12 +73,12 @@ Every metric is implemented in [`packages/core/src/analytics/`](packages/core/sr
 | **Cardiovascular Strain (`0–100%` / `0–21`)** | Sex-specific Banister exponential TRIMP with quadratic light-movement ramp, 15-min off-wrist protection, 5 HR zones & ambient hourly steps overlay, plus Xiaomi-rated active minutes (today & 7 days) and stand hours when the band reports them |
 | **Sleep Score, Depth & Jet-Lag Guard** | Bedtime/wake-up times with every sleep counted in full, however short, Borbély Process S dynamic need, Deep/REM/efficiency, latency, awakenings, regularity (20% of the score once 8+ recent nights exist; social jetlag), breathing rate & jet-lag protection, plus a bedtime planner (tonight's bedtime from sleep need, debt and your usual or chosen wake time) |
 | **Autonomic Daytime Stress & HRV Link** | Proprietary Whoop-style non-exercise 15-min `p25` floor-HR model vs. 60-day RHR/HRR with per-bin step compensation from minute-level steps (hourly totals as fallback), cross-midnight 45m workout EPOC (detected activities count as workouts) & unlogged-exercise filtering (switchable to Xiaomi native in Settings), plus Stress × Next-Day HRV correlation |
-| **Habit Journal** | Tick yesterday's habits each morning (alcohol, late meal, caffeine after 2 pm, screens in bed, or your own); after 21 logged days, next-day resting HR, sleep score and recovery are compared with and without each habit |
+| **Habit Journal** | Tick yesterday's habits each morning (alcohol, late meal, caffeine after 2 pm, screens in bed, or your own); after 21 logged days, next-day resting HR, sleep score and recovery are compared with and without each habit, and only effects clearer than chance are shown |
 | **Phone Notifications** | Optional, each off by default (Android/iOS app only): recovery ready after the morning sync, a daily question about how you feel, a reminder at tonight's planned bedtime, strain target reached, and warning signs from the health monitor; once a day each, sent on the phone with no server involved |
 | **Weekly Plan & Sunday Recap** | Editable Monday–Sunday targets for cardio minutes (default 150), average strain (35%) and bedtime consistency (±30 min); progress all week on Today and a recap on Sunday with average sleep and recovery |
 | **Plain-Words Daily Summary** | A short rule-based paragraph at the top of Today: recovery headline, up to two reasons (HRV or resting HR off baseline, short or good sleep) and one piece of advice from the strain target and health monitor; deterministic and fully offline |
 | **Android Home Screen Widget** | Today's recovery (zone-coloured), strain and sleep score on the home screen, refreshed after every sync; light/dark aware, labels in your app language, tap to open the app |
-| **Body Age (estimate)** | Weekly estimate on the Activity tab: starts between your age and fitness age, then adjusted for resting HR, sleep regularity, daily steps and weekly cardio minutes, with an 8-week trend and each factor's effect in years. Labelled as an estimate, not a medical measure |
+| **Body Age (estimate)** | Weekly estimate on the Activity tab: starts from your age, then adjusted for VO₂ max against the median for your age and sex, resting HR, sleep regularity, daily steps and weekly cardio minutes, with an 8-week trend and each factor's effect in years. Labelled as an estimate, not a medical measure |
 | **Today vs. 7D vs. 30D Comparison** | Leakage-free `[D-7..D-1]` & `[D-30..D-1]` comparison table across 9 recovery & activity metrics with polarity-aware deltas |
 | **Elevation-Aware VO₂ max & Fitness Age** | Flat outdoor run (ACSM) & brisk walk (Rockport) calibration with automatic hill & forgotten-timer filtering, per-workout VO₂ max & FRIEND age norms |
 | **Automatic Activity Detection** | Finds exercise you didn't log: 10+ minutes at or above 50% of heart rate reserve (dips under 3 min don't break it; sleep & logged workouts skipped), with strain, zones, average HR, a walk/run/cardio guess from step cadence and the band's own active-minute check; confirm, change type or dismiss each one |

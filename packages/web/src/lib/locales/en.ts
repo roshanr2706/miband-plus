@@ -291,9 +291,9 @@ export const en: CopyDict = {
   methodWalkingCalibrated: 'Walk calibrated',
   cardioFitnessUncalibratedTitle: 'Record outdoor cardio to unlock',
   cardioFitnessCalibrating:
-    'No qualifying outdoor cardio yet. Track a 15+ min flat outdoor run (≥ 1.5 km) or brisk outdoor walk (≥ 1.6 km, ≥ 5 km/h; requires weight in Settings) with your band to unlock VO₂ max and Fitness Age.',
+    'No qualifying outdoor cardio yet. Track a 15+ min flat outdoor run (≥ 1.5 km) or brisk outdoor walk (≥ 1.6 km, ≥ 5 km/h; from age 30, requires weight in Settings) with your band to unlock VO₂ max and Fitness Age.',
   tipCardioFitness:
-    'Calibrated from real outdoor cardio in the past 60 days using recency-weighted EWMA smoothing: ACSM for flat outdoor runs (≥15 min, ≥1.5 km; with slow-jog economy adjustment below 8 km/h) or Rockport for brisk outdoor walks (≥15 min, ≥1.6 km, ≥5 km/h; requires weight in Settings), filtering hilly terrain and forgotten-timer sessions, and mapping VO₂ max to FRIEND norms for Fitness Age.',
+    'Calibrated from real outdoor cardio in the past 60 days using recency-weighted EWMA smoothing: ACSM for flat outdoor runs (≥15 min, ≥1.5 km) or Rockport for brisk outdoor walks (≥15 min, ≥1.6 km, ≥5 km/h; from age 30, requires weight in Settings), filtering hilly terrain and forgotten-timer sessions, and mapping VO₂ max to FRIEND norms for Fitness Age.',
   detectedActivitiesTitle: 'Auto-tracked',
   detectedCadence: '{n} steps/min',
   detectedSaveFailed: 'Could not save. Try again.',
@@ -335,7 +335,7 @@ export const en: CopyDict = {
   habitsSaved: 'Saved',
   habitsCancel: 'Cancel',
   habitsSaveFailed: 'Could not save. Try again.',
-  habitsImpactTitle: 'Effect on the next day',
+  habitsImpactTitle: 'Effect on the next day (only when clearer than chance)',
   habitsCollecting: '{n} of {min} days logged. Effects show after {min} days.',
   habitsNotEnough: 'not enough days with and without it yet',
   habitsNoEffect: 'no clear effect',
@@ -464,7 +464,7 @@ export const en: CopyDict = {
   dailyBurnTitle: 'Daily Calorie Burn',
   setBodyMetricsHint: 'Add height & weight for HR-based burn',
   tipDailyBurn:
-    'Active Burn is estimated from awake heart rate above the 30% HR reserve threshold plus walking NEAT when weight is set and HR covers ≥2h (otherwise falls back to band reading). BMR uses height & weight; together they form Est. Total Burn.',
+    'Active Burn is estimated from awake heart rate above the 30% HR reserve threshold plus walking NEAT when weight is set and HR covers ≥2h (otherwise falls back to band reading). BMR uses height & weight. Est. Total Burn adds both, plus about 10% for digesting food.',
   caloriesFromHr: 'From heart rate',
   caloriesFromDevice: 'From band',
   stepGoalLabel: 'Step Goal',
@@ -480,7 +480,7 @@ export const en: CopyDict = {
   caloriesTrendTitle: 'Daily Calorie Burn',
   avgDailyActiveLabel: 'Avg active',
   estTotalShort: 'Est. total',
-  tipCaloriesTrend: 'Daily active calories (estimated from all-day HR via Spurr Flex-HR/Keytel plus low-HR walking NEAT when weight is set and HR covers ≥2h, or from your Mi Band otherwise). Dashed line marks the period average; tap or hover bars for active and total burn.',
+  tipCaloriesTrend: 'Daily active calories (estimated from all-day HR via Spurr Flex-HR/Keytel plus low-HR walking NEAT when weight is set and HR covers ≥2h, or from your Mi Band otherwise). Dashed line marks the period average; tap or hover bars for active and total burn (total includes resting burn and about 10% for digesting food).',
   standaloneSection: 'Local Storage',
   standaloneBadge: 'SQLite',
   standaloneStorageSummary: 'History stays in local SQLite; tokens stay encrypted in Keychain / Keystore.',
@@ -666,7 +666,7 @@ export const en: CopyDict = {
   activityTitle: 'Activity & Training',
   comparisonTitle: 'Today vs. 7D vs. 30D',
   tipComparison:
-    'Compares today against your prior 7-day (D-7..D-1) and 30-day (D-30..D-1) personal averages (excluding today). Tiny noise deltas stay neutral, and in-progress daily totals (steps, burn, strain) are not penalized mid-day.',
+    'Compares today against your prior 7-day (D-7..D-1) and 30-day (D-30..D-1) personal averages (excluding today). Changes within your usual day-to-day range stay neutral, and in-progress daily totals (steps, burn, strain) are not penalized mid-day.',
   comparisonColToday: 'Today',
   comparisonCol7d: '7D Avg',
   comparisonCol30d: '30D Avg',

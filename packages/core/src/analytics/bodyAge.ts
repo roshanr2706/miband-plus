@@ -1,7 +1,7 @@
 import type { AsyncPulseDataReader, PulseDataReader, StoredSleepRow, StoredWorkoutRow, UserProfileSettings } from '../storage/types.js';
 import { DEFAULT_USER_ID } from '../storage/types.js';
 import { shiftIsoDate } from '../time/index.js';
-import type { TrendPoint } from './dashboardHelpers.js';
+import type { TrendPoint, TrendsResponse } from './dashboardHelpers.js';
 import {
   dedupeWorkoutRows,
   extractEpisodeTzOffsetMin,
@@ -10,25 +10,51 @@ import {
 } from './dashboardHelpers.js';
 import { calculateCardioFitness } from './fitness.js';
 import { calculateSleepRegularity, dedupeStoredSleepRows } from './sleep.js';
+import { friendVo2 } from './friendNorms.js';
+import { resolveEffectiveMaxHrForDate } from './strain.js';
 import { buildTrends, buildTrendsAsync } from './trends.js';
-import { clamp, mean, round1 } from './stats.js';
+import { clamp, interpolateLinear, mean, round1 } from './stats.js';
 
 /** Weekly points in the trend. */
 export const BODY_AGE_WEEKS = 8;
-/** Largest total adjustment from the lifestyle factors (years, either way). */
+/** Largest total distance from real age in years, VO2 max included (app's own choice). */
 export const BODY_AGE_MAX_ADJUST_YEARS = 8;
-/** Body age stays within this many years of real age. */
-export const BODY_AGE_MAX_GAP_YEARS = 12;
 /**
- * Share of the fitness-age gap carried into the base. Fitness age comes from VO2 max alone and
- * can sit 15+ years from real age; half weight leaves room for the other four factors.
+ * Youngest body age shown (or real age when that is lower). App's own choice: the studies behind
+ * the factors are on adults.
  */
-export const BODY_AGE_FITNESS_WEIGHT = 0.5;
-/** Resting HR: one year per 5 bpm away from 60 bpm, at most ±3 years. */
-export const BODY_AGE_RHR_REF_BPM = 60;
-export const BODY_AGE_RHR_BPM_PER_YEAR = 5;
+const BODY_AGE_MIN_YEARS = 15;
+/**
+ * Years per mL/kg/min of VO2 max: 10 × ln(0.89) / 3.5. The mortality hazard ratio of 0.89 per MET
+ * is from a pooled review (PMC11103301), 10 × ln(hazard ratio) is Spiegelhalter 2016.
+ */
+export const BODY_AGE_YEARS_PER_VO2 = -0.33;
+/** Largest effect of VO2 max, years either way (app's own choice). */
+const BODY_AGE_VO2_MAX_YEARS = 5;
+/** Neutral resting HR: the mean was 65.5 bpm in 92,457 adults with a wearable (PMC7001906). */
+export const BODY_AGE_RHR_REF_BPM = 65;
+/** Years per bpm: 10 × ln(1.09) / 10, from a risk ratio of 1.09 per 10 bpm (PMC4754196). */
+export const BODY_AGE_YEARS_PER_BPM = 0.086;
+/** Neutral regularity score. App's own choice: its score is not the index the study used. */
+const REGULARITY_NEUTRAL = 70;
+/**
+ * Years by average steps a day. From hazard ratios of 1 / 0.60 / 0.55 / 0.47 at medians of
+ * 3,553 / 5,801 / 7,842 / 10,901 steps (PubMed 35247352), set to 0 at 7,000. Low step counts partly
+ * reflect existing illness, so the top value is an upper bound.
+ */
+const STEPS_YEARS = { at: [3500, 5800, 7000, 7800, 10900], years: [5.5, 0.5, 0, -0.4, -1.9] } as const;
+/**
+ * Years by weekly minutes at 60 % of heart rate reserve or more. From risk ratios of
+ * 0.77 / 0.69 / 0.66 at 4.375 / 8.75 / 17.5 MET hours a week against none (Oxford pooled analysis,
+ * link in docs/algorithms.md), set to 0 at 75 minutes.
+ */
+const CARDIO_YEARS = { at: [0, 37.5, 75, 150], years: [3.7, 1.1, 0, -0.4] } as const;
+/** Finished days with data a week needs before steps or cardio are judged (app's own choice: over half). */
+export const BODY_AGE_MIN_WEEK_DAYS = 4;
 /** Days of trend data fetched (8 weeks plus most of a 60-day resting HR baseline). */
 const TREND_DAYS = 90;
+/** Days of workouts fetched: 8 weeks plus a year in which a high heart rate counts towards max HR. */
+const WORKOUT_DAYS = 365 + 7 * BODY_AGE_WEEKS;
 
 export type BodyAgeFactor = 'restingHr' | 'sleepRegularity' | 'steps' | 'cardio';
 
@@ -36,7 +62,7 @@ export interface BodyAgeContribution {
   factor: BodyAgeFactor;
   /** The input (bpm, 0–100 score, steps/day, minutes/week); `null` when missing. */
   value: number | null;
-  /** Years added (+) or taken off (−). */
+  /** Years added (+) or taken off (−). Steps and cardio carry half each when both are known. */
   years: number;
 }
 
@@ -44,7 +70,7 @@ export interface BodyAgeEstimate {
   /** Week end date (local). */
   date: string;
   bodyAge: number;
-  /** Starting point: real age, moved halfway towards fitness age when there is one. */
+  /** Starting point: real age, moved by how far VO2 max is from the median when there is one. */
   base: number;
   baseSource: 'fitness_age' | 'age';
   contributions: BodyAgeContribution[];
@@ -61,67 +87,77 @@ export interface BodyAgeResponse {
   isEstimate: true;
 }
 
-/** Years for each factor; documented so the estimate stays explainable. */
+/** Years a factor is worth on its own. */
 export function factorYears(factor: BodyAgeFactor, value: number): number {
   switch (factor) {
     case 'restingHr':
-      return clamp((value - BODY_AGE_RHR_REF_BPM) / BODY_AGE_RHR_BPM_PER_YEAR, -3, 3);
+      return clamp((value - BODY_AGE_RHR_REF_BPM) * BODY_AGE_YEARS_PER_BPM, -1.5, 3);
     case 'sleepRegularity':
-      // 70 is neutral; ±1 year per 15 points, at most ±2.
-      return clamp((70 - value) / 15, -2, 2);
+      // Size of effect from a study of sleep regularity and mortality (PMC10782501): about +2.9
+      // years for the least regular fifth, −0.7 for the most regular.
+      return value < REGULARITY_NEUTRAL
+        ? Math.min(3, (REGULARITY_NEUTRAL - value) / 15)
+        : (REGULARITY_NEUTRAL - value) / 40;
     case 'steps':
-      // 7,000/day is neutral; +2 at 3,000 or fewer, −1.5 at 10,000 or more.
-      return value > 7000 ? -clamp((value - 7000) / 2000, 0, 1.5) : clamp((7000 - value) / 2000, 0, 2);
+      return interpolateLinear(STEPS_YEARS.at, STEPS_YEARS.years, value);
     case 'cardio':
-      // 75 min/week is neutral; −1 at 150, −2 at 225+, +1 at none.
-      return clamp(1 - value / 75, -2, 1);
+      return interpolateLinear(CARDIO_YEARS.at, CARDIO_YEARS.years, value);
   }
 }
 
-/** Combines fitness age (or real age) with the four lifestyle factors. */
-export function estimateBodyAge(input: {
+export interface BodyAgeInput {
   date: string;
   actualAge: number;
-  fitnessAge: number | null;
+  sex: UserProfileSettings['sex'];
+  /** Calibrated VO2 max; `null` when no outdoor workout qualified. */
+  vo2Max: number | null;
   restingHrBpm: number | null;
   sleepRegularityScore: number | null;
   avgSteps: number | null;
   weeklyCardioMin: number | null;
-}): BodyAgeEstimate {
-  const base =
-    input.fitnessAge == null
-      ? input.actualAge
-      : round1(input.actualAge + BODY_AGE_FITNESS_WEIGHT * (input.fitnessAge - input.actualAge));
+}
+
+/** Combines real age, VO2 max and the four lifestyle factors. */
+export function estimateBodyAge(input: BodyAgeInput): BodyAgeEstimate {
+  const vo2Years =
+    input.vo2Max == null
+      ? 0
+      : round1(
+          clamp(
+            BODY_AGE_YEARS_PER_VO2 * (input.vo2Max - friendVo2(input.actualAge, input.sex, 50)),
+            -BODY_AGE_VO2_MAX_YEARS,
+            BODY_AGE_VO2_MAX_YEARS,
+          ),
+        );
   const values: Record<BodyAgeFactor, number | null> = {
     restingHr: input.restingHrBpm,
     sleepRegularity: input.sleepRegularityScore,
     steps: input.avgSteps,
     cardio: input.weeklyCardioMin,
   };
+  // Steps and cardio measure the same behaviour, so together they count once (app's own choice).
+  const activityShare = input.avgSteps != null && input.weeklyCardioMin != null ? 0.5 : 1;
   const contributions = (Object.keys(values) as BodyAgeFactor[]).map((factor) => {
     const value = values[factor];
+    const share = factor === 'steps' || factor === 'cardio' ? activityShare : 1;
     return {
       factor,
       value: value == null ? null : Math.round(value),
-      years: value == null ? 0 : round1(factorYears(factor, value)),
+      years: value == null ? 0 : round1(factorYears(factor, value) * share),
     };
   });
   const adjust = clamp(
-    contributions.reduce((s, c) => s + c.years, 0),
+    contributions.reduce((s, c) => s + c.years, vo2Years),
     -BODY_AGE_MAX_ADJUST_YEARS,
     BODY_AGE_MAX_ADJUST_YEARS,
   );
   return {
     date: input.date,
     bodyAge: round1(
-      clamp(
-        base + adjust,
-        Math.max(15, input.actualAge - BODY_AGE_MAX_GAP_YEARS),
-        input.actualAge + BODY_AGE_MAX_GAP_YEARS,
-      ),
+      Math.max(Math.min(BODY_AGE_MIN_YEARS, input.actualAge), input.actualAge + adjust),
     ),
-    base,
-    baseSource: input.fitnessAge != null ? 'fitness_age' : 'age',
+    base: round1(input.actualAge + vo2Years),
+    baseSource: input.vo2Max != null ? 'fitness_age' : 'age',
     contributions,
     factorsAvailable: contributions.filter((c) => c.value != null).length,
   };
@@ -130,12 +166,12 @@ export function estimateBodyAge(input: {
 function assemble(
   profile: UserProfileSettings,
   today: string,
-  points: TrendPoint[],
+  trends: TrendsResponse,
   sleepRows: StoredSleepRow[],
   workouts: StoredWorkoutRow[],
   timeZone: string,
 ): BodyAgeResponse {
-  const byDate = new Map(points.map((p) => [p.date, p]));
+  const byDate = new Map(trends.points.map((p) => [p.date, p]));
   const nightsByDate = new Map<string, { date: string; startTime: number; endTime: number; tzOffsetMin: number | null }>();
   const rowsByDate = new Map<string, StoredSleepRow[]>();
   for (const r of dedupeStoredSleepRows(sleepRows)) {
@@ -158,36 +194,42 @@ function assemble(
       .filter((p): p is TrendPoint => p != null);
     if (week.length === 0) continue;
     const rhrs = week.map((p) => p.restingHrBpm).filter((v): v is number => v != null);
-    const steps = week.filter((p) => p.steps > 0).map((p) => p.steps);
+    // Today is still filling up: its steps are left out and it is not one of the days needed.
+    const finished = week.filter((p) => p.date !== today);
+    const steps = finished.filter((p) => p.steps > 0).map((p) => p.steps);
+    const wornDays = finished.filter((p) => p.hasHrData !== false).length;
     const regularity = calculateSleepRegularity(
       range(end, 14)
         .map((d) => nightsByDate.get(d))
         .filter((n): n is NonNullable<typeof n> => n != null),
       timeZone,
     );
-    const baselineRhr = mean(
-      range(end, 60)
-        .map((d) => byDate.get(d)?.restingHrBpm)
-        .filter((v): v is number => v != null),
-    );
-    const fitness = calculateCardioFitness({
-      age: profile.age,
-      sex: profile.sex,
-      customMaxHr: profile.customMaxHr,
-      weightKg: profile.weightKg,
-      restingHrBaseline: baselineRhr,
-      workouts: workouts.filter((x) => x.date >= shiftIsoDate(end, -60) && x.date <= end),
-    });
+    const vo2Max =
+      end === today
+        ? trends.cardioFitness.vo2Max // the value on the fitness card
+        : calculateCardioFitness({
+            age: profile.age,
+            sex: profile.sex,
+            customMaxHr: resolveEffectiveMaxHrForDate(profile.age, profile.customMaxHr, workouts, end),
+            weightKg: profile.weightKg,
+            restingHrBaseline: mean(
+              range(shiftIsoDate(end, -1), 60)
+                .map((d) => byDate.get(d)?.restingHrBpm)
+                .filter((v): v is number => v != null),
+            ),
+            workouts: workouts.filter((x) => x.date >= shiftIsoDate(end, -60) && x.date <= end),
+          }).vo2Max;
     const est = estimateBodyAge({
       date: end,
       actualAge: profile.age,
-      fitnessAge: fitness.fitnessAge,
+      sex: profile.sex,
+      vo2Max,
       restingHrBpm: mean(rhrs),
       sleepRegularityScore: regularity?.score ?? null,
-      avgSteps: mean(steps),
-      // A week without the band has no cardio reading; it is not a week with no cardio.
+      avgSteps: steps.length >= BODY_AGE_MIN_WEEK_DAYS ? mean(steps) : null,
+      // A week with the band mostly off has no cardio reading; it is not a week with no cardio.
       weeklyCardioMin:
-        week.length === 7 && week.some((p) => p.hasHrData !== false)
+        week.length === 7 && wornDays >= BODY_AGE_MIN_WEEK_DAYS
           ? week.reduce((s, p) => s + p.aerobicMin, 0)
           : null,
     });
@@ -202,8 +244,8 @@ function assemble(
 }
 
 /**
- * Body age: a weekly estimate built from fitness age (or real age when there is none), adjusted
- * by resting HR, sleep regularity, steps and cardio minutes. Uses Trends values so it matches
+ * Body age: a weekly estimate that starts from real age and is adjusted by VO2 max (when there is
+ * one), resting HR, sleep regularity, steps and cardio minutes. Uses Trends values so it matches
  * the rest of the app. An estimate for motivation, not a medical measure.
  */
 export function buildBodyAge(
@@ -214,10 +256,10 @@ export function buildBodyAge(
 ): BodyAgeResponse {
   const profile = db.getUserProfile(userId);
   const start = shiftIsoDate(today, -TREND_DAYS);
-  const points = buildTrends(db, TREND_DAYS, today, userId, timeZone).points;
+  const trends = buildTrends(db, TREND_DAYS, today, userId, timeZone);
   const sleepRows = db.getSleepSessionsByDateRange(shiftIsoDate(start, -1), today, userId);
-  const workouts = dedupeWorkoutRows(db.getWorkoutsByDateRange(start, today, userId));
-  return assemble(profile, today, points, sleepRows, workouts, timeZone);
+  const workouts = dedupeWorkoutRows(db.getWorkoutsByDateRange(shiftIsoDate(today, -WORKOUT_DAYS), today, userId));
+  return assemble(profile, today, trends, sleepRows, workouts, timeZone);
 }
 
 /**
@@ -231,8 +273,8 @@ export async function buildBodyAgeAsync(
 ): Promise<BodyAgeResponse> {
   const profile = await db.getUserProfile(userId);
   const start = shiftIsoDate(today, -TREND_DAYS);
-  const points = (await buildTrendsAsync(db, TREND_DAYS, today, userId, timeZone)).points;
+  const trends = await buildTrendsAsync(db, TREND_DAYS, today, userId, timeZone);
   const sleepRows = await db.getSleepSessionsByDateRange(shiftIsoDate(start, -1), today, userId);
-  const workouts = dedupeWorkoutRows(await db.getWorkoutsByDateRange(start, today, userId));
-  return assemble(profile, today, points, sleepRows, workouts, timeZone);
+  const workouts = dedupeWorkoutRows(await db.getWorkoutsByDateRange(shiftIsoDate(today, -WORKOUT_DAYS), today, userId));
+  return assemble(profile, today, trends, sleepRows, workouts, timeZone);
 }

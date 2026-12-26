@@ -20,7 +20,6 @@ import { formatNumber } from '../../lib/format';
 interface CaloriesTrendChartProps {
   points: TrendPoint[];
   avgActiveCalories: number | null;
-  bmrCalories: number | null;
   activeLabel: string;
   totalLabel: string;
 }
@@ -28,7 +27,6 @@ interface CaloriesTrendChartProps {
 export const CaloriesTrendChart = memo(function CaloriesTrendChart({
   points,
   avgActiveCalories,
-  bmrCalories,
   activeLabel,
   totalLabel,
 }: CaloriesTrendChartProps) {
@@ -86,6 +84,7 @@ export const CaloriesTrendChart = memo(function CaloriesTrendChart({
   const activePoint = activeIdx != null ? points[activeIdx] : null;
   const rawActiveCal = activePoint?.activeCalories;
   const activeCal = rawActiveCal != null && Number.isFinite(rawActiveCal) ? rawActiveCal : 0;
+  const activeTotal = activePoint?.totalCalories;
   const ax = activeIdx != null ? toX(activeIdx) : 0;
   const ay = activePoint ? toY(activeCal) : 0;
 
@@ -116,11 +115,11 @@ export const CaloriesTrendChart = memo(function CaloriesTrendChart({
           <span className="text-amber-600 dark:text-amber-400">
             {activeLabel} {formatNumber(activeCal)} kcal
           </span>
-          {bmrCalories != null && Number.isFinite(bmrCalories) && activeCal > 0 && (
+          {activeTotal != null && Number.isFinite(activeTotal) && activeCal > 0 && (
             <>
               <span className="mx-1.5 text-zinc-300 dark:text-zinc-600">·</span>
               <span className="text-emerald-600 dark:text-emerald-400">
-                {totalLabel} {formatNumber(activeCal + bmrCalories)}
+                {totalLabel} {formatNumber(activeTotal)}
               </span>
             </>
           )}
