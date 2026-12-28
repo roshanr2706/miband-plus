@@ -167,6 +167,15 @@ export class MobileSyncManager {
     this.notify();
   }
 
+  /** Runs `fn` between syncs' database writes and refreshes every screen afterwards. */
+  async writeLocalData<T>(fn: () => Promise<T>): Promise<T> {
+    try {
+      return await this.enqueueDbOp(fn);
+    } finally {
+      this.notify();
+    }
+  }
+
   /**
    * Resets the incremental sync cursor (e.g. after switching Xiaomi regional shards)
    * without erasing cached local history.

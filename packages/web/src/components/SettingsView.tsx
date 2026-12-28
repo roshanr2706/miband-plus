@@ -15,6 +15,7 @@ import type {
 } from '../lib/types';
 import { AppFooter, DONATE_URL, SHOW_DONATE } from './AppFooter';
 import { AccountCard } from './settings/AccountCard';
+import { BackupCard } from './settings/BackupCard';
 import { AppUpdateAndPrivacyCard } from './settings/AppUpdateAndPrivacyCard';
 import { FamilyMembersCard } from './settings/FamilyMembersCard';
 import { LocalStorageCard } from './settings/LocalStorageCard';
@@ -261,6 +262,18 @@ export function SettingsView({
       />
 
       {isStandalone && api && <NotificationsCard lang={lang} api={api} profile={profile} />}
+
+      {localAdapter?.saveBackup && (
+        <BackupCard
+          lang={lang}
+          adapter={localAdapter}
+          disabled={syncBusy || bgSyncing}
+          onRestored={() => {
+            void refresh();
+            onDataChanged();
+          }}
+        />
+      )}
 
       {/* Server-only account & family management cards (compile-time excluded from Mobile & Demo) */}
       {!IS_MOBILE_BUILD && !IS_DEMO_MODE && !isStandalone && activeUser && (

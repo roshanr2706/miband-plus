@@ -26,6 +26,7 @@ import type { PeriodComparisonResult } from './comparison.js';
 import type { DailySummary } from './dailySummary.js';
 import { calculateHrEnergy, type MovementData, type SleepInterval } from './energy.js';
 import { type CardioFitnessResult, evaluateWorkoutVo2Detailed } from './fitness.js';
+import type { FitnessTrend } from './fitnessTrend.js';
 import type { HealthMonitorResult } from './healthMonitor.js';
 import {
   computeStats,
@@ -214,6 +215,8 @@ export interface TrendsResponse {
   workouts: WorkoutSummary[];
   /** Heart rate at the usual walking pace (`null`: no per-minute steps, or too little walking). */
   walkingHr?: WalkingHrTrend | null;
+  /** VO2 max and running efficiency by day; null with fewer than two days to compare. */
+  fitnessTrend?: FitnessTrend | null;
   /** Detected activities on the dates in `points`, oldest first. */
   detectedActivities?: DatedDetectedActivity[];
   points: TrendPoint[];

@@ -46,4 +46,8 @@ export interface LocalApiAdapter {
   getSyncState?(): MobileSyncState;
   getAppVersion?(): Promise<string>;
   clearLocalData?(): Promise<void>;
+  /** Saves everything on the phone to a file the user places. False when they changed their mind. */
+  saveBackup?(): Promise<boolean>;
+  /** Fills in what a backup has and the phone does not. Returns how many entries were added. */
+  restoreBackup?(file: Blob): Promise<number>;
 }

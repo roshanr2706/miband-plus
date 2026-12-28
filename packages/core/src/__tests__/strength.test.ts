@@ -141,7 +141,7 @@ describe('lifting load in strain', () => {
   });
 
   it('gives more load for harder and longer sessions', () => {
-    expect(liftingTrimp(8, 60, 'male')).toBeGreaterThan(liftingTrimp(6, 60, 'male'));
+    expect(liftingTrimp(8, 60, 'male')).toBeCloseTo(2 * liftingTrimp(4, 60, 'male'), 6);
     expect(liftingTrimp(6, 60, 'male')).toBeCloseTo(2 * liftingTrimp(6, 30, 'male'), 6);
   });
 });

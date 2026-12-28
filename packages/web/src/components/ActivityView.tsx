@@ -8,6 +8,7 @@ import type { PulseApiClient } from '../lib/api';
 import { BodyAgeCard } from './BodyAgeCard';
 import { WorkoutsCard } from './WorkoutsCard';
 import { BaselineLineChart } from './charts/BaselineLineChart';
+import { FitnessTrendChart } from './charts/FitnessTrendChart';
 import { LongRunWarning } from './LongRunWarning';
 import { StrengthCard } from './strength/StrengthCard';
 import { CardStack } from './ui/CardStack';
@@ -427,6 +428,9 @@ export function ActivityView({
                           </div>
                         );
                       })()}
+                    {trends?.fitnessTrend && (
+                      <FitnessTrendChart lang={lang} trend={trends.fitnessTrend} />
+                    )}
                   </>
                 )}
               </div>

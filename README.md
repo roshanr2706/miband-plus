@@ -58,11 +58,13 @@ Everything in MiBand Pulse 0.2.7, plus:
 - **Training.**
   - A strength log with personal records and sets per muscle. Lifting counts toward strain by how hard it felt.
   - A warning after a run much longer than your recent ones.
+  - VO₂ max and running efficiency (heartbeats per km) over time.
   - Heart rate at your usual walking pace over the weeks, and short hard bursts in daily life.
   - Heart rate zones use the same limits everywhere, by heart rate reserve or max heart rate.
 - **On your phone.**
   - Optional notifications for recovery, bedtime, strain, warning signs and how you feel.
   - An Android home screen widget.
+  - Backup: your logs, settings and history in one file you can restore on a new phone.
 - **Body age.** A weekly estimate.
 - **No analytics.** The usage stats MiBand Pulse sends are turned off in MiBand+ builds.
 
@@ -126,7 +128,7 @@ MiBand+ is focused on the phone app. To run the web app on your own server (Dock
 
 ## Privacy
 
-- Your Xiaomi login and health data go only to Xiaomi's own servers (`account.xiaomi.com`, `*.hlth.io.mi.com`). Your health history stays on your phone in SQLite.
+- Your Xiaomi login and health data go only to Xiaomi's own servers (`account.xiaomi.com`, `*.hlth.io.mi.com`). Your health history stays on your phone in SQLite. A backup file is not encrypted and holds your health data, but never your Xiaomi sign-in or account ID.
 - Xiaomi session tokens are encrypted with the Android Keystore or the iOS Keychain. Your password is never saved.
 - MiBand+ builds send no analytics. The only other request is the update check against this repo's GitHub releases.
 

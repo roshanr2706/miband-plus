@@ -22,6 +22,7 @@ export * from './notifications.js';
 export * from './stress.js';
 export * from './trainingLoad.js';
 export * from './fitness.js';
+export * from './fitnessTrend.js';
 export * from './energy.js';
 export * from './travel.js';
 export * from './nightlyVitals.js';

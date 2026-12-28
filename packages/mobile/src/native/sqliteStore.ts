@@ -67,6 +67,7 @@ import {
   summarizeDayHr,
   unpackHrRows,
 } from '@miband-pulse/core';
+import type { BackupTables, BackupValue } from './backup.js';
 import { DayHrSummaryCache } from './dayHrSummaryCache.js';
 
 const DB_NAME = 'miband_pulse';
@@ -84,6 +85,12 @@ const MAX_SQL_VARS = 850;
 const STATEMENTS_PER_TX = 8;
 
 const STANDALONE_UPSERTS = buildMetricUpsertSpecs(false);
+/** Every table with user data, read from the schema so a new one is never left out of a backup. */
+const DATA_TABLES = STANDALONE_SQLITE_SCHEMA_STATEMENTS.map(
+  (s) => /^CREATE TABLE IF NOT EXISTS (\w+)/.exec(s)?.[1],
+).filter((name): name is string => name != null && name !== 'kv_store');
+/** Rows read per query for a backup, so a table with months of heart rate is not held twice. */
+const DUMP_PAGE_ROWS = 20_000;
 const LEGACY_DROP_INDEXES = buildLegacyDropIndexStatements({ multiUser: false });
 
 function groupStepRowsByDate(
@@ -177,7 +184,7 @@ export interface MobileHealthStore extends AsyncPulseDataReader {
  */
 async function streamTableUpserts<T>(
   db: SQLiteDBConnection,
-  spec: UpsertSpec,
+  spec: Omit<UpsertSpec, 'singleRowSql'>,
   items: readonly T[],
   encodeRow: (item: T) => unknown[],
   shouldCancel?: () => boolean,
@@ -595,6 +602,70 @@ export class CapacitorSqliteHealthStore implements MobileHealthStore {
     ];
     await db.executeSet(statements, true);
     this.hrSummaries.removedBefore();
+  }
+
+  /** Every table with user data, as plain values. */
+  async dumpTables(): Promise<BackupTables> {
+    const db = await this.ensureDb();
+    const tables: BackupTables = {};
+    for (const table of DATA_TABLES) {
+      const columns = await this.columnsOf(table);
+      const rows: BackupValue[][] = [];
+      for (let after = 0; ; ) {
+        const res = await db.query(
+          `SELECT rowid AS _row, ${columns.join(', ')} FROM ${table} WHERE rowid > ? ORDER BY rowid LIMIT ${DUMP_PAGE_ROWS}`,
+          [after],
+        );
+        const page = (res.values ?? []) as Array<Record<string, BackupValue>>;
+        for (const r of page) rows.push(columns.map((c) => r[c] ?? null));
+        if (page.length < DUMP_PAGE_ROWS) break;
+        after = Number(page[page.length - 1]._row);
+      }
+      tables[table] = { columns, rows };
+    }
+    return tables;
+  }
+
+  /**
+   * Adds rows from `dumpTables` whose key is not stored yet; existing rows are kept as they are.
+   * Tables and columns this version does not know are skipped. Returns the number of rows added.
+   */
+  async restoreTables(tables: BackupTables): Promise<number> {
+    const db = await this.ensureDb();
+    const count = async (table: string) => {
+      const res = await db.query(`SELECT COUNT(*) AS n FROM ${table}`, []);
+      return Number((res.values?.[0] as { n?: number } | undefined)?.n ?? 0);
+    };
+    let added = 0;
+    for (const table of DATA_TABLES) {
+      const dump = tables[table];
+      if (!dump || dump.rows.length === 0) continue;
+      const known = new Set(await this.columnsOf(table));
+      const used = dump.columns.map((c, i) => ({ c, i })).filter(({ c }) => known.has(c));
+      if (used.length === 0) continue;
+      const before = await count(table);
+      await streamTableUpserts(
+        db,
+        {
+          colsPerRow: used.length,
+          prefixSql: `INSERT OR IGNORE INTO ${table} (${used.map(({ c }) => c).join(', ')}) VALUES`,
+          suffixSql: '',
+        },
+        dump.rows,
+        (row) => used.map(({ i }) => row[i]),
+      );
+      added += (await count(table)) - before;
+    }
+    this.hrSummaries.removedBefore();
+    return added;
+  }
+
+  private async columnsOf(table: string): Promise<string[]> {
+    const db = await this.ensureDb();
+    const res = await db.query(`PRAGMA table_info(${table});`, []);
+    return ((res.values ?? []) as Array<{ name?: string }>)
+      .map((r) => r.name)
+      .filter((n): n is string => typeof n === 'string');
   }
 
   async getHeartRateByDateRange(

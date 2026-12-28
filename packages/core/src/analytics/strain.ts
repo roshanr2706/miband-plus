@@ -285,15 +285,19 @@ function trimpPerMin(hrr: number, a: number, k: number): number {
   return (TRIMP_FLOOR_WEIGHT + (1 - TRIMP_FLOOR_WEIGHT) * t * t) * hrr * a * Math.exp(k * hrr);
 }
 
+/** ACSM: moderate exercise feels like 5 to 6 out of 10 and is 40 to 59 % of heart rate reserve. */
+const MODERATE_EFFORT = 5.5;
+const MODERATE_MIDDLE_HRR = 0.5;
+
 /**
- * Load of a strength session from how hard it felt: effort 1–10 is read as 10–100 % of heart rate
- * reserve for its whole length. Session effort times minutes is the usual way to measure lifting
- * load (Foster 2001, McGuigan 2004); wrist heart rate reads too low while gripping a bar, and
- * lifting raises it less than the work deserves.
+ * Load of a strength session: how hard it felt times its minutes, the usual way to measure lifting
+ * (Foster 2001, McGuigan 2004). It rises evenly with effort, unlike TRIMP, which rises steeply with
+ * heart rate. A minute of moderate lifting counts as much as a minute of moderate cardio; that link
+ * is this app's own. Wrist heart rate alone reads too low while gripping a bar.
  */
 export function liftingTrimp(effort: number, minutes: number, sex: StrainOptions['sex']): number {
   const { a, k } = trimpCoefficients(sex);
-  return minutes * trimpPerMin(effort / 10, a, k);
+  return minutes * (effort / MODERATE_EFFORT) * trimpPerMin(MODERATE_MIDDLE_HRR, a, k);
 }
 
 type RatedLift = Pick<StrengthSession, 'startTime' | 'endTime' | 'effort'>;

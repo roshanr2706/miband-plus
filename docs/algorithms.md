@@ -422,7 +422,7 @@ Neighbouring bins are lightly smoothed with weights 0.2, 0.6 and 0.2, never acro
 
 `strength.ts`. Sessions are typed in: exercises, sets, reps, weight and one effort rating (1–10) for the whole session.
 
-**Load.** Wrist heart rate reads too low while gripping a bar, and lifting raises it less than the work deserves, so a rated session counts for at least its session effort times its minutes (session-RPE; Foster 2001, McGuigan 2004). Effort 1–10 is read as 10–100 % HRR in the TRIMP formula above, for the whole session. This mapping is this app's own. Only the part heart rate missed is added, so nothing counts twice; zones do not change, and a session without a rating adds nothing.
+**Load.** Wrist heart rate reads too low while gripping a bar, and lifting raises it less than the work deserves, so a rated session counts for at least its session effort times its minutes (session-RPE; Foster 2001, McGuigan 2004). The load is effort × minutes, so it rises evenly with effort. A minute at effort 5.5 counts as a minute at 50 % HRR in the TRIMP formula above, because ACSM puts moderate exercise at 5–6 out of 10 and at 40–59 % HRR. Using that to join the two scales is this app's own choice; no study was found that converts one into the other for lifting. For a man with the lowest ceiling, 45 minutes at effort 8 is 55 % strain and 75 minutes 71 %. Only the part heart rate missed is added, so nothing counts twice; zones do not change, and a session without a rating adds nothing.
 
 **Sets per muscle** cover the last 7 days. A set counts 1 for the muscles an exercise trains and 0.5 for the ones that help (the fractional counting of Pelland et al.).
 
@@ -526,6 +526,8 @@ These numbers are from secondary sources: two sites that print the same table an
 Each value sits at the middle of its decade (24.5, 34.5 and so on) with straight lines between. Below 24.5 the slope between the 20s and 30s continues down to age 20, then stays flat. Above 84.5 it is flat. "Other" is the mean of men and women.
 
 **Rating.** Poor below the 20th percentile, fair up to the 40th, good up to the 60th, excellent up to the 80th, superior above. The percentiles are data; the five labels are this app's own choice.
+
+**Trend** (`fitnessTrend.ts`). For each day with a run that counted, the VO2 max the card showed that day, so the line ends on today's number. **Efficiency** is heartbeats per km, `average heart rate × minutes / km`, over that day's calibrated flat runs; fewer beats for the same distance means fitter. Heat, wind and pace move it too, so its change compares the medians of the first and last three runs and needs six. Walks have no efficiency line, and walks and runs are never mixed.
 
 ## Health monitor
 

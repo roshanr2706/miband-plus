@@ -37,6 +37,8 @@ import {
   updateRecoveryTuningAsync,
   type WeeklyPlanResponse,
 } from '@miband-pulse/core';
+import { backupFileName, buildBackup, canBackUp, restoreBackup } from './backup';
+import { saveFile } from './saveFile';
 import type { MobileCredentialStore } from './secureCredentials';
 import type { MobileHealthStore } from './sqliteStore';
 import { MobileSyncManager } from './mobileSync';
@@ -177,6 +179,13 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
       invalidateAnalyticsCache();
       await syncManager.clearLocalData();
     },
+    ...(canBackUp(store)
+      ? {
+          saveBackup: async () => saveFile(await buildBackup(store), backupFileName()),
+          restoreBackup: (file: Blob) =>
+            syncManager.writeLocalData(() => restoreBackup(store, file)),
+        }
+      : {}),
 
     async ping() {
       await store.init();

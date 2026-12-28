@@ -41,6 +41,7 @@ import {
 import { calculateBmrKcal, totalBurnKcal } from './energy.js';
 import { calculateWalkingHrTrend } from './dailyLife.js';
 import { calculateCardioFitness, trustedVo2Max } from './fitness.js';
+import { buildFitnessTrend } from './fitnessTrend.js';
 import { loadDayHrSummaries, loadDayHrSummariesAsync } from './hrSummary.js';
 import { createLoadHistory } from './loadHistory.js';
 import { checkLongRun } from './longRun.js';
@@ -127,7 +128,6 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     }
     return v;
   };
-  const endDateMaxHr = maxHrFor(endDate);
 
   const allDatesInFetch = buildDateList(endDate, evalDates.length + 60);
   const nightlyVitals = createNightlyVitals({
@@ -160,19 +160,21 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     return usualRestingHrBpm(vals) ?? dailyRhr.get(targetDate) ?? null;
   };
 
-  // Compute Cardio Fitness using the exact same 60-day RHR baseline ending on endDate
+  // Compute Cardio Fitness using the exact same 60-day RHR baseline ending on the date
   // as buildDailyOverview so VO2 max & Fitness Age never jump when toggling 7D / 30D / 60D.
   const fitnessWindowStart = shiftIsoDate(endDate, -60);
-  const fitnessRhrBaseline = computeRollingRhrBaseline(endDate);
-
-  const cardioFitness = calculateCardioFitness({
-    age: profile.age,
-    sex: profile.sex,
-    customMaxHr: endDateMaxHr,
-    weightKg: profile.weightKg,
-    restingHrBaseline: fitnessRhrBaseline,
-    workouts: allWorkouts.filter((w) => w.date >= fitnessWindowStart && w.date <= endDate),
-  });
+  const fitnessOn = (date: string) => {
+    const from = shiftIsoDate(date, -60);
+    return calculateCardioFitness({
+      age: profile.age,
+      sex: profile.sex,
+      customMaxHr: maxHrFor(date),
+      weightKg: profile.weightKg,
+      restingHrBaseline: computeRollingRhrBaseline(date),
+      workouts: allWorkouts.filter((w) => w.date >= from && w.date <= date),
+    });
+  };
+  const cardioFitness = fitnessOn(endDate);
   // Match buildDailyOverview(w.date): evaluate each workout's VO2 max using the rolling 60-day
   // RHR baseline as of that workout's own date rather than endDate's baseline.
   const enrichedRangeWorkouts = attachWorkoutVo2Estimates(
@@ -525,6 +527,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       (d) => zoneLimitsByDate.get(d) ?? { maxHr: maxHrFor(d), restingHr: 60 },
       profile.hrZoneMethod,
     ),
+    fitnessTrend: buildFitnessTrend(enrichedRangeWorkouts, cardioFitness, fitnessOn),
     walkingHr: calculateWalkingHrTrend(evalDates, hrByDate, minuteStepsByDate),
     detectedActivities: points.flatMap((p) => detectedByDate.get(p.date) ?? []),
     points,
