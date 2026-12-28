@@ -52,12 +52,14 @@ export interface StressHrvCorrelation {
   calmDays: number;
   /** Threshold separating higher-stress days from calmer days (1–100). */
   thresholdStress: number;
-  /** Average next-morning overnight HRV (ms) following higher-stress days. */
+  /** Typical (geometric mean) next-morning overnight HRV (ms) following higher-stress days. */
   highStressNextHrvAvg: number;
-  /** Average next-morning overnight HRV (ms) following calmer days. */
+  /** Typical (geometric mean) next-morning overnight HRV (ms) following calmer days. */
   calmNextHrvAvg: number;
   /** Signed percentage difference: (highStressNextHrv - calmNextHrv) / calmNextHrv * 100. */
   hrvDiffPct: number;
+  /** HRV after higher-stress days; `none` when the difference could well be chance. */
+  direction: 'lower' | 'higher' | 'none';
 }
 
 export interface AutonomicStressInput {
@@ -126,7 +128,8 @@ const UNLOGGED_VIGOROUS_COOLDOWN_SEC = 15 * 60;
  */
 const MINUTE_STEPS_MIN_HOUR_COVERAGE = 0.9;
 
-function classifyStressLevel(score: number): StressLevel {
+/** Level of one stress value: under 30 relaxed, under 60 normal, under 80 moderate, else high. */
+export function classifyStressLevel(score: number): StressLevel {
   if (score < 30) return 'relaxed';
   if (score < 60) return 'normal';
   if (score < 80) return 'moderate';
@@ -659,10 +662,17 @@ function nextIsoDate(isoDate: string): string {
   return `${yy}-${mm}-${dd}`;
 }
 
+/** Day and next-night pairs needed before anything is said, as many days as the habit journal asks. */
+const STRESS_HRV_MIN_PAIRS = 21;
+/** Days needed on each side of the split (app's own choice). */
+const STRESS_HRV_MIN_PER_SIDE = 7;
+/** Standard errors the gap has to exceed to be called a difference (about 95% confidence). */
+const STRESS_HRV_MIN_SE = 2;
+
 /**
- * Compares next-morning overnight HRV after higher-stress days vs. calmer days.
- * Requires >= 7 consecutive (day d stress, day d+1 HRV) pairs and >= 2 days per bucket
- * with meaningful daytime stress contrast (>= 6 pts) so insights stay grounded.
+ * Compares next-morning overnight HRV after higher-stress days vs. calmer days, in ln HRV.
+ * Requires `STRESS_HRV_MIN_PAIRS` consecutive (day d stress, day d+1 HRV) pairs with
+ * `STRESS_HRV_MIN_PER_SIDE` days per bucket and a daytime stress contrast of 6 points or more.
  */
 export function calculateStressHrvCorrelation(
   days: Array<{ date: string; stressAvg: number | null; hrvMs: number | null }>,
@@ -685,7 +695,7 @@ export function calculateStressHrvCorrelation(
     }
   }
 
-  if (pairs.length < 7) return null;
+  if (pairs.length < STRESS_HRV_MIN_PAIRS) return null;
 
   // Prefer natural 45-point split (mild vs elevated daytime stress), falling back to personal median
   // when user's stress distribution sits mostly on one side.
@@ -693,7 +703,7 @@ export function calculateStressHrvCorrelation(
   let highBucket = pairs.filter((p) => p.stress >= threshold);
   let calmBucket = pairs.filter((p) => p.stress < threshold);
 
-  if (highBucket.length < 2 || calmBucket.length < 2) {
+  if (highBucket.length < STRESS_HRV_MIN_PER_SIDE || calmBucket.length < STRESS_HRV_MIN_PER_SIDE) {
     const sortedStress = pairs.map((p) => p.stress).sort((a, b) => a - b);
     const mid = Math.floor(sortedStress.length / 2);
     threshold = Math.round(
@@ -703,24 +713,34 @@ export function calculateStressHrvCorrelation(
     );
     highBucket = pairs.filter((p) => p.stress > threshold);
     calmBucket = pairs.filter((p) => p.stress <= threshold);
-    if (highBucket.length < 2 || calmBucket.length < 2) {
+    if (highBucket.length < STRESS_HRV_MIN_PER_SIDE || calmBucket.length < STRESS_HRV_MIN_PER_SIDE) {
       highBucket = pairs.filter((p) => p.stress >= threshold);
       calmBucket = pairs.filter((p) => p.stress < threshold);
     }
   }
 
-  if (highBucket.length < 2 || calmBucket.length < 2) return null;
+  if (highBucket.length < STRESS_HRV_MIN_PER_SIDE || calmBucket.length < STRESS_HRV_MIN_PER_SIDE) return null;
 
   const avgOf = (vals: number[]) => vals.reduce((a, b) => a + b, 0) / vals.length;
   const highStressMean = avgOf(highBucket.map((p) => p.stress));
   const calmStressMean = avgOf(calmBucket.map((p) => p.stress));
   if (highStressMean - calmStressMean < 6) return null;
 
-  const highNextHrv = Math.round(avgOf(highBucket.map((p) => p.nextHrv)) * 10) / 10;
-  const calmNextHrv = Math.round(avgOf(calmBucket.map((p) => p.nextHrv)) * 10) / 10;
-  if (calmNextHrv <= 0) return null;
-
-  const hrvDiffPct = Math.round(((highNextHrv - calmNextHrv) / calmNextHrv) * 100);
+  const lnStats = (bucket: typeof pairs) => {
+    const lns = bucket.map((p) => Math.log(p.nextHrv));
+    const mean = avgOf(lns);
+    const variance = lns.reduce((sum, v) => sum + (v - mean) ** 2, 0) / (lns.length - 1);
+    return { mean, squaredSe: variance / lns.length };
+  };
+  const high = lnStats(highBucket);
+  const calm = lnStats(calmBucket);
+  const highNextHrv = Math.round(Math.exp(high.mean) * 10) / 10;
+  const calmNextHrv = Math.round(Math.exp(calm.mean) * 10) / 10;
+  const hrvDiffPct = Math.round((Math.exp(high.mean - calm.mean) - 1) * 100);
+  const clear =
+    hrvDiffPct !== 0 &&
+    Math.abs(high.mean - calm.mean) >
+      STRESS_HRV_MIN_SE * Math.sqrt(high.squaredSe + calm.squaredSe);
 
   return {
     pairedDays: pairs.length,
@@ -730,5 +750,6 @@ export function calculateStressHrvCorrelation(
     highStressNextHrvAvg: highNextHrv,
     calmNextHrvAvg: calmNextHrv,
     hrvDiffPct,
+    direction: clear ? (hrvDiffPct < 0 ? 'lower' : 'higher') : 'none',
   };
 }

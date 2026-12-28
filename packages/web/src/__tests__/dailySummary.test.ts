@@ -29,12 +29,15 @@ describe('Daily summary text', () => {
         reasons: [ALL[4], ALL[8]],
         advice: ALL[13],
       }),
-    ).toEqual([
-      'Recovery is 31%: your body is still under strain.',
-      'Overnight HRV is 24% below your normal.',
-      'You slept 1h 35m less than you needed.',
-      'Keep today light and stay under 65% strain.',
-    ]);
+    ).toEqual({
+      title: 'Not recovered yet',
+      details: [
+        'Overnight HRV is 24% below your normal.',
+        'You slept 1h 35m less than you needed.',
+        'Keep today light and stay under 65% strain.',
+      ].join(' '),
+    });
+    expect(summaryText(copy.en, { headline: null, reasons: [], advice: null }).title).toBe('No recovery score yet');
   });
 
   it('fills every placeholder for every code in every language', () => {
@@ -47,9 +50,9 @@ describe('Daily summary text', () => {
     }
   });
 
-  it('has all 16 strings in every language', () => {
+  it('has all 18 strings in every language', () => {
     const keys = Object.keys(copy.en).filter((k) => k.startsWith('summary'));
-    expect(keys.length).toBe(16);
+    expect(keys.length).toBe(18);
     for (const { code } of SUPPORTED_LANGUAGES) for (const k of keys) expect(copy[code][k as keyof typeof copy.en]).toBeTruthy();
   });
 });

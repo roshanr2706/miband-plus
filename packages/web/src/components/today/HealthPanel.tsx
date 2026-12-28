@@ -60,10 +60,15 @@ export const HealthPanel = memo(function HealthPanel({
   const inRange = evaluated.filter((s) => s.severity === 'normal').length;
   const allIn = evaluated.length > 0 && inRange === evaluated.length;
 
+  // SpO2 is judged against this person's own usual night, not one range for everyone.
+  const spo2Signal = data.healthMonitor?.signals.find((s) => s.key === 'spo2');
+  const spo2Usual = spo2Signal?.baselineMean ?? null;
+  const spo2Low = spo2Signal?.severity === 'elevated' || spo2Signal?.severity === 'alert';
+
   // With no resting HR for this day (no sleep, or the band was off), show the last one, dated.
   const rhr =
     data.restingHrBpm != null
-      ? { bpm: data.restingHrBpm, suffix: '' }
+      ? { bpm: data.recovery.rhrBpm ?? data.restingHrBpm, suffix: '' }
       : data.lastRestingHr
         ? {
             bpm: data.lastRestingHr.bpm,
@@ -114,7 +119,7 @@ export const HealthPanel = memo(function HealthPanel({
                     </span>
                   ) : (
                     <span className="mt-1 max-w-[150px] font-body text-body-sm text-on-variant">
-                      {t.cardioFitnessUncalibratedTitle}
+                      {cf.roughEstimate ? t.fitnessAgeNeedsRun : t.cardioFitnessUncalibratedTitle}
                     </span>
                   )}
                 </FitnessOrb>
@@ -136,6 +141,9 @@ export const HealthPanel = memo(function HealthPanel({
                     <span className="font-label text-label-sm uppercase text-on-variant">
                       VO₂ max
                     </span>
+                    {cf.roughEstimate && (
+                      <span className="font-body text-body-sm text-on-variant">{t.roughEstimate}</span>
+                    )}
                   </div>
                   {rhr && (
                     <div className="flex flex-col gap-1">
@@ -250,10 +258,20 @@ export const HealthPanel = memo(function HealthPanel({
                         value={String(data.spo2Avg)}
                         unit="%"
                         sub={
-                          data.spo2Avg >= 95 ? (
+                          spo2Low ? (
+                            <span className="text-stress-amber">
+                              {spo2Usual != null && spo2Signal.delta! <= -2
+                                ? `${t.spo2LowNote} · ${t.baseline} ${spo2Usual}`
+                                : t.spo2Under90Note}
+                            </span>
+                          ) : spo2Usual != null ? (
+                            `${t.baseline} ${spo2Usual}`
+                          ) : data.spo2Avg >= 95 ? (
                             t.spo2NormalNote
+                          ) : spo2Signal?.value != null ? (
+                            t.healthCalibratingShort
                           ) : (
-                            <span className="text-stress-amber">{t.spo2LowNote}</span>
+                            '—'
                           )
                         }
                       />

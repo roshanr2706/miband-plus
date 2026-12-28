@@ -8,6 +8,7 @@ import type {
 } from '../domain/types.js';
 import type {
   RecoveryTuningRow,
+  DayHrSummary,
   StoredSleepRow,
   StoredWorkoutRow,
   UserProfileSettings,
@@ -26,12 +27,17 @@ import type { DailySummary } from './dailySummary.js';
 import { calculateHrEnergy, type MovementData, type SleepInterval } from './energy.js';
 import { type CardioFitnessResult, evaluateWorkoutVo2Detailed } from './fitness.js';
 import type { HealthMonitorResult } from './healthMonitor.js';
-import type { HrvStatusResult, RecoveryResult } from './recovery.js';
 import {
-  calculateOvernightHrDip,
+  computeStats,
+  type HrvStatusResult,
+  MIN_STD_RHR_BPM,
+  type RecoveryResult,
+} from './recovery.js';
+import {
   calculateSleepRegularity,
   clipOverlappingDurationMin,
   groupSleepEpisodes,
+  isScheduleSleep,
   type SleepAnalysisResult,
   type SleepRegularityResult,
 } from './sleep.js';
@@ -48,6 +54,8 @@ export interface WorkoutSummary extends StoredWorkoutRow {
   spo2Min: number | null;
   spo2Max: number | null;
   vo2MaxEstimate: number | null;
+  /** The VO2 max comes from a walk under 30 and is shown as rough. */
+  vo2RoughEstimate?: boolean;
   vo2ExcludedByElevation?: boolean;
   /** Zone times by the user's own limits; `null` = too few readings, use Xiaomi's `zonesSec`. */
   hrZones?: WorkoutZones | null;
@@ -112,6 +120,7 @@ export interface DailyOverview {
   activeCalories: number;
   caloriesSource: CaloriesSource;
   bmrCalories: number | null;
+  /** Resting plus active burn plus about 10 % for digesting food (`totalBurnKcal`). */
   totalCalories: number | null;
   stepGoal: number;
   sleepStages: SleepStage[];
@@ -145,6 +154,10 @@ export interface TrendPoint {
    * missing data and not a rest day.
    */
   hasHrData?: boolean;
+  /** False when the band was on too briefly to know the day's load (see `wornLoadDays`). */
+  worn?: boolean;
+  /** Minutes of heart rate (see `DayHrSummary.wornMin`). */
+  wornMin?: number;
   /** The calendar day's own effort. */
   strainPct: number;
   strainIndex: number;
@@ -152,11 +165,16 @@ export interface TrendPoint {
   runningStrainPct: number;
   runningStrainIndex: number;
   rawTrimp: number;
+  /** Vigorous minutes (60 % HRR and up), counted once. */
   aerobicMin: number;
+  /** Cardio minutes on the WHO scale (see `whoCardioMinutes`), for the weekly goal and body age. */
+  cardioMin: number;
   sleepScore: number | null;
   sleepDurationMin: number;
   hrvMs: number | null;
   restingHrBpm: number | null;
+  /** Where `restingHrBpm` came from; values from two sources are not compared. */
+  restingHrSource?: RestingHrSource | null;
   spo2Avg: number | null;
   stressAvg: number | null;
   highStressMin: number;
@@ -166,6 +184,8 @@ export interface TrendPoint {
   activeMinutes7d?: number | null;
   standHours?: number | null;
   activeCalories: number;
+  /** Same value as `DailyOverview.totalCalories` for this date. */
+  totalCalories?: number | null;
 }
 
 export interface TrendsResponse {
@@ -184,6 +204,8 @@ export interface TrendsResponse {
   cardioFitness: CardioFitnessResult;
   avgActiveCalories: number | null;
   bmrCalories: number | null;
+  /** Total burn for a day with `avgActiveCalories`; null without height and weight. */
+  avgTotalCalories?: number | null;
   avgStress: number | null;
   /** Active signal engine behind rendered stress points (`autonomic`, `device`, or `none`). */
   stressSource?: StressSource;
@@ -208,9 +230,11 @@ export interface DailySnapshot {
   primaryEpisodeByDate: Map<string, StoredSleepRow[]>;
   rhrMap: Map<string, number>;
   hrByDate: Map<string, HeartRateSample[]>;
+  /** Heart rate summed up per date, further back than `hrByDate` (see `createLoadHistory`). */
+  hrSummaries: Map<string, DayHrSummary>;
   spo2Map: Map<string, number[]>;
   overnightSpo2Vals: number[];
-  /** When timestamped SpO2 is available, maps each baseline date to its overnight sleep-window SpO2 values. */
+  /** SpO2 readings during the main sleep of each earlier night a baseline needs. */
   baselineOvernightSpo2ByDate?: Map<string, number[]>;
   todayStressSamples: StressSample[];
   stepsMap: Map<string, number>;
@@ -228,7 +252,7 @@ export interface DailySnapshot {
   activityLabels?: ActivityLabel[];
   caloriesMap: Map<string, number>;
   allRecentWorkouts: StoredWorkoutRow[];
-  /** `allRecentWorkouts` plus the earlier days `createCarryover` looks back over. */
+  /** `allRecentWorkouts` plus the rest of the year searched for an observed max HR. */
   carryWorkouts?: StoredWorkoutRow[];
   todayWorkouts: WorkoutSummary[];
 }
@@ -246,6 +270,8 @@ export interface TrendsSnapshot {
   primaryEpisodeByDate: Map<string, StoredSleepRow[]>;
   rhrMap: Map<string, number>;
   hrByDate: Map<string, HeartRateSample[]>;
+  /** Heart rate summed up per date, further back than `hrByDate` (see `createLoadHistory`). */
+  hrSummaries: Map<string, DayHrSummary>;
   spo2Map: Map<string, number[]>;
   overnightSpo2ByDate: Map<string, number[]>;
   stressByDate: Map<string, StressSample[]>;
@@ -321,22 +347,55 @@ export function buildPrimaryOvernightMap(
 }
 
 /**
- * Sleep regularity for the 14 nights ending on `date` (primary overnight episodes), shared by
+ * Share of the day's longest sleep from which another one is a main sleep too (app's own choice).
+ * Some people sleep in two near-equal parts, and which one is longer changes from day to day.
+ */
+const NEAR_EQUAL_SLEEP_SHARE = 0.75;
+
+const scheduleEpisodesCache = new WeakMap<StoredSleepRow[], StoredSleepRow[][]>();
+
+/**
+ * The day's main sleeps in time order, for clock times only: those of 3 hours or more that are at
+ * least 75 % as long as the longest. Usually one, none on a day with only a nap. Bedtime is read
+ * from the first and the time someone gets up for the day from the last. Duration, stages and
+ * vitals use `getPrimaryOvernightEpisode`.
+ */
+export function getScheduleEpisodes(sessions: StoredSleepRow[]): StoredSleepRow[][] {
+  let result = scheduleEpisodesCache.get(sessions);
+  if (!result) {
+    const longest = getPrimaryOvernightEpisode(sessions);
+    const minMin = longest ? NEAR_EQUAL_SLEEP_SHARE * clipOverlappingDurationMin(longest) : 0;
+    result = groupSleepEpisodes(sessions)
+      .filter((ep) => isScheduleSleep(ep) && clipOverlappingDurationMin(ep) >= minMin)
+      .sort((a, b) => getEpisodeWindow(a).startTime - getEpisodeWindow(b).startTime);
+    scheduleEpisodesCache.set(sessions, result);
+  }
+  return result;
+}
+
+/** One night's times for `calculateSleepRegularity`; null on a day without a main sleep. */
+export function getScheduleNight(
+  date: string,
+  sessions: StoredSleepRow[],
+): { date: string; startTime: number; endTime: number; tzOffsetMin: number | null } | null {
+  const ep = getScheduleEpisodes(sessions)[0];
+  return ep ? { date, ...getEpisodeWindow(ep), tzOffsetMin: extractEpisodeTzOffsetMin(ep) } : null;
+}
+
+/**
+ * Sleep regularity for the 14 nights ending on `date` (main sleeps, naps left out), shared by
  * Today and Trends so the consistency part of the sleep score is identical on both.
  */
 export function resolveSleepRegularityForDate(
   date: string,
-  primaryEpisodeByDate: Map<string, StoredSleepRow[]>,
+  sleepByDate: Map<string, StoredSleepRow[]>,
   timeZone: string,
 ): SleepRegularityResult | null {
-  const nights: Array<{ date: string; startTime: number; endTime: number; tzOffsetMin?: number | null }> =
-    [];
+  const nights: Array<NonNullable<ReturnType<typeof getScheduleNight>>> = [];
   for (let i = 13; i >= 0; i--) {
     const d = shiftIsoDate(date, -i);
-    const ep = primaryEpisodeByDate.get(d);
-    if (!ep) continue;
-    const win = getEpisodeWindow(ep);
-    nights.push({ date: d, startTime: win.startTime, endTime: win.endTime, tzOffsetMin: extractEpisodeTzOffsetMin(ep) });
+    const night = getScheduleNight(d, sleepByDate.get(d) ?? []);
+    if (night) nights.push(night);
   }
   return calculateSleepRegularity(nights, timeZone);
 }
@@ -549,6 +608,15 @@ export function meanValidRhr(vals: number[]): number | null {
   return Math.round((valid.reduce((a, b) => a + b, 0) / valid.length) * 10) / 10;
 }
 
+/** Usual resting HR (bpm): the 60-day baseline mean over nights from every source, or null. */
+export function usualRestingHrBpm(vals: number[]): number | null {
+  const stats = computeStats(
+    vals.filter((v) => Number.isFinite(v) && v >= 30 && v <= 130),
+    MIN_STD_RHR_BPM,
+  );
+  return stats ? Math.round(stats.mean * 10) / 10 : null;
+}
+
 /** Mean SpO2 (%) rounded to 0.1; null for an empty list. */
 export function averageSpo2(vals: number[]): number | null {
   if (vals.length === 0) return null;
@@ -673,8 +741,11 @@ export function resolveDetectedActivitiesForDate(params: {
   };
 }
 
+/** Where a night's resting HR came from. The three run at different levels for the same person. */
+export type RestingHrSource = 'band' | 'steady' | 'average';
+
 /**
- * Resting HR (bpm) for `date`, first available of:
+ * Resting HR (bpm) for `date` with its source, first available of:
  * 1. the band's own resting HR for that date;
  * 2. the night's stored sleep resting HR (lowest steady 15-minute stretch, `getOvernightEpisodeRestHr`);
  * 3. the night's average sleeping HR (bands whose HR is too sparse for 2).
@@ -683,22 +754,31 @@ export function resolveDetectedActivitiesForDate(params: {
  * of a day spent awake sit well above a sleeping resting HR, so they would show as a sudden rise
  * and lift the 60-day baseline. Strain and calories use that baseline on such a date.
  */
+export function resolveRestingHrReading(
+  date: string,
+  explicitRhrMap: Map<string, number>,
+  sessions: StoredSleepRow[],
+): { bpm: number; source: RestingHrSource } | null {
+  const explicit = explicitRhrMap.get(date);
+  if (isValidPhysiologicalRhr(explicit)) return { bpm: explicit, source: 'band' };
+  // Band sends no resting HR: lowest steady 15-minute stretch of the night's sleeping HR.
+  const sleepRestHr = getOvernightEpisodeRestHr(sessions);
+  if (isValidPhysiologicalRhr(sleepRestHr)) return { bpm: sleepRestHr, source: 'steady' };
+  // Pick the longest sleep episode (including split nights) with valid average HR.
+  const overnightHr = getOvernightEpisodeAvgHr(sessions);
+  if (isValidPhysiologicalRhr(overnightHr)) {
+    return { bpm: overnightHr, source: 'average' };
+  }
+  return null;
+}
+
+/** The value of `resolveRestingHrReading` alone, for uses where the source makes no difference. */
 export function resolveRestingHr(
   date: string,
   explicitRhrMap: Map<string, number>,
   sessions: StoredSleepRow[],
 ): number | null {
-  const explicit = explicitRhrMap.get(date);
-  if (isValidPhysiologicalRhr(explicit)) return explicit;
-  // Band sends no resting HR: lowest steady 15-minute stretch of the night's sleeping HR.
-  const sleepRestHr = getOvernightEpisodeRestHr(sessions);
-  if (isValidPhysiologicalRhr(sleepRestHr)) return sleepRestHr;
-  // Pick the longest sleep episode (including split nights) with valid average HR.
-  const overnightHr = getOvernightEpisodeAvgHr(sessions);
-  if (isValidPhysiologicalRhr(overnightHr)) {
-    return overnightHr;
-  }
-  return null;
+  return resolveRestingHrReading(date, explicitRhrMap, sessions)?.bpm ?? null;
 }
 
 /** The 20th percentile of heart rate while awake, or null with less than 4 hours of readings. */
@@ -764,7 +844,7 @@ export function downsampleHr(
   return out;
 }
 
-const STEP_BASED_WORKOUT_RE = /(run|walk|hike|jog|treadmill|elliptical|stair|climb)/i;
+const STEP_BASED_WORKOUT_RE = /(run|walk|hik|mountaineer|jog|treadmill|elliptical|stair|climb)/i;
 
 function extractNonStepWorkoutIntervals(workouts: StoredWorkoutRow[]): SleepInterval[] {
   const out: SleepInterval[] = [];
@@ -777,14 +857,19 @@ function extractNonStepWorkoutIntervals(workouts: StoredWorkoutRow[]): SleepInte
   return out;
 }
 
-function unmonitoredWorkoutCalories(hr: HeartRateSample[], workouts: StoredWorkoutRow[]): number {
-  let extra = 0;
+/** Calories and steps of workouts without any heart rate, whose own calories are used. */
+function unmonitoredWorkouts(
+  hr: HeartRateSample[],
+  workouts: StoredWorkoutRow[],
+): { kcal: number; steps: number } {
+  const extra = { kcal: 0, steps: 0 };
   for (const w of workouts) {
     if (w.calories == null || !Number.isFinite(w.calories) || w.calories <= 0) continue;
     if (w.endTime <= w.startTime) continue;
     const hasHrInside = hr.some((s) => s.timestamp >= w.startTime && s.timestamp <= w.endTime);
     if (!hasHrInside) {
-      extra += w.calories;
+      extra.kcal += w.calories;
+      extra.steps += Math.max(0, w.steps || 0);
     }
   }
   return extra;
@@ -810,24 +895,25 @@ export function resolveActiveCalories(
   movement?: Omit<MovementData, 'exercise'> & { labels?: ActivityLabel[] },
 ): { kcal: number; source: CaloriesSource } {
   const nonStepIntervals = dayWorkouts ? extractNonStepWorkoutIntervals(dayWorkouts) : undefined;
+  const unmonitored = unmonitoredWorkouts(hr, dayWorkouts ?? []);
   const est = calculateHrEnergy(
     hr,
     profile,
     restingHr,
     calibratedVo2Max,
     sleepIntervals,
-    dailySteps,
+    // Those workouts bring their own calories, so their steps must not be paid again as walking.
+    dailySteps == null ? dailySteps : Math.max(0, dailySteps - unmonitored.steps),
     nonStepIntervals,
     movement && {
       ...movement,
       exercise: [...(dayWorkouts ?? []), ...(movement.labels ?? []).filter((l) => !l.dismissed)],
     },
   );
-  const extraUnmonitored = dayWorkouts ? unmonitoredWorkoutCalories(hr, dayWorkouts) : 0;
   if (est && est.coverageMinutes >= 120) {
-    return { kcal: Math.round(est.activeKcal + extraUnmonitored), source: 'heart_rate' };
+    return { kcal: Math.round(est.activeKcal + unmonitored.kcal), source: 'heart_rate' };
   }
-  const combinedHrKcal = est ? Math.round(est.activeKcal + extraUnmonitored) : 0;
+  const combinedHrKcal = est ? Math.round(est.activeKcal + unmonitored.kcal) : 0;
   if (est && est.coverageMinutes >= 30 && combinedHrKcal >= deviceKcal) {
     return { kcal: combinedHrKcal, source: 'heart_rate' };
   }
@@ -882,6 +968,7 @@ export function attachWorkoutVo2Estimates(
     return {
       ...w,
       vo2MaxEstimate: evalResult.estimate ? evalResult.estimate.vo2Max : null,
+      ...(evalResult.estimate?.roughEstimate ? { vo2RoughEstimate: true } : {}),
       vo2ExcludedByElevation: evalResult.excludedByElevation,
     };
   });
@@ -954,21 +1041,6 @@ export function collectDailyTzOffsets(
     }
   }
   return out;
-}
-
-/**
- * Heart-rate low point timing (% of the night) used by the no-HRV recovery formula. Uses the
- * primary overnight episode only, with the previous day's and the day's HR so a night that
- * starts before midnight is covered. Shared by Today and Trends so both score it the same.
- */
-export function resolveRecoveryHrDipPct(
-  primaryEpisode: StoredSleepRow[] | null | undefined,
-  prevDayHr: HeartRateSample[],
-  dayHr: HeartRateSample[],
-): number | null {
-  if (!primaryEpisode || primaryEpisode.length === 0) return null;
-  const win = getEpisodeWindow(primaryEpisode);
-  return calculateOvernightHrDip([...prevDayHr, ...dayHr], win.startTime, win.endTime)?.nadirPct ?? null;
 }
 
 /**

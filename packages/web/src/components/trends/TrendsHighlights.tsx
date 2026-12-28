@@ -87,8 +87,11 @@ export const TrendsHighlights = memo(function TrendsHighlights({
 
     const head = sorted.slice(0, 7);
     const tail = sorted.slice(-7);
-    const rhrNow = avg(tail.map((p) => p.restingHrBpm));
-    const rhrThen = avg(head.map((p) => p.restingHrBpm));
+    // Only days whose resting HR came from the same source as the newest one are compared.
+    const rhrSource = [...tail].reverse().find((p) => p.restingHrBpm != null)?.restingHrSource;
+    const rhrOf = (p: TrendPoint) => (p.restingHrSource === rhrSource ? p.restingHrBpm : null);
+    const rhrNow = avg(tail.map(rhrOf));
+    const rhrThen = avg(head.map(rhrOf));
     const hrvNow = avg(tail.map((p) => p.hrvMs));
     const hrvThen = avg(head.map((p) => p.hrvMs));
 

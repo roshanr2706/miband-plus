@@ -1,5 +1,6 @@
 import { dedupeStoredWorkouts } from '../domain/dedupe.js';
 import type { WorkoutRecord } from '../domain/types.js';
+import { fitnessAgeFor, friendVo2, VO2_MAX_MIN_PLAUSIBLE } from './friendNorms.js';
 import { estimateMaxHr } from './strain.js';
 import { clamp, round1 } from './stats.js';
 
@@ -17,6 +18,8 @@ export interface Vo2NormRange {
 export interface WorkoutVo2Estimate {
   vo2Max: number;
   method: 'running_calibrated' | 'walking_calibrated';
+  /** Set for a walk by someone under `WALK_TEST_TESTED_FROM_AGE`. */
+  roughEstimate?: true;
 }
 
 export interface WorkoutVo2Evaluation {
@@ -41,6 +44,11 @@ export interface CardioFitnessResult {
   /** Negative means estimated fitness age is younger than actual chronological age. */
   ageDelta: number | null;
   method: CardioFitnessMethod;
+  /**
+   * Set when the VO2 max comes from walks by someone under `WALK_TEST_TESTED_FROM_AGE`. It is only
+   * shown, as rough: rating and fitness age stay null, and `trustedVo2Max` leaves it out.
+   */
+  roughEstimate?: true;
   /** Number of qualifying outdoor sessions (runs or brisk walks) used for calibration. */
   calibratedRunsCount: number;
   /** Number of otherwise-qualifying runs/walks excluded from VO2 calibration due to hilly/steep terrain. */
@@ -146,41 +154,24 @@ function hasSufficientActiveZoneCoverage(w: WorkoutRecord, minRatio: number): bo
   return totalZoneSec / w.durationSec >= minRatio;
 }
 
+/** Oxygen cost of running on the flat, mL/kg per metre (ACSM running equation), at every speed. */
+const RUNNING_O2_COST_PER_M = 0.2;
+/** Youngest age of the people the walk test was built on, 30 to 69 (Kline et al. 1987, PubMed 3600239). */
+const WALK_TEST_TESTED_FROM_AGE = 30;
 /**
- * ACSM running equation (`VO2 = 0.200 * v + 3.5`) is formally validated for speeds >= 134 m/min
- * (~8.0 km/h, 7'30"/km). Below 134 m/min (slow jogging 5.4–8.0 km/h), recreational runners exhibit
- * higher net oxygen cost per meter due to greater vertical oscillation and braking (Hall et al.
- * 2004; Loftin et al. 2010).
- *
- * Applies a continuous, strictly monotonic linear economy ramp from +0% at 134 m/min (`0.200`)
- * up to +10% at 90 m/min (`0.220`), leaving standard/fast running (>= 134 m/min) untouched.
+ * Youngest age that gets a VO2 max from a walk at all. From here to `WALK_TEST_TESTED_FROM_AGE` it
+ * is a rough estimate: studies in college students disagree, and one reads it 16 to 23 % too high
+ * (links in docs/algorithms.md).
  */
-const SLOW_JOG_THRESHOLD_M_PER_MIN = 134;
-const MIN_RUN_SPEED_M_PER_MIN = 90;
-const MAX_SLOW_JOG_EXTRA_COEF = 0.02;
-
-/**
- * Horizontal oxygen cost coefficient `c` in the ACSM running equation, mL/kg per metre. 0.200 at
- * or above 134 m/min (about 8 km/h, the ACSM value), rising linearly to 0.220 at 90 m/min because
- * slow jogging costs more oxygen per metre. Speeds below 90 m/min use the 90 m/min value.
- */
-export function runningOxygenCostCoef(speedMPerMin: number): number {
-  if (speedMPerMin >= SLOW_JOG_THRESHOLD_M_PER_MIN) return 0.2;
-  const clamped = Math.max(MIN_RUN_SPEED_M_PER_MIN, speedMPerMin);
-  const ratio =
-    (SLOW_JOG_THRESHOLD_M_PER_MIN - clamped) /
-    (SLOW_JOG_THRESHOLD_M_PER_MIN - MIN_RUN_SPEED_M_PER_MIN);
-  return 0.2 + MAX_SLOW_JOG_EXTRA_COEF * ratio;
-}
+const WALK_TEST_MIN_AGE = 18;
 
 /**
  * Estimates single-session VO2 max (mL/kg/min) for a qualifying flat outdoor workout:
  *   - Flat outdoor running (>= 15 min, >= 1.5 km, 90–350 m/min ≈ 5.4–21 km/h, 55–98% HRR,
- *     cadence >= 115 spm when reported, flat terrain): ACSM running equation `3.5 + (c * speed) / %HRR`,
- *     where `c = 0.200` for `speed >= 134 m/min` (~8.0 km/h) and smoothly ramps up to `0.220`
- *     at `90 m/min` (~5.4 km/h) for slow-jogging running economy.
+ *     cadence >= 115 spm when reported, flat terrain): ACSM running equation
+ *     `3.5 + (0.200 * speed) / %HRR`.
  *   - Flat outdoor brisk walking (>= 15 min, >= 1.6 km / 1 mile, 83–125 m/min ≈ 5.0–7.5 km/h,
- *     30–85% HRR, flat terrain): Kline et al. (1987) Rockport 1-Mile Walk Test equation.
+ *     30–85% HRR, flat terrain, age 18 or over, rough under 30): Kline et al. (1987) Rockport 1-Mile Walk Test equation.
  *
  * `estimate` is null when the workout does not qualify or fails the forgotten-timer, elevation or
  * sanity guards. `excludedByElevation` is true when an otherwise qualifying run or walk was
@@ -240,8 +231,7 @@ export function evaluateWorkoutVo2Detailed(
       return { estimate: null, excludedByElevation: true };
     }
 
-    const vo2AtPace = runningOxygenCostCoef(speedMPerMin) * speedMPerMin + 3.5;
-    const vo2Run = clamp(3.5 + (vo2AtPace - 3.5) / pctHrr, 20, 78);
+    const vo2Run = clamp(3.5 + (RUNNING_O2_COST_PER_M * speedMPerMin) / pctHrr, VO2_MAX_MIN_PLAUSIBLE, 78);
     if (!Number.isFinite(vo2Run)) return none;
     return {
       estimate: { vo2Max: round1(vo2Run), method: 'running_calibrated' },
@@ -258,9 +248,9 @@ export function evaluateWorkoutVo2Detailed(
     if (w.durationSec < 900 || w.distanceM < 1600) return none;
     if (!(speedMPerMin >= 83 && speedMPerMin <= 125)) return none;
     if (!(pctHrr >= 0.3 && pctHrr <= 0.85)) return none;
-    // Kline et al. (1987) is an adult equation requiring actual body weight (avoid fabricating weight).
+    // The equation needs a real body weight, so none is made up.
     if (
-      ctx.actualAge < 18 ||
+      ctx.actualAge < WALK_TEST_MIN_AGE ||
       ctx.weightKg == null ||
       !Number.isFinite(ctx.weightKg) ||
       ctx.weightKg < 30 ||
@@ -284,12 +274,21 @@ export function evaluateWorkoutVo2Detailed(
       0.1565 * w.avgHr;
     if (!Number.isFinite(vo2Walk)) return none;
     return {
-      estimate: { vo2Max: round1(clamp(vo2Walk, 20, 62)), method: 'walking_calibrated' },
+      estimate: {
+        vo2Max: round1(clamp(vo2Walk, VO2_MAX_MIN_PLAUSIBLE, 62)),
+        method: 'walking_calibrated',
+        ...(ctx.actualAge < WALK_TEST_TESTED_FROM_AGE ? { roughEstimate: true as const } : {}),
+      },
       excludedByElevation: false,
     };
   }
 
   return none;
+}
+
+/** The VO2 max to calculate with (body age, calories): null when there is none or only a rough one. */
+export function trustedVo2Max(fitness: CardioFitnessResult): number | null {
+  return fitness.roughEstimate ? null : fitness.vo2Max;
 }
 
 /**
@@ -299,7 +298,7 @@ export function evaluateWorkoutVo2Detailed(
  *      calibration across up to the latest 10 qualifying flat outdoor runs.
  *   2. Priority 2 (`walking_calibrated`): chronological clamped EWMA of Rockport 1-Mile Walk
  *      calibration across up to the latest 10 qualifying brisk flat outdoor walks when no
- *      qualifying runs exist.
+ *      qualifying runs exist. Under 30 this is a rough VO2 max with no rating or Fitness Age.
  *   3. `insufficient`: returns null VO2 max / Fitness Age so the UI prompts outdoor cardio
  *      instead of fabricating an inflated resting-HR-ratio score.
  */
@@ -316,21 +315,13 @@ export function calculateCardioFitness(input: {
   const maxHrUsed = estimateMaxHr(actualAge, input.customMaxHr);
   const rhr = input.restingHrBaseline;
 
-  // FRIEND Registry 50th-percentile linear age-sex reference norm
-  const normParams =
-    input.sex === 'male'
-      ? { intercept: 54.4, slope: 0.38 }
-      : input.sex === 'female'
-        ? { intercept: 45.8, slope: 0.34 }
-        : { intercept: 50.1, slope: 0.36 };
-
-  const normAtAge = Math.max(15, normParams.intercept - normParams.slope * actualAge);
+  // FRIEND percentiles for this age and sex. The five labels between them are the app's own choice.
   const normRange: Vo2NormRange = {
-    normMid: round1(normAtAge),
-    fairMin: round1(normAtAge * 0.82),
-    goodMin: round1(normAtAge * 0.95),
-    excellentMin: round1(normAtAge * 1.08),
-    superiorMin: round1(normAtAge * 1.2),
+    normMid: round1(friendVo2(actualAge, input.sex, 50)),
+    fairMin: round1(friendVo2(actualAge, input.sex, 20)),
+    goodMin: round1(friendVo2(actualAge, input.sex, 40)),
+    excellentMin: round1(friendVo2(actualAge, input.sex, 60)),
+    superiorMin: round1(friendVo2(actualAge, input.sex, 80)),
   };
 
   if (rhr == null || !Number.isFinite(rhr) || rhr < 30 || rhr >= maxHrUsed - 20) {
@@ -411,11 +402,24 @@ export function calculateCardioFitness(input: {
     };
   }
 
-  const minFitAge = Math.min(18, actualAge);
-  const maxFitAge = Math.max(80, actualAge);
-  const fitnessAge = Math.round(
-    clamp((normParams.intercept - vo2Max) / normParams.slope, minFitAge, maxFitAge),
-  );
+  if (method === 'walking_calibrated' && actualAge < WALK_TEST_TESTED_FROM_AGE) {
+    return {
+      vo2Max,
+      rating: null,
+      fitnessAge: null,
+      actualAge,
+      ageDelta: null,
+      method,
+      roughEstimate: true,
+      calibratedRunsCount,
+      excludedHillyWorkoutsCount,
+      maxHrUsed,
+      restingHrUsed,
+      normRange,
+    };
+  }
+
+  const fitnessAge = fitnessAgeFor(vo2Max, actualAge, input.sex);
   const ageDelta = fitnessAge - actualAge;
 
   // Compare directly against displayed `normRange` boundaries so badge and scale always agree.

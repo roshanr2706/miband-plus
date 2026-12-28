@@ -296,14 +296,18 @@ describe('Issue #29 Item 2: Health Monitor / Illness Radar & Strain Cap', () => 
     expect(target.adviceCode).toBe('health_alert_rest');
   });
 
-  it('triggers alert on low overnight SpO2 median (< 94%) even if RHR/HRV are normal', () => {
-    const hm = calculateHealthMonitor({
+  it('triggers alert on a second night of SpO2 well under the usual even if RHR/HRV are normal', () => {
+    const night = {
       restingHrBpm: 52,
       hrvMs: 64,
       overnightSpo2Median: 93.2,
       baselineRhrValues: baselineRhr,
       baselineHrvValues: baselineHrv,
-    });
+      baselineSpo2Values: Array(14).fill(96.5),
+    };
+    const first = calculateHealthMonitor(night);
+    expect(first.status).toBe('watch');
+    const hm = calculateHealthMonitor({ ...night, previousNight: first });
     expect(hm.status).toBe('alert');
     expect(hm.recommendRest).toBe(true);
     expect(hm.reasonCodes).toContain('low_spo2');
@@ -398,25 +402,43 @@ describe('Issue #29 Item 3: Daytime Stress & Stress -> Next-Day HRV Correlation'
     expect(res.balanceScore).toBeLessThanOrEqual(100);
   });
 
-  it('computes daytime stress -> next-day HRV correlation accurately', () => {
-    const days = [
-      { date: '2026-12-01', stressAvg: 58, hrvMs: 66 },
-      { date: '2026-12-02', stressAvg: 28, hrvMs: 52 }, // after high stress (12-01)
-      { date: '2026-12-03', stressAvg: 62, hrvMs: 68 }, // after calm (12-02)
-      { date: '2026-12-04', stressAvg: 30, hrvMs: 50 }, // after high stress (12-03)
-      { date: '2026-12-05', stressAvg: 55, hrvMs: 70 }, // after calm (12-04)
-      { date: '2026-12-06', stressAvg: 26, hrvMs: 54 }, // after high stress (12-05)
-      { date: '2026-12-07', stressAvg: 60, hrvMs: 69 }, // after calm (12-06)
-      { date: '2026-12-08', stressAvg: 32, hrvMs: 51 }, // after high stress (12-07)
-      { date: '2026-12-09', stressAvg: 30, hrvMs: 67 }, // after calm (12-08)
-    ];
+  /** `n` days with stress 60 or 30 in turn; `hrv(afterHigh, i)` is the night after. */
+  const stressDays = (n: number, hrv: (afterHigh: boolean, i: number) => number) =>
+    Array.from({ length: n }, (_, i) => ({
+      date: shiftIsoDate('2026-11-01', i),
+      stressAvg: i % 2 === 0 ? 60 : 30,
+      hrvMs: hrv(i % 2 === 1, i),
+    }));
 
-    const corr = calculateStressHrvCorrelation(days);
-    expect(corr).not.toBeNull();
-    expect(corr!.pairedDays).toBe(8);
-    expect(corr!.highStressNextHrvAvg).toBeCloseTo(51.8, 1);
-    expect(corr!.calmNextHrvAvg).toBeCloseTo(68.5, 1);
+  it('compares next-night HRV after higher-stress and calmer days', () => {
+    const corr = calculateStressHrvCorrelation(
+      stressDays(23, (afterHigh, i) => (afterHigh ? 52 : 68) + (i % 3) - 1),
+    );
+    expect(corr).toMatchObject({ pairedDays: 22, highStressDays: 11, calmDays: 11, direction: 'lower' });
+    expect(corr!.highStressNextHrvAvg).toBeCloseTo(52, 0);
+    expect(corr!.calmNextHrvAvg).toBeCloseTo(68, 0);
     expect(corr!.hrvDiffPct).toBeLessThan(-20);
+  });
+
+  it('needs 21 pairs and 7 days on each side', () => {
+    const drop = (afterHigh: boolean) => (afterHigh ? 50 : 70);
+    expect(calculateStressHrvCorrelation(stressDays(21, drop))).toBeNull(); // 20 pairs
+    expect(calculateStressHrvCorrelation(stressDays(22, drop))).not.toBeNull();
+    const fewHigh = stressDays(30, drop).map((d, i) => ({ ...d, stressAvg: i % 5 === 0 ? 60 : 30 }));
+    expect(calculateStressHrvCorrelation(fewHigh)).toBeNull(); // 6 high days
+  });
+
+  it('says neither lower nor higher when the gap could be chance', () => {
+    const noisy = [30, 90, 45, 75, 60, 50, 80];
+    const corr = calculateStressHrvCorrelation(
+      stressDays(29, (afterHigh, i) => noisy[i % 7] * (afterHigh ? 0.93 : 1)),
+    );
+    expect(corr!.hrvDiffPct).not.toBe(0);
+    expect(corr!.direction).toBe('none');
+    expect(calculateStressHrvCorrelation(stressDays(25, () => 60))!.direction).toBe('none');
+    expect(
+      calculateStressHrvCorrelation(stressDays(25, (afterHigh) => (afterHigh ? 66 : 60)))!.direction,
+    ).toBe('higher');
   });
 });
 
@@ -428,7 +450,7 @@ describe('Dashboard Sync vs Async Parity with Sleep Depth, Health Monitor & Stre
     const rhrMap = new Map<string, number>();
     const stressByDate = new Map<string, StressSample[]>();
 
-    for (let i = 14; i >= 0; i--) {
+    for (let i = 29; i >= 0; i--) {
       const date = shiftIsoDate(targetDate, -i);
       const localMidnight = Math.floor(Date.parse(`${date}T00:00:00+08:00`) / 1000);
       const isAlertDay = i === 0;
@@ -521,12 +543,12 @@ describe('Dashboard Sync vs Async Parity with Sleep Depth, Health Monitor & Stre
     expect(syncOverview.stress.sampleCount).toBe(10);
     expect(syncOverview.stressSeries).toHaveLength(10);
 
-    const syncTrends = buildTrends(syncReader, 14, targetDate, 'default', tz);
-    const asyncTrends = await buildTrendsAsync(asyncReader, 14, targetDate, 'default', tz);
+    const syncTrends = buildTrends(syncReader, 30, targetDate, 'default', tz);
+    const asyncTrends = await buildTrendsAsync(asyncReader, 30, targetDate, 'default', tz);
     expect(asyncTrends).toEqual(syncTrends);
     expect(syncTrends.avgStress).not.toBeNull();
     expect(syncTrends.stressHrvCorrelation).not.toBeNull();
-    expect(syncTrends.stressHrvCorrelation!.hrvDiffPct).toBeLessThan(0);
+    expect(syncTrends.stressHrvCorrelation!.direction).toBe('lower');
   });
 
   it('filters sleep-interval samples out of downsampleStress to match calculateDailyStress', () => {
@@ -574,8 +596,8 @@ describe('Dashboard Sync vs Async Parity with Sleep Depth, Health Monitor & Stre
         avgHr: 52,
       });
       rhrMap.set(date, 52);
-      // 14-day personal baseline at 98–99%; target night drops to 95% (-3.5% pts, < 95.5%)
-      spo2ByDate.set(date, offset === 0 ? [95, 95, 95, 95] : [98, 99, 98, 99]);
+      // 14-day personal baseline at 98–99%; target night drops to 93%
+      spo2ByDate.set(date, offset === 0 ? [93, 93, 93, 93] : [98, 99, 98, 99]);
     }
 
     const syncReader: PulseDataReader = {
@@ -587,7 +609,8 @@ describe('Dashboard Sync vs Async Parity with Sleep Depth, Health Monitor & Stre
         for (const [k, v] of spo2ByDate) if (k >= s && k <= e) out.set(k, v);
         return out;
       },
-      getSpO2SamplesByTimestampRange: () => [95, 95, 95, 95],
+      getSpO2SamplesByTimestampRange: (s) =>
+        spo2ByDate.get(sleepRows.find((r) => r.startTime === s)?.date ?? '') ?? [],
       getStepsByDateRange: () => new Map(),
       getCaloriesByDateRange: () => new Map(),
       getWorkoutsByDateRange: () => [],
@@ -598,7 +621,7 @@ describe('Dashboard Sync vs Async Parity with Sleep Depth, Health Monitor & Stre
     const spo2Signal = overview.healthMonitor.signals.find((s) => s.key === 'spo2');
     expect(spo2Signal?.baselineMean).toBeGreaterThanOrEqual(98);
     expect(spo2Signal?.severity).toBe('alert');
-    expect(overview.healthMonitor.status).toBe('alert');
+    expect(overview.healthMonitor.status).toBe('watch'); // the first such night
     expect(overview.healthMonitor.reasonCodes).toContain('low_spo2');
   });
 

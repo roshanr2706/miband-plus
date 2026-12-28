@@ -34,6 +34,8 @@ interface Story {
   off?: Array<[string, string]>;
   /** How the user rated the night that ended on a date (1–5). */
   ratings?: Record<string, number>;
+  /** A learned bonus in use, in points. */
+  offset?: number;
   /** Last synced sample. */
   until: string;
 }
@@ -109,6 +111,8 @@ function reader(story: Story): PulseDataReader {
     getCaloriesByDateRange: () => new Map(),
     getWorkoutsByDateRange: () => [],
     getUserProfile: () => DEFAULT_USER_PROFILE,
+    getRecoveryTuningByDateRange: () =>
+      story.offset ? [{ date: D0, offset: story.offset, lossScale: 1, active: true, reset: false }] : [],
     getSleepRatingsByDateRange: (s, e) =>
       new Map(Object.entries(story.ratings ?? {}).filter(([d]) => d >= s && d <= e)),
   };
@@ -539,6 +543,23 @@ describe('how the user says they slept', () => {
     expect(base.carried?.fromDate).toBe(D0);
     expect(rated.score).toBeLessThan(base.score!);
     expect(rated.sleepRatingAdjustment).toBe(0);
+  });
+});
+
+describe('a nap after a night awake, with something added to the score', () => {
+  const nap = (minutes: number, extra: Partial<Story>) => {
+    const end = new Date(Date.parse(`${D1}T09:00:00Z`) + minutes * 60000).toISOString().slice(0, 16);
+    const sleeps = minutes > 0 ? [...ordinaryNights(), { start: `${D1}T09:00`, end }] : ordinaryNights();
+    return day({ sleeps, until: `${D1}T20:00`, ...extra }, D1).recovery.score!;
+  };
+
+  it.each([
+    ['a learned bonus', { offset: 8 }],
+    ['a good answer', { ratings: { [D0]: 5, [D1]: 5 } }],
+    ['both', { offset: 8, ratings: { [D0]: 5, [D1]: 5 } }],
+  ])('never scores lower for sleeping longer: %s', (_name, extra) => {
+    const scores = [180, 240, 270, 300, 330, 360, 420, 480].map((m) => nap(m, extra));
+    expect(scores).toEqual([...scores].sort((a, b) => a - b));
   });
 });
 

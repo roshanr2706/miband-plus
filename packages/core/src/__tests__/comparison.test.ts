@@ -106,6 +106,47 @@ describe('Issue #36: Today vs. 7D Avg vs. 30D Avg Period Comparison', () => {
     expect(pastByKey.get('strain')?.w7.sentiment).toBe('negative');
   });
 
+  it("widens a dead band to half the person's own spread once there are 7 earlier values", () => {
+    const targetDate = '2026-12-13';
+    // Resting HR swings 48 to 56 around 52 (SD about 4): a change of 1.5 is an ordinary day.
+    const build = (nPrior: number, todayRhr: number, swing = 4) =>
+      computePeriodComparison({
+        targetDate,
+        isTargetToday: false,
+        dailyPoints: [
+          ...Array.from({ length: nPrior }, (_, i) =>
+            makePoint(shiftIsoDate(targetDate, -1 - i), { restingHrBpm: 52 + (i % 2 === 0 ? swing : -swing) }),
+          ),
+          makePoint(targetDate, { restingHrBpm: todayRhr }),
+        ],
+      }).rows.find((r) => r.key === 'rhr')!;
+    expect(build(30, 53.5).w30.sentiment).toBe('neutral');
+    expect(build(30, 55).w30.sentiment).toBe('negative');
+    expect(build(30, 49).w30.sentiment).toBe('positive');
+    // Six values are too few to know the spread: the fixed 1 bpm applies.
+    expect(build(6, 53.5).w30.sentiment).toBe('negative');
+    // Very steady people keep the fixed dead band, never a smaller one.
+    expect(build(30, 52.8, 0.1).w30.sentiment).toBe('neutral');
+    expect(build(30, 53.2, 0.1).w30.sentiment).toBe('negative');
+    // One spread for both columns, so 7 and 30 days are judged alike.
+    expect(build(30, 54.5).w7.delta).toBeLessThan(2);
+    expect(build(30, 54.5).w7.sentiment).toBe('neutral');
+  });
+
+  it("keeps the compared day out of its own spread", () => {
+    const targetDate = '2026-12-13';
+    const rows = computePeriodComparison({
+      targetDate,
+      isTargetToday: false,
+      dailyPoints: [
+        ...Array.from({ length: 10 }, (_, i) => makePoint(shiftIsoDate(targetDate, -1 - i))),
+        makePoint(targetDate, { steps: 60000 }),
+        makePoint(shiftIsoDate(targetDate, 1), { steps: 90000 }),
+      ],
+    }).rows;
+    expect(rows.find((r) => r.key === 'steps')!.w30.sentiment).toBe('positive');
+  });
+
   it('handles sparse/missing history and lists missing target-day metrics in excludedMetrics', () => {
     const targetDate = '2026-12-13';
     const res = computePeriodComparison({

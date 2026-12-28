@@ -2,6 +2,7 @@ import type { HeartRateSample, StrengthSession } from '../domain/types.js';
 import type { HrZoneMethod } from '../storage/types.js';
 import { shiftIsoDate } from '../time/index.js';
 import { hrZoneBounds, hrZoneOf } from './hrZones.js';
+import { cleanHrSamples, forEachHrSlice } from './hrSlices.js';
 
 export interface HrZonesMinutes {
   zone1: number; // 50-60% (Warm-up / Easy)
@@ -27,6 +28,10 @@ export interface StrainResult {
   zones: HrZonesMinutes;
   /** Lowest bpm of zones 1–5. */
   zoneBounds: number[];
+  /** Minutes at 40–59 % HRR (moderate effort, ACSM). */
+  moderateMin: number;
+  /** Minutes at 60 % HRR and up (vigorous effort, ACSM). */
+  vigorousMin: number;
 }
 
 export interface StrainOptions {
@@ -57,8 +62,11 @@ export function estimateMaxHr(age: number, customMaxHr?: number | null): number 
   return Math.round(208 - 0.7 * Math.min(100, Math.max(12, safeAge)));
 }
 
-/** Days of workouts (ending on the evaluated date, inclusive) searched for an observed max HR. */
-export const OBSERVED_MAX_HR_WINDOW_DAYS = 60;
+/**
+ * Days of workouts (ending on the evaluated date, inclusive) searched for an observed max HR. Max HR
+ * falls about 0.7 bpm a year (Tanaka 2001), so a value from most of a year ago still holds.
+ */
+export const OBSERVED_MAX_HR_WINDOW_DAYS = 365;
 /** Workouts shorter than this are ignored, so brief sessions with sensor spikes never count. */
 export const OBSERVED_MAX_HR_MIN_WORKOUT_SEC = 10 * 60;
 /** An observed max HR may raise the age estimate by at most this many bpm. */
@@ -140,9 +148,8 @@ export function resolveEffectiveMaxHr(
  * `OBSERVED_MAX_HR_WINDOW_DAYS` days before `date`, plus `date` itself, count. Workouts after
  * `date` never count, so past days are not rewritten by later training.
  *
- * Today and Trends both call this with workouts they already load (Today loads 60 days back,
- * Trends 60 days before its first evaluated date), so a given date resolves to the same max HR on
- * both screens without extra database queries.
+ * Today and Trends both load the workouts of the whole window before their first evaluated date
+ * (`workoutStart` in `queryPlanner.ts`), so a given date resolves to the same max HR on both.
  *
  * @param date ISO date (`YYYY-MM-DD`) being evaluated.
  */
@@ -163,6 +170,7 @@ export function resolveEffectiveMaxHrForDate(
 /**
  * How the last night affects what is carried:
  * - `rested`: slept enough, nothing carried.
+ * - `heavy_load`: slept enough, but the load was more than one night clears.
  * - `short_sleep` / `poor_sleep`: slept, but too little or too broken to clear everything.
  * - `awake`: the band was worn and there was no sleep, so everything is carried.
  * - `not_worn`: the band was off long enough to have missed a sleep. Nothing is carried.
@@ -170,6 +178,7 @@ export function resolveEffectiveMaxHrForDate(
  */
 export type CarryStatus =
   | 'rested'
+  | 'heavy_load'
   | 'short_sleep'
   | 'poor_sleep'
   | 'awake'
@@ -240,13 +249,40 @@ export function strainFromTrimp(
   return { strainPct: Math.round(raw), strainIndex: Math.round((raw / 100) * 21 * 10) / 10 };
 }
 
+/** The resting HR strain is scored with: the given one when plausible, else 60 bpm. */
+export function resolveStrainRestingHr(restingHr: number | null | undefined, maxHr: number): number {
+  return restingHr != null &&
+    Number.isFinite(restingHr) &&
+    restingHr >= 30 &&
+    restingHr <= Math.min(130, maxHr - 20)
+    ? restingHr
+    : 60;
+}
+
+/** Load counts from here up. Google's all-day wrist load also starts at 30 % HRR (Cardio Load paper, 2025). */
+export const TRIMP_FLOOR_HRR = 0.3;
+/** Full weight from here up, where moderate effort starts (ACSM). */
+export const TRIMP_FULL_WEIGHT_HRR = 0.4;
+/** Weight right at the floor (app's own choice). */
+const TRIMP_FLOOR_WEIGHT = 0.12;
+/** Moderate effort is 40–59 % HRR and vigorous effort starts at 60 % (ACSM). */
+const MODERATE_HRR = 0.4;
+const VIGOROUS_HRR = 0.6;
+
+export interface EffortTotals {
+  /** TRIMP before rounding. */
+  trimp: number;
+  rawTrimp: number;
+  zones: HrZonesMinutes;
+  moderateMin: number;
+  vigorousMin: number;
+}
+
 /** Load per minute at a share of heart rate reserve (see `calculateDailyStrain`). */
 function trimpPerMin(hrr: number, a: number, k: number): number {
-  if (hrr <= 0.25) return 0;
-  // Smooth quadratic ramp from light daily movement (0.25 HRR, weight 0.12)
-  // up to full Banister aerobic load (0.50 HRR, weight 1.0) to avoid step discontinuities.
-  const rampT = Math.min(1, (hrr - 0.25) / 0.25);
-  return (0.12 + 0.88 * rampT * rampT) * hrr * a * Math.exp(k * hrr);
+  if (hrr <= TRIMP_FLOOR_HRR) return 0;
+  const t = Math.min(1, (hrr - TRIMP_FLOOR_HRR) / (TRIMP_FULL_WEIGHT_HRR - TRIMP_FLOOR_HRR));
+  return (TRIMP_FLOOR_WEIGHT + (1 - TRIMP_FLOOR_WEIGHT) * t * t) * hrr * a * Math.exp(k * hrr);
 }
 
 /**
@@ -260,163 +296,135 @@ export function liftingTrimp(effort: number, minutes: number, sex: StrainOptions
   return minutes * trimpPerMin(effort / 10, a, k);
 }
 
+type RatedLift = Pick<StrengthSession, 'startTime' | 'endTime' | 'effort'>;
+
+/** What a lift adds to a day: the part of its felt load that heart rate missed. */
+export function missedLiftingTrimp(
+  lift: RatedLift,
+  trimpFromHr: number,
+  sex: StrainOptions['sex'],
+): number {
+  if (lift.effort == null || lift.endTime <= lift.startTime) return 0;
+  const minutes = (lift.endTime - lift.startTime) / 60;
+  return Math.max(0, liftingTrimp(lift.effort, minutes, sex) - trimpFromHr);
+}
+
+/** Adds up TRIMP and zone minutes from slices of time at one heart rate. `add` returns the slice's TRIMP. */
+export function createEffortMeter(
+  restingHr: number,
+  maxHr: number,
+  sex: StrainOptions['sex'],
+  zoneMethod?: HrZoneMethod,
+): { add(bpm: number, minutes: number): number; addLoad(trimp: number): void; result(): EffortTotals } {
+  const hrrSpan = Math.max(40, maxHr - restingHr);
+
+  // Banister (1991) sex-specific TRIMP coefficients:
+  // male: 0.64 * exp(1.92 * %HRR), female: 0.86 * exp(1.67 * %HRR), neutral midpoint: 0.75 * exp(1.80 * %HRR)
+  const { a, k } = trimpCoefficients(sex);
+
+  const zones: HrZonesMinutes = { zone1: 0, zone2: 0, zone3: 0, zone4: 0, zone5: 0 };
+  let moderate = 0;
+  let vigorous = 0;
+  let trimp = 0;
+
+  return {
+    add(bpm, minutes) {
+      const hrr = Math.max(0, Math.min(1.05, (bpm - restingHr) / hrrSpan));
+      const zone = hrZoneOf(bpm, maxHr, restingHr, zoneMethod);
+      if (zone > 0) zones[`zone${zone}` as keyof HrZonesMinutes] += minutes;
+      // Always by reserve, so the zone setting never changes cardio minutes.
+      if (hrr >= VIGOROUS_HRR) vigorous += minutes;
+      else if (hrr >= MODERATE_HRR) moderate += minutes;
+      const load = minutes * trimpPerMin(hrr, a, k);
+      trimp += load;
+      return load;
+    },
+    addLoad(load) {
+      trimp += load;
+    },
+    result() {
+      // Drop floating-point noise first, so the order the slices came in never tips a rounding.
+      const clean = (v: number) => Math.round(v * 1e6) / 1e6;
+      const whole = (v: number) => Math.round(clean(v));
+      return {
+        trimp,
+        rawTrimp: Math.round(clean(trimp) * 10) / 10,
+        zones: {
+          zone1: whole(zones.zone1),
+          zone2: whole(zones.zone2),
+          zone3: whole(zones.zone3),
+          zone4: whole(zones.zone4),
+          zone5: whole(zones.zone5),
+        },
+        moderateMin: whole(moderate),
+        vigorousMin: whole(vigorous),
+      };
+    },
+  };
+}
+
+/**
+ * Cardio minutes on the WHO scale: a vigorous minute counts as two moderate ones, so 150 a week
+ * means 150 moderate, 75 vigorous or any mix (WHO 2020).
+ */
+export function whoCardioMinutes(effort: { moderateMin: number; vigorousMin: number }): number {
+  return effort.moderateMin + 2 * effort.vigorousMin;
+}
+
 /**
  * Computes daily cardiovascular strain using Banister's exponential TRIMP model:
  *   %HRR = clamp((HR - RHR) / max(40, HRmax - RHR), 0, 1.05)
  *   dTRIMP = dt_min * weight * %HRR * a * exp(k * %HRR)
  * with sex-specific `a`/`k` (male 0.64/1.92, female 0.86/1.67, other 0.75/1.80).
  *
- * Only samples above 25% HRR count; `weight` ramps quadratically from 0.12 at 25% HRR to 1.0
- * at 50% HRR so light movement adds a little without a step. A sample covers the gap since the
- * previous one (at most 10 min, midpoint HR for gaps over 1 min); a gap over 15 minutes is
- * treated as off-wrist and credits one minute. The day's TRIMP is log-compressed to a 0–100%
- * strain (`ln(1 + T/14) / ln(1 + 240/14)`) and a 0–21 index. Also returns zone minutes
- * (see `hrZones.ts`). A rated strength session counts for at least its `liftingTrimp`: only the
- * part heart rate missed is added. See docs/algorithms.md.
+ * Only effort above 30% HRR counts; `weight` ramps quadratically from 0.12 there to 1.0 at 40% HRR,
+ * where moderate effort starts. How readings turn into minutes is in `forEachHrSlice`. The day's
+ * TRIMP is log-compressed against the wearer's own ceiling to a 0–100% strain
+ * (`ln(1 + T/14) / ln(1 + ceiling/14)`) and a 0–21 index. Also returns minutes per zone (see
+ * `hrZones.ts`), moderate and vigorous minutes. A rated strength session counts for at least its
+ * `liftingTrimp`: only the part heart rate missed is added. See docs/algorithms.md.
  */
 export function calculateDailyStrain(
   samples: HeartRateSample[],
   options: StrainOptions,
 ): StrainResult {
   const maxHr = estimateMaxHr(options.age, options.customMaxHr);
-  const maxValidRhr = Math.min(130, maxHr - 20);
-  const restingHr =
-    options.restingHr != null &&
-    Number.isFinite(options.restingHr) &&
-    options.restingHr >= 30 &&
-    options.restingHr <= maxValidRhr
-      ? options.restingHr
-      : 60;
-  const hrrSpan = Math.max(40, maxHr - restingHr);
+  const restingHr = resolveStrainRestingHr(options.restingHr, maxHr);
+  const sorted = cleanHrSamples(samples);
 
-  // Banister (1991) sex-specific TRIMP coefficients:
-  // male: 0.64 * exp(1.92 * %HRR), female: 0.86 * exp(1.67 * %HRR), neutral midpoint: 0.75 * exp(1.80 * %HRR)
-  const { a, k } = trimpCoefficients(options.sex);
-
-  const zones: HrZonesMinutes = { zone1: 0, zone2: 0, zone3: 0, zone4: 0, zone5: 0 };
-
-  const zoneBounds = hrZoneBounds(maxHr, restingHr, options.zoneMethod);
-  const lifts = (options.strength ?? [])
-    .filter((s) => s.effort != null && s.endTime > s.startTime)
-    .map((s) => ({
-      ...s,
-      felt: liftingTrimp(s.effort as number, (s.endTime - s.startTime) / 60, options.sex),
-      fromHr: 0,
-    }));
-
-  // Fast-path pre-sorted, valid, strictly increasing DB rows without allocating a Map or sorting.
-  let isCleanAndStrictlyIncreasing = true;
-  for (let i = 0; i < samples.length; i++) {
-    const s = samples[i];
-    if (
-      !Number.isFinite(s.timestamp) ||
-      s.timestamp < 0 ||
-      !Number.isFinite(s.bpm) ||
-      s.bpm < 25 ||
-      s.bpm > 240
-    ) {
-      isCleanAndStrictlyIncreasing = false;
-      break;
-    }
-    if (i > 0 && s.timestamp <= samples[i - 1].timestamp) {
-      isCleanAndStrictlyIncreasing = false;
-      break;
-    }
-  }
-  let sorted: HeartRateSample[];
-  if (isCleanAndStrictlyIncreasing) {
-    sorted = samples;
-  } else {
-    // Deduplicate identical timestamps (keeping highest BPM per second) before integrating.
-    const dedupedByTs = new Map<number, HeartRateSample>();
-    for (const s of samples) {
-      if (
-        !Number.isFinite(s.timestamp) ||
-        s.timestamp < 0 ||
-        !Number.isFinite(s.bpm) ||
-        s.bpm < 25 ||
-        s.bpm > 240
-      ) {
-        continue;
-      }
-      const prev = dedupedByTs.get(s.timestamp);
-      if (!prev || s.bpm > prev.bpm) {
-        dedupedByTs.set(s.timestamp, s);
-      }
-    }
-    sorted = [...dedupedByTs.values()].sort((a, b) => a.timestamp - b.timestamp);
-  }
-
-  let totalTrimp = 0;
+  const meter = createEffortMeter(restingHr, maxHr, options.sex, options.zoneMethod);
+  const lifts = (options.strength ?? []).map((lift) => ({ lift, fromHr: 0 }));
   let peakBpm = 0;
   let weightedBpmSum = 0;
   let totalWeightMin = 0;
-
-  for (let i = 0; i < sorted.length; i++) {
-    const s = sorted[i];
-    if (s.bpm > peakBpm) peakBpm = s.bpm;
-
-    const inferBoundaryMin = (): number => {
-      const next = sorted[i + 1];
-      if (next) {
-        const nextGap = next.timestamp - s.timestamp;
-        if (nextGap > 0 && nextGap < 60) return nextGap / 60;
-      }
-      return 1;
-    };
-
-    let dtMin = i === 0 ? inferBoundaryMin() : 1;
-    let effectiveBpm = s.bpm;
-    if (i > 0) {
-      const gapSec = s.timestamp - sorted[i - 1].timestamp;
-      if (gapSec <= 0) continue;
-      if (gapSec > 900) {
-        // Off-wrist gap (> 15 min): credit only a single slice (inferred for 1s bursts, else 1 min)
-        dtMin = inferBoundaryMin();
-      } else {
-        dtMin = Math.min(10, gapSec / 60);
-        // For multi-minute periodic gaps, use midpoint HR so isolated spikes don't inflate the whole interval
-        if (gapSec > 60) {
-          effectiveBpm = (sorted[i - 1].bpm + s.bpm) / 2;
-        }
-      }
-    }
-
-    weightedBpmSum += effectiveBpm * dtMin;
-    totalWeightMin += dtMin;
-
-    const hrr = Math.max(0, Math.min(1.05, (effectiveBpm - restingHr) / hrrSpan));
-    const zone = hrZoneOf(effectiveBpm, maxHr, restingHr, options.zoneMethod);
-    if (zone > 0) zones[`zone${zone}` as keyof HrZonesMinutes] += dtMin;
-
-    const trimp = dtMin * trimpPerMin(hrr, a, k);
-    totalTrimp += trimp;
+  for (const s of sorted) if (s.bpm > peakBpm) peakBpm = s.bpm;
+  forEachHrSlice(sorted, (bpm, sliceSec, _gapSec, ts) => {
+    const minutes = sliceSec / 60;
+    weightedBpmSum += bpm * minutes;
+    totalWeightMin += minutes;
+    const load = meter.add(bpm, minutes);
     for (const l of lifts) {
-      if (s.timestamp >= l.startTime && s.timestamp <= l.endTime) l.fromHr += trimp;
+      if (ts >= l.lift.startTime && ts <= l.lift.endTime) l.fromHr += load;
     }
-  }
-  for (const l of lifts) totalTrimp += Math.max(0, l.felt - l.fromHr);
+  });
+  for (const l of lifts) meter.addLoad(missedLiftingTrimp(l.lift, l.fromHr, options.sex));
+  const effort = meter.result();
 
-  // Logarithmic compression calibrated to physiological daily TRIMP ranges:
-  // Quiet office day (~5-10 TRIMP) -> 10-18% (2-4), 45-60m run (~60-120 TRIMP) -> 56-75% (12-16)
-  const { strainPct, strainIndex } = strainFromTrimp(totalTrimp, options.ceilingTrimp);
+  // On the ordinary ceiling of 240 a 45-60m run (~60-120 TRIMP) scores 57-78% (12-16).
+  const { strainPct, strainIndex } = strainFromTrimp(effort.trimp, options.ceilingTrimp);
 
   return {
     strainPct,
     strainIndex,
-    rawTrimp: Math.round(totalTrimp * 10) / 10,
+    rawTrimp: effort.rawTrimp,
     maxHrUsed: maxHr,
     restingHrUsed: restingHr,
     peakBpm: sorted.length > 0 ? peakBpm : null,
     avgBpm: totalWeightMin > 0 ? Math.round(weightedBpmSum / totalWeightMin) : null,
     sampleCount: sorted.length,
-    zoneBounds,
-    zones: {
-      zone1: Math.round(zones.zone1),
-      zone2: Math.round(zones.zone2),
-      zone3: Math.round(zones.zone3),
-      zone4: Math.round(zones.zone4),
-      zone5: Math.round(zones.zone5),
-    },
+    zones: effort.zones,
+    zoneBounds: hrZoneBounds(maxHr, restingHr, options.zoneMethod),
+    moderateMin: effort.moderateMin,
+    vigorousMin: effort.vigorousMin,
   };
 }

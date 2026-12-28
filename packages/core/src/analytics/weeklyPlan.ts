@@ -2,12 +2,8 @@ import type { AsyncPulseDataReader, PulseDataReader, StoredSleepRow, WeeklyTarge
 import { DEFAULT_USER_ID, DEFAULT_WEEKLY_TARGETS } from '../storage/types.js';
 import { getLocalMinutesWithOffset, shiftIsoDate } from '../time/index.js';
 import type { TrendPoint } from './dashboardHelpers.js';
-import {
-  extractEpisodeTzOffsetMin,
-  getEpisodeWindow,
-  getPrimaryOvernightEpisode,
-} from './dashboardHelpers.js';
-import { circularStdMin, dedupeStoredSleepRows } from './sleep.js';
+import { getScheduleNight, groupSleepRowsByDate } from './dashboardHelpers.js';
+import { circularStdMin } from './sleep.js';
 import { buildTrends, buildTrendsAsync } from './trends.js';
 
 /** Nights needed before bedtime consistency is judged. */
@@ -23,11 +19,11 @@ export interface WeekSummary {
   weekEnd: string;
   /** Days of the week up to and including today (7 for a finished week). */
   daysElapsed: number;
-  /** Zone 2–5 minutes, summed. */
+  /** Cardio minutes on the WHO scale (vigorous minutes count twice), summed. */
   cardioMin: number;
   /**
    * Mean daily strain (%) over the week's finished days; today counts only if it is the only day.
-   * Days without any heart rate (band off) are left out; `null` when that leaves none.
+   * Days the band was off or on too briefly are left out; `null` when that leaves none.
    */
   avgStrainPct: number | null;
   /** Circular standard deviation of bedtimes (minutes); `null` below 3 nights. */
@@ -60,20 +56,12 @@ function avg(xs: number[]): number | null {
   return xs.length > 0 ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null;
 }
 
-/** Local bedtime (minutes after midnight) of the main overnight sleep ending on each date. */
+/** Local bedtime (minutes after midnight) for each date with a main sleep (see `getScheduleNight`). */
 export function bedtimesByDate(sleepRows: StoredSleepRow[], timeZone: string): Map<string, number> {
-  const byDate = new Map<string, StoredSleepRow[]>();
-  for (const r of dedupeStoredSleepRows(sleepRows)) {
-    const list = byDate.get(r.date) ?? [];
-    list.push(r);
-    byDate.set(r.date, list);
-  }
   const out = new Map<string, number>();
-  for (const [date, rows] of byDate) {
-    const ep = getPrimaryOvernightEpisode(rows);
-    if (!ep) continue;
-    const { startTime } = getEpisodeWindow(ep);
-    out.set(date, getLocalMinutesWithOffset(startTime, extractEpisodeTzOffsetMin(ep), timeZone));
+  for (const [date, rows] of groupSleepRowsByDate(sleepRows)) {
+    const night = getScheduleNight(date, rows);
+    if (night) out.set(date, getLocalMinutesWithOffset(night.startTime, night.tzOffsetMin, timeZone));
   }
   return out;
 }
@@ -97,9 +85,11 @@ export function summarizeWeek(
     dates.push(d);
   }
   const pts = dates.map((d) => points.get(d)).filter((p): p is TrendPoint => p != null);
-  const cardioMin = Math.round(pts.reduce((s, p) => s + p.aerobicMin, 0));
+  const cardioMin = Math.round(pts.reduce((s, p) => s + p.cardioMin, 0));
   const finished = pts.filter((p) => p.date < today);
-  const strainPts = (finished.length > 0 ? finished : pts).filter((p) => p.hasHrData !== false);
+  const strainPts = (finished.length > 0 ? finished : pts).filter(
+    (p) => p.hasHrData !== false && (p.worn !== false || p.date === today),
+  );
   const avgStrainPct = avg(strainPts.map((p) => p.strainPct));
   const nights = dates.filter((d) => bedtimes.has(d)).length;
   // Always the latest 7 nights up to today (or the end of a finished week). Counting only the

@@ -1,5 +1,6 @@
 export * from './contracts/index.js';
 export * from './domain/types.js';
+export * from './domain/sleepNeed.js';
 export * from './time/index.js';
 export * from './miclient/types.js';
 export * from './miclient/crypto.js';

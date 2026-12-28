@@ -18,7 +18,6 @@ import {
   formatUtcOffset,
   isHillyForVo2,
   normalizeTzOffsetMin,
-  runningOxygenCostCoef,
   parseHeartRateSamples,
   parseRestingHeartRateSamples,
   parseSleepSessions,
@@ -28,6 +27,7 @@ import {
   shiftIsoDate,
   StoredSleepRow,
   StoredWorkoutRow,
+  trustedVo2Max,
   WorkoutRecord,
   WorkoutVo2Context,
 } from '../index.js';
@@ -258,48 +258,71 @@ describe('Elevation-Filtered VO2 max (Zero Misjudgment & Zero Regression)', () =
     expect(onlyHilly.excludedHillyWorkoutsCount).toBe(2);
   });
 
-  it('applies continuous slow-jogging economy ramp below 134 m/min while keeping >= 134 m/min pure ACSM', () => {
-    // At and above ACSM lower validity bound (134 m/min ≈ 8.0 km/h, 7'30"/km): exact 0.200
-    expect(runningOxygenCostCoef(134)).toBeCloseTo(0.2, 6);
-    expect(runningOxygenCostCoef(166.7)).toBeCloseTo(0.2, 6);
-    expect(runningOxygenCostCoef(220)).toBeCloseTo(0.2, 6);
-
-    // At 90 m/min (~5.4 km/h): +10% economy cost -> 0.220
-    expect(runningOxygenCostCoef(90)).toBeCloseTo(0.22, 6);
-    // Midpoint (112 m/min ≈ 6.7 km/h): 0.210
-    expect(runningOxygenCostCoef(112)).toBeCloseTo(0.21, 6);
-
-    // Net oxygen cost c(v)*v and estimated VO2 max remain strictly monotonically increasing
-    let prevNet = 0;
-    let prevVo2 = 0;
+  it('uses the plain ACSM running cost (0.200 mL/kg per metre) at every speed', () => {
     const ctx = { actualAge: 35, sex: 'male' as const, maxHrUsed: 184, restingHrUsed: 51.2, weightKg: 70 };
-    for (const v of [90, 100, 110, 116, 125, 134, 145, 165, 200]) {
-      const net = runningOxygenCostCoef(v) * v;
-      expect(net).toBeGreaterThan(prevNet);
-      prevNet = net;
-
+    let prev = 0;
+    for (const v of [90, 95, 110, 125, 134, 166, 200]) {
       const est = evaluateWorkoutVo2Detailed(
-        makeRunWorkout({ durationSec: 1800, distanceM: Math.round(v * 30), avgHr: 155 }),
+        makeRunWorkout({ durationSec: 1800, distanceM: v * 30, avgHr: 155 }),
         ctx,
       ).estimate!;
-      expect(est.vo2Max).toBeGreaterThan(prevVo2);
-      prevVo2 = est.vo2Max;
+      const acsm = 3.5 + (0.2 * v) / ((155 - 51.2) / (184 - 51.2));
+      expect(est.vo2Max).toBeCloseTo(acsm, 1);
+      expect(est.vo2Max).toBeGreaterThan(prev);
+      prev = est.vo2Max;
     }
 
-    // Real-world slow jog: 3.01 km in 26.0 min (116 m/min, 8'37"/km) @ 157 bpm -> 33.8 (vs 32.6 raw ACSM)
+    // Slow jog: 3.01 km in 26 min (116 m/min) at 157 bpm.
     const slowJog = evaluateWorkoutVo2Detailed(
       makeRunWorkout({ durationSec: 1558, distanceM: 3013, avgHr: 157, maxHr: 169, avgCadence: 153 }),
       ctx,
     ).estimate!;
-    expect(slowJog.vo2Max).toBeCloseTo(33.8, 1);
+    expect(slowJog.vo2Max).toBeCloseTo(32.6, 1);
+  });
 
-    // Standard run >= 134 m/min (5.0 km in 30 min = 166.7 m/min, 6'00"/km) @ 155 bpm -> exact ACSM 46.1
-    const stdRun = evaluateWorkoutVo2Detailed(
-      makeRunWorkout({ durationSec: 1800, distanceM: 5000, avgHr: 155 }),
-      ctx,
-    ).estimate!;
-    const expectedPureAcsm = Math.round((3.5 + (0.2 * (5000 / 30)) / ((155 - 51.2) / (184 - 51.2))) * 10) / 10;
-    expect(stdRun.vo2Max).toBe(expectedPureAcsm);
+  it('takes a walk from age 18, as a rough estimate under 30, the youngest age the test was built on', () => {
+    const at = (actualAge: number) =>
+      evaluateWorkoutVo2Detailed(makeWalkWorkout({}), { ...DEFAULT_VO2_CTX, actualAge });
+    expect(at(17).estimate).toBeNull();
+    expect(at(17).excludedByElevation).toBe(false);
+    for (const age of [18, 29]) {
+      expect(at(age).estimate).toMatchObject({ method: 'walking_calibrated', roughEstimate: true });
+    }
+    for (const age of [30, 75]) {
+      expect(at(age).estimate?.method).toBe('walking_calibrated');
+      expect(at(age).estimate?.roughEstimate).toBeUndefined();
+    }
+    // Runs are not affected.
+    const run = evaluateWorkoutVo2Detailed(makeRunWorkout({}), { ...DEFAULT_VO2_CTX, actualAge: 19 }).estimate;
+    expect(run?.method).toBe('running_calibrated');
+    expect(run?.roughEstimate).toBeUndefined();
+  });
+
+  it('shows a rough VO2 max from walks under 30, with no rating or fitness age, until there is a run', () => {
+    for (const sex of ['male', 'female', 'other'] as const) {
+      const at = (age: number, workouts: WorkoutRecord[]) =>
+        calculateCardioFitness({ age, sex, weightKg: 70, restingHrBaseline: 60, workouts });
+      const young = at(22, [makeWalkWorkout({})]);
+      expect(young).toMatchObject({
+        method: 'walking_calibrated', roughEstimate: true, rating: null, fitnessAge: null, ageDelta: null, calibratedRunsCount: 1,
+      });
+      expect(young.vo2Max).toBeGreaterThan(20);
+      expect(trustedVo2Max(young)).toBeNull();
+
+      const thirty = at(30, [makeWalkWorkout({})]);
+      expect(thirty.roughEstimate).toBeUndefined();
+      expect(thirty.rating).not.toBeNull();
+      expect(thirty.fitnessAge).not.toBeNull();
+      expect(trustedVo2Max(thirty)).toBe(thirty.vo2Max);
+
+      const later = Math.floor(Date.parse('2026-12-11T00:00:00Z') / 1000);
+      const both = at(22, [makeRunWorkout({}), makeWalkWorkout({ startTime: later })]);
+      expect(both.method).toBe('running_calibrated');
+      expect(both.roughEstimate).toBeUndefined();
+      expect(both.fitnessAge).not.toBeNull();
+      expect(trustedVo2Max(both)).toBe(both.vo2Max);
+    }
+    expect(trustedVo2Max(calculateCardioFitness({ age: 22, sex: 'male', restingHrBaseline: 60, workouts: [] }))).toBeNull();
   });
 });
 
@@ -513,16 +536,26 @@ describe('Timezone Normalization, Local Attribution & Cross-Timezone Travel Prot
     expect(arrivalStatus.originOffsetMin).toBe(480);
     expect(arrivalStatus.currentOffsetMin).toBe(-480);
     expect(arrivalStatus.daysSinceArrival).toBe(1);
-    expect(arrivalStatus.estimatedAdaptationDays).toBe(7);
-    expect(arrivalStatus.remainingAdaptationDays).toBe(6);
+    expect(arrivalStatus.estimatedAdaptationDays).toBe(8);
+    expect(arrivalStatus.remainingAdaptationDays).toBe(7);
 
-    // Day 7 after arrival (2026-12-11) -> fully adapted, inactive!
+    // Day 7 is the last one, day 8 after arrival (2026-12-12) -> fully adapted, inactive!
     const adaptedHistory = [
       ...tpeToLa,
       { date: '2026-12-10', tzOffsetMin: -480 },
       { date: '2026-12-11', tzOffsetMin: -480 },
+      { date: '2026-12-12', tzOffsetMin: -480 },
     ];
-    expect(calculateTravelStatus(adaptedHistory, '2026-12-11').active).toBe(false);
+    expect(calculateTravelStatus(adaptedHistory, '2026-12-11').remainingAdaptationDays).toBe(1);
+    expect(calculateTravelStatus(adaptedHistory, '2026-12-12').active).toBe(false);
+
+    // 11 h east would take 11 days at an hour a day: it stops at 10. 12 h counts as west, 8 days.
+    const daysFor = (tzOffsetMin: number) =>
+      calculateTravelStatus(
+        [1, 2, 3].map((d) => ({ date: `2026-12-0${d}`, tzOffsetMin: d < 3 ? 0 : tzOffsetMin })),
+        '2026-12-03',
+      ).estimatedAdaptationDays;
+    expect([180, 360, 540, 660, -180, -660].map(daysFor)).toEqual([3, 6, 9, 10, 2, 8]);
 
     // 2. LA -> Taipei: westward 8h -> ceil(8 / 1.5) = 6 days
     const laToTpe = [
@@ -678,7 +711,7 @@ describe('Timezone Normalization, Local Attribution & Cross-Timezone Travel Prot
     expect(marginalWatchNormal.status).toBe('watch');
     expect(marginalWatchProtected.status).toBe('normal');
 
-    // ...but severe multi-signal RHR+HRV illness OR low SpO2 STILL alerts immediately!
+    // ...but severe multi-signal RHR+HRV illness STILL alerts immediately, and low SpO2 is still shown
     const severeAlertProtected = calculateHealthMonitor({
       hrvMs: 44,
       restingHrBpm: 60,
@@ -695,9 +728,10 @@ describe('Timezone Normalization, Local Attribution & Cross-Timezone Travel Prot
       overnightSpo2Median: 92.5,
       baselineHrvValues: baseHrv,
       baselineRhrValues: baseRhr,
+      baselineSpo2Values: Array(20).fill(96),
       jetLagProtection: true,
     });
-    expect(lowSpo2Protected.status).toBe('alert');
+    expect(lowSpo2Protected.status).toBe('watch');
 
     // Elevated respiratory rate watch is ALSO preserved during travel
     const breathWatchProtected = calculateHealthMonitor({

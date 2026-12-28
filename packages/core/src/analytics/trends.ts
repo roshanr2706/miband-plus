@@ -13,43 +13,49 @@ import {
   attachWorkoutZones,
   averageSpo2,
   buildPrimaryOvernightMap,
-  collectDailyTzOffsets,
   dayRestingHr,
   dedupeWorkoutRows,
   extractHrvFromPrimaryEpisode,
-  extractOvernightBreathRate,
   extractSleepEnvelopeIntervalsForDate,
   extractSleepIntervalsForDate,
   getEpisodeWindow,
   groupSleepRowsByDate,
   isPartialDayForHr,
   meanValidRhr,
-  medianRecoverySpo2,
   resolveActiveCalories,
-  resolveRecoveryHrDipPct,
   type DatedDetectedActivity,
   resolveDetectedActivitiesForDate,
   resolveRestingHr,
+  resolveRestingHrReading,
+  type RestingHrSource,
   summarizeXiaomiActivity,
   xiaomiActivityWindowStart,
   resolveSleepRegularityForDate,
   summarizeWorkoutSpO2,
+  usualRestingHrBpm,
   type TrendPoint,
   type TrendsResponse,
   type TrendsSnapshot,
   type WorkoutSummary,
 } from './dashboardHelpers.js';
-import { calculateBmrKcal } from './energy.js';
+import { calculateBmrKcal, totalBurnKcal } from './energy.js';
 import { calculateWalkingHrTrend } from './dailyLife.js';
-import { calculateCardioFitness } from './fitness.js';
+import { calculateCardioFitness, trustedVo2Max } from './fitness.js';
+import { loadDayHrSummaries, loadDayHrSummariesAsync } from './hrSummary.js';
+import { createLoadHistory } from './loadHistory.js';
 import { checkLongRun } from './longRun.js';
+import { createNightlyVitals } from './nightlyVitals.js';
 import {
   assembleTrendsSpo2FromBatch,
   planTrendsQueryWindow,
 } from './queryPlanner.js';
 import { calculateHrvStatus, calculateRecovery, computeStats } from './recovery.js';
-import { calculateRecoverySleepScore, calculateSleepAnalysis } from './sleep.js';
-import { calculateDailyStrain, resolveEffectiveMaxHrForDate } from './strain.js';
+import { calculateRecoverySleepScore, calculateSleepAnalysis, scoredConsistency } from './sleep.js';
+import {
+  calculateDailyStrain,
+  resolveEffectiveMaxHrForDate,
+  whoCardioMinutes,
+} from './strain.js';
 import {
   calculateStressHrvCorrelation,
   resolveDailyStress,
@@ -57,10 +63,8 @@ import {
 } from './stress.js';
 import {
   calculateTrainingLoad,
-  type DailyLoadEntry,
   TRAINING_LOAD_EWMA_DAYS,
 } from './trainingLoad.js';
-import { calculateTravelStatus } from './travel.js';
 
 /**
  * Builds the Trends payload from a `TrendsSnapshot` that already holds every row the range needs
@@ -81,6 +85,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     primaryEpisodeByDate,
     rhrMap,
     hrByDate,
+    hrSummaries,
     spo2Map,
     overnightSpo2ByDate,
     stressByDate,
@@ -110,9 +115,9 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     else workoutsByDate.set(w.date, [w]);
   }
 
-  // Max HR per date (custom, else observed from that date's prior 60 days of workouts, else age
+  // Max HR per date (custom, else observed from that date's prior year of workouts, else age
   // formula). Resolved per date exactly like buildDailyOverview(date), so every Trends point
-  // matches Today for the same date. Training load below uses the endDate value for all days.
+  // matches Today for the same date.
   const maxHrByDate = new Map<string, number>();
   const maxHrFor = (date: string): number => {
     let v = maxHrByDate.get(date);
@@ -125,37 +130,34 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
   const endDateMaxHr = maxHrFor(endDate);
 
   const allDatesInFetch = buildDateList(endDate, evalDates.length + 60);
-  const allDailyTzOffsets = collectDailyTzOffsets(
-    allDatesInFetch,
+  const nightlyVitals = createNightlyVitals({
     sleepByDate,
     primaryEpisodeByDate,
-    allWorkouts,
-  );
+    rhrMap,
+    workouts: allWorkouts,
+    overnightSpo2For: (date) => overnightSpo2ByDate.get(date) ?? [],
+  });
   const dailyHrv = new Map<string, number>();
   const dailyRhr = new Map<string, number>();
-  const dailyBreath = new Map<string, number>();
+  const dailyRhrSource = new Map<string, RestingHrSource>();
   for (const d of allDatesInFetch) {
     const sess = sleepByDate.get(d) ?? [];
     const hrv = extractHrvFromPrimaryEpisode(primaryEpisodeByDate.get(d)).avg;
     if (hrv != null) dailyHrv.set(d, hrv);
-    const breath = extractOvernightBreathRate(primaryEpisodeByDate.get(d));
-    if (breath != null) dailyBreath.set(d, breath);
-    const rhr = resolveRestingHr(d, rhrMap, sess);
-    if (rhr != null) dailyRhr.set(d, rhr);
+    const rhr = resolveRestingHrReading(d, rhrMap, sess);
+    if (rhr) {
+      dailyRhr.set(d, rhr.bpm);
+      dailyRhrSource.set(d, rhr.source);
+    }
   }
 
   const computeRollingRhrBaseline = (targetDate: string): number | null => {
     const winStart = shiftIsoDate(targetDate, -60);
     const vals: number[] = [];
     for (const [bd, val] of dailyRhr.entries()) {
-      if (bd >= winStart && bd < targetDate && Number.isFinite(val) && val >= 30 && val <= 130) {
-        vals.push(val);
-      }
+      if (bd >= winStart && bd < targetDate) vals.push(val);
     }
-    const stats = computeStats(vals, 2.5);
-    return stats
-      ? Math.round(stats.mean * 10) / 10
-      : (dailyRhr.get(targetDate) ?? null);
+    return usualRestingHrBpm(vals) ?? dailyRhr.get(targetDate) ?? null;
   };
 
   // Compute Cardio Fitness using the exact same 60-day RHR baseline ending on endDate
@@ -185,6 +187,13 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
   const prev0 = shiftIsoDate(evalDates[0], -1);
   const prev0Hr = hrByDate.get(prev0) ?? [];
   const prev0Rhr = dailyRhr.get(prev0) ?? computeRollingRhrBaseline(prev0);
+  const loadHistory = createLoadHistory({
+    profile,
+    summaries: hrSummaries,
+    restingHrFor: (date) =>
+      dailyRhr.get(date) ?? resolveRestingHr(date, rhrMap, sleepByDate.get(date) ?? []),
+    maxHrFor,
+  });
   const carryover = createCarryover({
     profile,
     timeZone,
@@ -217,17 +226,9 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
   const detectedByDate = new Map<string, DatedDetectedActivity[]>();
   const allEvalPoints: TrendPoint[] = evalDates.map((d) => {
     const baselineStart = shiftIsoDate(d, -60);
-    const baseHrv: number[] = [];
     const baseRhr: number[] = [];
-    for (const [bd, val] of dailyHrv.entries()) {
-      if (bd >= baselineStart && bd < d) baseHrv.push(val);
-    }
     for (const [bd, val] of dailyRhr.entries()) {
       if (bd >= baselineStart && bd < d) baseRhr.push(val);
-    }
-    const baseBreath: number[] = [];
-    for (const [bd, val] of dailyBreath.entries()) {
-      if (bd >= baselineStart && bd < d) baseBreath.push(val);
     }
     const dayRhrBaseline = meanValidRhr(baseRhr);
 
@@ -236,9 +237,10 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     const hrvMs = dailyHrv.get(d) ?? null;
     const restingHrBpm = dailyRhr.get(d) ?? null;
     const effectiveRhr = restingHrBpm ?? dayRhrBaseline;
+    const usualRestingHr = usualRestingHrBpm(baseRhr) ?? restingHrBpm;
     const dayMaxHr = maxHrFor(d);
     // Today(d) scores yesterday's strain with d's max HR and, when yesterday has no resting HR (no
-    // sleep), d's own baseline; re-score it here if either differs.
+    // sleep), d's own baseline, on d's ceiling; re-score it if any differs.
     const prevRhr = dailyRhr.get(shiftIsoDate(d, -1)) ?? dayRhrBaseline;
     const strainCeiling = carryover.strainCeiling(d);
     if (
@@ -256,12 +258,16 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       });
     }
     const priorSleepDebtMin = carryover.priorSleepDebtMin(d);
+    const consistencyScore = scoredConsistency(
+      resolveSleepRegularityForDate(d, sleepByDate, timeZone),
+    );
     const sleep = calculateSleepAnalysis(
       sess,
       profile.baseSleepNeedMin,
       priorSleepDebtMin,
       prevStrain.strainPct,
-      resolveSleepRegularityForDate(d, primaryEpisodeByDate, timeZone)?.score ?? null,
+      consistencyScore,
+      profile.age,
     );
     const strain = calculateDailyStrain(hr, {
       age: profile.age,
@@ -274,30 +280,19 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     });
     zoneLimitsByDate.set(d, { maxHr: strain.maxHrUsed, restingHr: strain.restingHrUsed });
     const overnightSpo2 = overnightSpo2ByDate.get(d) ?? [];
-    const recoverySpo2Avg = medianRecoverySpo2(overnightSpo2);
-    const dayTravelStatus = calculateTravelStatus(allDailyTzOffsets, d);
     const morningRecovery = calculateRecovery({
-      hrvMs,
-      restingHrBpm,
+      ...nightlyVitals.recoveryVitalsFor(d),
       // Same strain-free sleep score as buildDailyOverview (see calculateRecoverySleepScore).
       sleepScore: calculateRecoverySleepScore(
         sess,
         profile.baseSleepNeedMin,
         priorSleepDebtMin,
         sleep,
-      ),
-      spo2Avg: recoverySpo2Avg,
-      baselineHrvValues: baseHrv,
-      baselineRhrValues: baseRhr,
-      jetLagProtection: dayTravelStatus.active,
-      breathRate: dailyBreath.get(d) ?? null,
-      baselineBreathRates: baseBreath,
-      hrDipPct: resolveRecoveryHrDipPct(
-        primaryEpisodeByDate.get(d),
-        hrByDate.get(shiftIsoDate(d, -1)) ?? [],
-        hr,
+        consistencyScore,
+        profile.age,
       ),
       sleepLossPenalty: carryover.sleepLossPenalty(d),
+      fullSleepLoss: carryover.fullSleepLossPoints(d),
       sleepRating: sleepRatings?.get(d),
       tuning: carryover.tuning(d),
     });
@@ -310,20 +305,16 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     if (allWorkouts.length > 0 && (dayRhrBaseline != null || restingHrBpm != null)) {
       const dayWorkouts = allWorkouts.filter((w) => w.date >= baselineStart && w.date <= d);
       if (dayWorkouts.length > 0) {
-        const dayFitness = calculateCardioFitness({
-          age: profile.age,
-          sex: profile.sex,
-          customMaxHr: dayMaxHr,
-          weightKg: profile.weightKg,
-          restingHrBaseline: recovery.rhrBaseline?.mean ?? restingHrBpm,
-          workouts: dayWorkouts,
-        });
-        if (
-          dayFitness.method === 'running_calibrated' ||
-          dayFitness.method === 'walking_calibrated'
-        ) {
-          dayCalibratedVo2 = dayFitness.vo2Max;
-        }
+        dayCalibratedVo2 = trustedVo2Max(
+          calculateCardioFitness({
+            age: profile.age,
+            sex: profile.sex,
+            customMaxHr: dayMaxHr,
+            weightKg: profile.weightKg,
+            restingHrBaseline: usualRestingHr,
+            workouts: dayWorkouts,
+          }),
+        );
       }
     }
 
@@ -336,7 +327,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       ...(strengthOn(prevDate) ?? []),
       ...(strengthOn(d) ?? []),
     ];
-    const dayStressBaselineRhr = recovery.rhrBaseline?.mean ?? restingHrBpm;
+    const dayStressBaselineRhr = usualRestingHr;
     const dayDetected = resolveDetectedActivitiesForDate({
       date: d,
       dayHr: hr,
@@ -386,17 +377,20 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       recoveryLossPoints: recovery.lossPoints ?? 0,
       dayRestingHrBpm: dayRestingHr(hr, daySleepIntervals),
       hasHrData: hr.length > 0,
+      worn: loadHistory.isWorn(d),
+      wornMin: hrSummaries.get(d)?.wornMin ?? 0,
       strainPct: strain.strainPct,
       strainIndex: strain.strainIndex,
       runningStrainPct: runningStrain.strainPct,
       runningStrainIndex: runningStrain.strainIndex,
       rawTrimp: strain.rawTrimp,
-      aerobicMin:
-        strain.zones.zone2 + strain.zones.zone3 + strain.zones.zone4 + strain.zones.zone5,
+      aerobicMin: strain.vigorousMin,
+      cardioMin: whoCardioMinutes(strain),
       sleepScore: sleep.score,
       sleepDurationMin: sleep.durationMin,
       hrvMs,
       restingHrBpm,
+      restingHrSource: dailyRhrSource.get(d) ?? null,
       spo2Avg,
       stressAvg: dayStress.avg,
       highStressMin: dayStress.highStressMin,
@@ -419,6 +413,8 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
       ).kcal,
     };
   });
+  const bmrCalories = calculateBmrKcal(profile);
+  for (const p of allEvalPoints) p.totalCalories = totalBurnKcal(bmrCalories, p.activeCalories);
 
   const points = allEvalPoints.slice(-clampedDays);
   const periodComparison = computePeriodComparison({
@@ -427,52 +423,13 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     dailyPoints: allEvalPoints,
   });
 
-  // Compute 56-day EWMA Training Load Balance ending at endDate with the exact same
-  // missing-RHR fallback (`endDateRhrBaselineMean`, unweighted 60d mean over [endDate-60..endDate-1])
-  // as `computeDailyOverview`, guaranteeing 100% Today <-> 7D <-> 30D <-> 60D ACWR parity.
-  const endDatePriorRhrVals: number[] = [];
-  for (const [bd, val] of dailyRhr.entries()) {
-    if (bd >= fitnessWindowStart && bd < endDate) endDatePriorRhrVals.push(val);
-  }
-  const endDateRhrBaselineMean = meanValidRhr(endDatePriorRhrVals);
-  const pointMap = new Map(allEvalPoints.map((p) => [p.date, p]));
-  const loadEntries: DailyLoadEntry[] = buildDateList(endDate, TRAINING_LOAD_EWMA_DAYS).map((d) => {
-    const hr = hrByDate.get(d) ?? [];
-    const existing = pointMap.get(d);
-    if (
-      existing &&
-      (existing.restingHrBpm != null || d === endDate) &&
-      maxHrFor(d) === endDateMaxHr
-    ) {
-      return {
-        date: d,
-        rawTrimp: existing.rawTrimp,
-        strainPct: existing.strainPct,
-        aerobicMin: existing.aerobicMin,
-        hasHrData: hr.length > 0,
-        isPartialDay: isPartialDayForHr(d, todayInTz, hr, nowHourInTz),
-      };
-    }
-    if (hr.length === 0) {
-      return { date: d, rawTrimp: 0, strainPct: 0, aerobicMin: 0, hasHrData: false };
-    }
-    const rhr = dailyRhr.get(d) ?? endDateRhrBaselineMean;
-    const s = calculateDailyStrain(hr, {
-      age: profile.age,
-      sex: profile.sex,
-      customMaxHr: endDateMaxHr,
-      restingHr: rhr,
-      zoneMethod: profile.hrZoneMethod,
-      strength: strengthOn(d),
-    });
-    return {
-      date: d,
-      rawTrimp: s.rawTrimp,
-      strainPct: s.strainPct,
-      aerobicMin: s.zones.zone2 + s.zones.zone3 + s.zones.zone4 + s.zones.zone5,
-      hasHrData: true,
-      isPartialDay: isPartialDayForHr(d, todayInTz, hr, nowHourInTz),
-    };
+  // Training load ending at endDate, from the same load history as `computeDailyOverview`, so it is
+  // the same on Today and over 7, 30 or 60 days.
+  const endDateHr = hrByDate.get(endDate) ?? [];
+  const loadEntries = loadHistory.loadEntries(endDate, TRAINING_LOAD_EWMA_DAYS, {
+    strain: prevStrain,
+    hasHr: endDateHr.length > 0,
+    isPartialDay: isPartialDayForHr(endDate, todayInTz, endDateHr, nowHourInTz),
   });
   const trainingLoad = {
     ...calculateTrainingLoad(loadEntries),
@@ -490,14 +447,12 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
   // baselines match Today 100% and never jump when toggling 7D / 30D / 60D.
   const hrvBaselinePrior60d: number[] = [];
   const hrvRecent7d: number[] = [];
-  const rhrBaselinePrior60d: number[] = [];
+  // Resting HR only, from the source of the latest value, because that is what the chart shows.
+  const rhrBaselinePrior60d = nightlyVitals.restingHrBaselineFor(endDate);
   const recent7dStart = shiftIsoDate(endDate, -6);
   for (const [bd, val] of dailyHrv.entries()) {
     if (bd >= fitnessWindowStart && bd < endDate) hrvBaselinePrior60d.push(val);
     if (bd >= recent7dStart && bd <= endDate) hrvRecent7d.push(val);
-  }
-  for (const [bd, val] of dailyRhr.entries()) {
-    if (bd >= fitnessWindowStart && bd < endDate) rhrBaselinePrior60d.push(val);
   }
   const effectiveHrvBase = (hrvBaselinePrior60d.length > 0 ? hrvBaselinePrior60d : hrvList).filter(
     (v) => Number.isFinite(v) && v >= 5 && v <= 300,
@@ -525,7 +480,6 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
   const calVals = points.map((p) => p.activeCalories).filter((v) => v > 0);
   const avgActiveCalories =
     calVals.length > 0 ? Math.round(calVals.reduce((a, b) => a + b, 0) / calVals.length) : null;
-  const bmrCalories = calculateBmrKcal(profile);
 
   const stressVals = points.map((p) => p.stressAvg).filter((v): v is number => v != null);
   const avgStress =
@@ -560,6 +514,7 @@ export function computeTrends(snapshot: TrendsSnapshot): TrendsResponse {
     cardioFitness,
     avgActiveCalories,
     bmrCalories,
+    avgTotalCalories: avgActiveCalories != null ? totalBurnKcal(bmrCalories, avgActiveCalories) : null,
     avgStress,
     stressSource,
     stressHrvCorrelation,
@@ -593,6 +548,12 @@ export function buildTrends(
   const sleepRows = db.getSleepSessionsByDateRange(win.sleepFetchStart, win.sleepFetchEnd, userId);
   const rhrMap = db.getRestingHrRange(win.historyStart, win.hrFetchEnd, userId);
   const hrByDate = db.getHeartRateByDateRange(win.hrFetchStart, win.hrFetchEnd, userId);
+  const strengthSessions = db.getStrengthSessionsByDateRange?.(
+    win.hrSummaryStart,
+    win.hrFetchEnd,
+    userId,
+  );
+  const hrSummaries = loadDayHrSummaries(db, win, hrByDate, endDate, userId, strengthSessions);
   const spo2Map = db.getSpO2ByDateRange(win.evalDates[0], endDate, userId);
   const stressByDate =
     db.getStressByDateRange?.(win.evalDates[0], endDate, userId) ??
@@ -608,11 +569,6 @@ export function buildTrends(
   const activeMinutesByDate = db.getActiveMinutesByDateRange?.(activityStart, endDate, userId);
   const standHoursByDate = db.getStandHoursByDateRange?.(activityStart, endDate, userId);
   const recoveryTunings = db.getRecoveryTuningByDateRange?.(win.historyStart, endDate, userId);
-  const strengthSessions = db.getStrengthSessionsByDateRange?.(
-    win.hrFetchStart,
-    win.hrFetchEnd,
-    userId,
-  );
   const sleepRatings = db.getSleepRatingsByDateRange?.(win.historyStart, endDate, userId);
   const activityLabels =
     db.getActivityLabelsByDateRange?.(shiftIsoDate(win.evalDates[0], -1), endDate, userId) ?? [];
@@ -670,6 +626,7 @@ export function buildTrends(
     primaryEpisodeByDate,
     rhrMap,
     hrByDate,
+    hrSummaries,
     spo2Map,
     overnightSpo2ByDate,
     stressByDate,
@@ -700,6 +657,12 @@ export async function buildTrendsAsync(
   timeZone = 'Asia/Taipei',
 ): Promise<TrendsResponse> {
   const win = planTrendsQueryWindow(days, endDate, timeZone);
+  const rawHr = db.getHeartRateByDateRange(win.hrFetchStart, win.hrFetchEnd, userId);
+  const strengthRows = db.getStrengthSessionsByDateRange?.(
+    win.hrSummaryStart,
+    win.hrFetchEnd,
+    userId,
+  );
 
   const [
     profile,
@@ -716,11 +679,12 @@ export async function buildTrendsAsync(
     caloriesMap,
     rawAllWorkouts,
     batchedSpo2,
+    hrSummaries,
   ] = await Promise.all([
     db.getUserProfile(userId),
     db.getSleepSessionsByDateRange(win.sleepFetchStart, win.sleepFetchEnd, userId),
     db.getRestingHrRange(win.historyStart, win.hrFetchEnd, userId),
-    db.getHeartRateByDateRange(win.hrFetchStart, win.hrFetchEnd, userId),
+    rawHr,
     db.getSpO2ByDateRange(win.evalDates[0], endDate, userId),
     db.getStressByDateRange
       ? db.getStressByDateRange(win.evalDates[0], endDate, userId)
@@ -743,6 +707,7 @@ export async function buildTrendsAsync(
     db.getSpO2SamplesWithTimestampsByDateRange
       ? db.getSpO2SamplesWithTimestampsByDateRange(win.spo2BatchStart, win.spo2BatchEnd, userId)
       : Promise.resolve(null),
+    loadDayHrSummariesAsync(db, win, rawHr, endDate, userId, strengthRows),
   ]);
   const allWorkouts = dedupeWorkoutRows(rawAllWorkouts);
   const recoveryTunings = await db.getRecoveryTuningByDateRange?.(
@@ -750,11 +715,7 @@ export async function buildTrendsAsync(
     endDate,
     userId,
   );
-  const strengthSessions = await db.getStrengthSessionsByDateRange?.(
-    win.hrFetchStart,
-    win.hrFetchEnd,
-    userId,
-  );
+  const strengthSessions = await strengthRows;
   const sleepRatings = await db.getSleepRatingsByDateRange?.(win.historyStart, endDate, userId);
   const activityLabels = db.getActivityLabelsByDateRange
     ? await db.getActivityLabelsByDateRange(shiftIsoDate(win.evalDates[0], -1), endDate, userId)
@@ -812,6 +773,7 @@ export async function buildTrendsAsync(
     primaryEpisodeByDate,
     rhrMap,
     hrByDate,
+    hrSummaries,
     spo2Map,
     overnightSpo2ByDate,
     stressByDate,

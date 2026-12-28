@@ -4,7 +4,9 @@ import {
   type ActivityLabel,
   isActivityKind,
   buildMetricUpsertSpecs,
+  buildPackedHrSql,
   type CaloriesRecord,
+  type DayHrSummary,
   DEFAULT_USER_ID,
   encodeActiveMinuteParams,
   encodeCaloriesParams,
@@ -23,6 +25,7 @@ import {
   resolveSleepRestHrForStorage,
   type MiCredentials,
   type MinuteStepsRecord,
+  type RawPackedHrRow,
   type RawSleepSqlRow,
   type RawWorkoutSqlRow,
   type RestingHrSample,
@@ -33,7 +36,9 @@ import {
   type StoredSleepRow,
   type StoredWorkoutRow,
   type StressSample,
+  summarizeDayHr,
   type SyncStatusInfo,
+  unpackHrRows,
   type WorkoutRecord,
   type RecoveryTuningDbRow,
   recoveryTuningFromDb,
@@ -46,6 +51,7 @@ import type { CredentialsRepository } from './credentialsRepo.js';
 import type { KvRepository } from './kvRepo.js';
 
 const SERVER_UPSERTS = buildMetricUpsertSpecs(true);
+const PACKED_HR_SQL = buildPackedHrSql({ multiUser: true });
 
 const METRIC_TABLES = [
   'heart_rate_samples',
@@ -375,25 +381,20 @@ export class MetricsRepository {
     userId = DEFAULT_USER_ID,
   ): Map<string, HeartRateSample[]> {
     const rows = this.db
-      .prepare(
-        'SELECT ts, date, bpm, source FROM heart_rate_samples WHERE user_id = ? AND date >= ? AND date <= ? ORDER BY date ASC, ts ASC',
-      )
-      .all(userId, startDate, endDate) as Array<{
-      ts: number;
-      date: string;
-      bpm: number;
-      source: string;
-    }>;
-    const map = new Map<string, HeartRateSample[]>();
-    for (const r of rows) {
-      let arr = map.get(r.date);
-      if (!arr) {
-        arr = [];
-        map.set(r.date, arr);
-      }
-      arr.push({ timestamp: r.ts, bpm: r.bpm, source: r.source });
-    }
-    return map;
+      .prepare(PACKED_HR_SQL)
+      .all(userId, startDate, endDate) as unknown as RawPackedHrRow[];
+    return unpackHrRows(rows);
+  }
+
+  /** Heart rate summed up per date, only dates with a usable reading. */
+  getDayHrSummaryByDateRange(
+    startDate: string,
+    endDate: string,
+    userId = DEFAULT_USER_ID,
+  ): DayHrSummary[] {
+    return [...this.getHeartRateByDateRange(startDate, endDate, userId)]
+      .map(([date, samples]) => summarizeDayHr(date, samples))
+      .filter((day) => day.minutesByBpm.length > 0);
   }
 
   getRestingHrRange(

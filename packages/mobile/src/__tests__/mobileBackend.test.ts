@@ -327,7 +327,7 @@ describe('Standalone Mobile Backend Adapter (Zero-Server E2E)', () => {
     expect(today.steps).toBe(6400);
     expect(today.activeCalories).toBe(480);
     expect(today.bmrCalories).toBeGreaterThan(1500);
-    expect(today.totalCalories).toBe((today.bmrCalories ?? 0) + 480);
+    expect(today.totalCalories).toBe(Math.round(((today.bmrCalories ?? 0) + 480) / 0.9));
     expect(today.workouts).toHaveLength(1);
     expect(today.workouts[0].elevationGainM).toBe(42.5);
     expect(today.workouts[0].elevationLossM).toBe(41);
@@ -340,7 +340,8 @@ describe('Standalone Mobile Backend Adapter (Zero-Server E2E)', () => {
     expect(today.workouts[0].vo2ExcludedByElevation).toBe(false);
     expect(today.workouts[0].vo2MaxEstimate).toBeGreaterThan(30);
     expect(today.travelStatus.active).toBe(false);
-    expect(today.recovery.score).toBeGreaterThan(0);
+    // One night is too few to compare with, so Recovery says so instead of giving a number.
+    expect(today.recovery).toMatchObject({ score: null, zone: 'calibrating', sleepComponent: expect.any(Number) });
     expect(today.strain.strainPct).toBeGreaterThan(0);
     expect(today.sleep.sleepLatencyMin).toBe(12);
     expect(today.sleep.breathRate).toBe(15.1);

@@ -90,9 +90,21 @@ describe('a learned change in the recovery score', () => {
   it('holds a bonus back on short sleep or a raised resting heart rate', () => {
     const short = calculateRecovery({ ...base, sleepLossPenalty: 20, tuning });
     expect(short.tuningAdjustment).toBe(4); // only the softer response to lost sleep
+    // A small loss takes its points out of the bonus instead of dropping it.
+    const slight = calculateRecovery({ ...base, sleepLossPenalty: 2, tuning: { offset: 6, lossScale: 1 } });
+    expect(slight.tuningAdjustment).toBe(4);
     expect(calculateRecovery({ ...base, restingHrBpm: 66, tuning }).tuningAdjustment).toBe(0);
     expect(
       calculateRecovery({ ...base, restingHrBpm: 66, tuning: { offset: -6, lossScale: 1 } }).tuningAdjustment,
     ).toBe(-6);
+  });
+
+  it('holds a bonus back on a raised sleeping heart rate, for a band without HRV', () => {
+    const noHrv = { ...base, hrvMs: null, baselineHrvValues: [], baselineSleepHrValues: Array(20).fill(60) };
+    const calm = calculateRecovery({ ...noHrv, sleepHrBpm: 60, tuning });
+    const raised = calculateRecovery({ ...noHrv, sleepHrBpm: 68, tuning });
+    expect(calm.sleepHrComponent).not.toBeNull();
+    expect(calm.tuningAdjustment).toBe(Math.round(tuning.offset));
+    expect(raised.tuningAdjustment).toBe(0);
   });
 });

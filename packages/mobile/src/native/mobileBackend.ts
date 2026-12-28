@@ -6,6 +6,7 @@ import {
   buildDailyOverviewAsync,
   buildHabitsResponseAsync,
   buildStrengthResponseAsync,
+  buildSleepNeedOfferAsync,
   buildTrendsAsync,
   buildWeeklyPlanAsync,
   cancelAuthChallenge,
@@ -521,6 +522,7 @@ export function createMobileBackendAdapter(options: CreateMobileBackendOptions):
           profile,
           timeZone,
           authRequired: false,
+          sleepNeedOffer: await buildSleepNeedOfferAsync(store, today),
         } as T;
       }
 

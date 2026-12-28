@@ -3,9 +3,11 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   DEFAULT_USER_ID,
   DEFAULT_USER_PROFILE,
+  defaultSleepNeedMin,
   EMPTY_SYNC_STATUS,
   normalizeUserProfilePatch,
   recoverStaleSyncStatus,
+  storedUserProfile,
   type SyncStatusInfo,
   type UserProfileSettings,
   type UserRole,
@@ -406,7 +408,12 @@ export class UserRepository {
     const raw = this.kv.getUserKv(userId, 'user_profile');
     if (!raw) return base;
     try {
-      return { ...base, ...(JSON.parse(raw) as Partial<UserProfileSettings>) };
+      const stored = JSON.parse(raw) as Partial<UserProfileSettings>;
+      const { sleepNeedFromAge, ...profile } = { ...base, ...stored };
+      // A stored goal is always one the user saved; without one it follows their age.
+      return stored.baseSleepNeedMin == null
+        ? { ...profile, baseSleepNeedMin: defaultSleepNeedMin(profile.age), sleepNeedFromAge }
+        : profile;
     } catch {
       return base;
     }
@@ -431,10 +438,11 @@ export class UserRepository {
         (defaultSyncIntervalMinutes === undefined ||
           next.syncIntervalMinutes !== defaultSyncIntervalMinutes));
 
+    const toStore = storedUserProfile(next);
     if (shouldPersistInterval) {
-      this.kv.setUserKv(userId, 'user_profile', JSON.stringify(next));
+      this.kv.setUserKv(userId, 'user_profile', JSON.stringify(toStore));
     } else {
-      const { syncIntervalMinutes: _omit, ...withoutInterval } = next;
+      const { syncIntervalMinutes: _omit, ...withoutInterval } = toStore;
       this.kv.setUserKv(userId, 'user_profile', JSON.stringify(withoutInterval));
     }
     this.onMutate(userId);

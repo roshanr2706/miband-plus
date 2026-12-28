@@ -4,6 +4,7 @@ import {
   buildDailyOverview,
   buildHabitsResponse,
   buildStrengthResponse,
+  buildSleepNeedOffer,
   buildTrends,
   buildWeeklyPlan,
   dedupeStoredSleepRows,
@@ -300,6 +301,11 @@ export function registerDashboardAndSettingsRoutes(app: Hono<AppEnv>, deps: Rout
       profile: db.getUserProfile(userId, config.syncIntervalMinutes),
       timeZone: config.timeZone,
       authRequired: auth.isAuthRequired(),
+      sleepNeedOffer: buildSleepNeedOffer(
+        db,
+        formatDateInTz(Math.floor(Date.now() / 1000), config.timeZone),
+        userId,
+      ),
     });
   });
 

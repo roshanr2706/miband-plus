@@ -38,7 +38,7 @@ async function skippedNight(): Promise<DailyOverview> {
       rhrComponent: null,
       sleepComponent: null,
       breathComponent: null,
-      hrDipComponent: null,
+      sleepHrComponent: null,
       hrvDeltaPct: null,
       rhrDeltaBpm: null,
     },
@@ -209,8 +209,9 @@ describe('screens on days with missing data', () => {
   });
 
   it('gives no training advice for a past day the band recorded nothing', async () => {
-    const past = text(todayView(await bandOff(), false));
-    expect(past).not.toContain(t.summaryTitle);
+    const html = todayView(await bandOff(), false);
+    const past = text(html);
+    expect(html).not.toContain('data-daily-summary');
     expect(past).not.toContain(t.dailyOutlook);
     // Today can still sync, and a skipped night with the band on keeps its advice.
     expect(text(todayView(await bandOff()))).toContain(t.dailyOutlook);

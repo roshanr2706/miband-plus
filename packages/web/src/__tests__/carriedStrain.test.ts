@@ -55,7 +55,7 @@ describe('carried strain and recovery on screen', () => {
         rhrComponent: null,
         sleepComponent: null,
         breathComponent: null,
-        hrDipComponent: null,
+        sleepHrComponent: null,
         carried: { fromDate: '2026-06-14', awakeHours: 31.6 },
       },
     };

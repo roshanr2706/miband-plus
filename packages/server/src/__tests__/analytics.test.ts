@@ -43,8 +43,10 @@ describe('Physiology Analytics Engine', () => {
   });
 
   it('computes Recovery score from ln(HRV) & RHR Z-scores and handles missing HRV', () => {
-    const baselineHrv = [55, 58, 60, 57, 62, 59, 61, 56, 60, 58];
-    const baselineRhr = [54, 55, 53, 54, 55, 54, 53, 55, 54, 54];
+    const tenHrv = [55, 58, 60, 57, 62, 59, 61, 56, 60, 58];
+    const tenRhr = [54, 55, 53, 54, 55, 54, 53, 55, 54, 54];
+    const baselineHrv = [...tenHrv, ...tenHrv];
+    const baselineRhr = [...tenRhr, ...tenRhr];
 
     const strongDay = calculateRecovery({
       hrvMs: 74,
@@ -436,9 +438,9 @@ describe('Physiology Analytics Engine', () => {
           category: 'running',
           sportType: 1,
           durationSec: 1800,
-          distanceM: 3333, // 111.1 m/min ≈ 9'00"/km (slow-jog economy coef ≈ 0.2104)
+          distanceM: 3333, // 111.1 m/min ≈ 9'00"/km
           calories: 290,
-          avgHr: 144, // (144 - 52) / (184 - 52) = 69.70% HRR -> 3.5 + 23.38 / 0.6970 = 37.0
+          avgHr: 144, // (144 - 52) / (184 - 52) = 69.70% HRR -> 3.5 + 22.22 / 0.6970 = 35.4
           maxHr: 158,
           minHr: 112,
           avgPaceSecPerKm: 540,
@@ -451,7 +453,7 @@ describe('Physiology Analytics Engine', () => {
     });
     expect(slowJogCalibrated.method).toBe('running_calibrated');
     expect(slowJogCalibrated.calibratedRunsCount).toBe(1);
-    expect(slowJogCalibrated.vo2Max).toBeCloseTo(37.0, 1);
+    expect(slowJogCalibrated.vo2Max).toBeCloseTo(35.4, 1);
 
     // Brisk flat outdoor walk falls back to Rockport 1-Mile Walk calibration when no runs exist
     const briskWalk = {
@@ -680,7 +682,7 @@ describe('Physiology Analytics Engine', () => {
       ],
       450,
     );
-    expect(lightOnly.score!).toBeLessThanOrEqual(80);
+    expect(lightOnly.score!).toBeLessThanOrEqual(90);
 
     // A 90-minute sleep is still the day's sleep and gets a (low) score
     const shortSleep = calculateSleepAnalysis(

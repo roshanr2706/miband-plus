@@ -310,13 +310,13 @@ export function TrendsView({
                         const corr = trends.stressHrvCorrelation;
                         const diffAbs = Math.abs(corr.hrvDiffPct);
                         const text =
-                          corr.hrvDiffPct < 0
+                          corr.direction === 'lower'
                             ? t.stressHrvInsightLower
                                 .replace('{th}', String(corr.thresholdStress))
                                 .replace('{high}', String(corr.highStressNextHrvAvg))
                                 .replace('{calm}', String(corr.calmNextHrvAvg))
                                 .replace('{diff}', String(diffAbs))
-                            : corr.hrvDiffPct > 0
+                            : corr.direction === 'higher'
                               ? t.stressHrvInsightHigher
                                   .replace('{th}', String(corr.thresholdStress))
                                   .replace('{high}', String(corr.highStressNextHrvAvg))
@@ -324,7 +324,6 @@ export function TrendsView({
                                   .replace('{diff}', String(diffAbs))
                               : t.stressHrvInsightFlat
                                   .replace('{th}', String(corr.thresholdStress))
-                                  .replace('{calm}', String(corr.calmNextHrvAvg))
                                   .replace('{days}', String(corr.pairedDays));
                         return (
                           <div className="mt-3 rounded-xl bg-zinc-100/90 px-3 py-2.5 dark:bg-zinc-950/75">

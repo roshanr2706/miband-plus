@@ -3,15 +3,16 @@ import type { RecoveryResult } from './recovery.js';
 import type { SleepAnalysisResult } from './sleep.js';
 import type { TargetStrainGuidance } from './trainingLoad.js';
 
-/** Thresholds for mentioning a signal as a reason (beyond normal night-to-night noise). */
-export const SUMMARY_HRV_DELTA_PCT = 10;
-export const SUMMARY_RHR_DELTA_BPM = 3;
+/** SDs from the person's own usual before HRV or resting HR is named as a reason (app's own choice). */
+export const SUMMARY_VITALS_MIN_Z = 1.0;
+/** Thresholds for the other reasons. */
 export const SUMMARY_SLEEP_DEBT_MIN = 60;
 export const SUMMARY_GOOD_SLEEP_SCORE = 85;
 export const SUMMARY_AWAKE_HOURS = 20;
 export const SUMMARY_MAX_REASONS = 2;
 
 export type SummaryCode =
+  | 'learning'
   | 'calibrating'
   | 'recovery_green'
   | 'recovery_yellow'
@@ -56,9 +57,12 @@ export interface SummaryInput {
  */
 export function buildDailySummary(o: SummaryInput): DailySummary {
   const r = o.recovery;
-  // No headline until there is a Recovery score; the reasons and advice below don't wait for it.
+  // Before there is a Recovery score the headline only says so when the usual levels are still being
+  // learned; the reasons and advice below don't wait for it.
   let headline: SummaryLine | null = null;
-  if (r.zone === 'pending' || r.score == null) {
+  if (r.score == null && r.zone === 'calibrating') {
+    headline = { code: 'learning', values: {} };
+  } else if (r.zone === 'pending' || r.score == null) {
     headline = null;
   } else if (r.calibrating || r.zone === 'calibrating') {
     headline = { code: 'calibrating', values: { score: Math.round(r.score) } };
@@ -68,20 +72,22 @@ export function buildDailySummary(o: SummaryInput): DailySummary {
 
   // Candidate reasons with a weight so the strongest come first.
   const candidates: Array<SummaryLine & { weight: number }> = [];
-  if (r.hrvDeltaPct != null && Math.abs(r.hrvDeltaPct) >= SUMMARY_HRV_DELTA_PCT) {
+  const hrvSds = Math.abs(r.hrvZScore ?? 0);
+  if (r.hrvDeltaPct != null && hrvSds >= SUMMARY_VITALS_MIN_Z) {
     const pct = Math.round(Math.abs(r.hrvDeltaPct));
     candidates.push({
       code: r.hrvDeltaPct < 0 ? 'hrv_low' : 'hrv_high',
       values: { pct },
-      weight: pct / SUMMARY_HRV_DELTA_PCT,
+      weight: hrvSds,
     });
   }
-  if (r.rhrDeltaBpm != null && Math.abs(r.rhrDeltaBpm) >= SUMMARY_RHR_DELTA_BPM) {
+  const rhrSds = Math.abs(r.rhrZScore ?? 0);
+  if (r.rhrDeltaBpm != null && rhrSds >= SUMMARY_VITALS_MIN_Z) {
     const bpm = Math.round(Math.abs(r.rhrDeltaBpm));
     candidates.push({
       code: r.rhrDeltaBpm > 0 ? 'rhr_high' : 'rhr_low',
       values: { bpm },
-      weight: Math.abs(r.rhrDeltaBpm) / SUMMARY_RHR_DELTA_BPM,
+      weight: rhrSds,
     });
   }
   if (r.carried && r.carried.awakeHours >= SUMMARY_AWAKE_HOURS) {

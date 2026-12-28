@@ -1,13 +1,16 @@
 import type { PlannedWake } from '../storage/types.js';
 import { calculateSleepNeed } from './sleep.js';
+import { clamp } from './stats.js';
 
 /** Wake time used when there is no regular wake time yet and no override (07:00). */
 export const BEDTIME_DEFAULT_WAKE_MIN = 7 * 60;
-/** Time to fall asleep assumed when the night's own latency is unknown. */
+/** Healthy adults in the lab took 13-15 min to fall asleep (PMC11511193, Table 4). */
 export const BEDTIME_DEFAULT_LATENCY_MIN = 15;
-/** Sleep efficiency assumed when unknown, and the range a measured value is clamped to. */
-export const BEDTIME_DEFAULT_EFFICIENCY_PCT = 90;
-export const BEDTIME_MIN_EFFICIENCY_PCT = 75;
+/** The same adults lay awake for 32-38 min during the night (PMC11511193, Table 4). */
+export const BEDTIME_DEFAULT_AWAKE_MIN = 35;
+/** Limits on the person's own values, so an odd reading cannot move bedtime far. App's own choice. */
+export const BEDTIME_LATENCY_RANGE_MIN = [5, 45] as const;
+export const BEDTIME_AWAKE_RANGE_MIN = [10, 90] as const;
 
 export interface BedtimePlan {
   /** Local date of the morning the plan wakes up on. */
@@ -18,32 +21,34 @@ export interface BedtimePlan {
   wakeSource: 'override' | 'usual' | 'default';
   /** Sleep needed tonight: base need plus part of today's debt and strain. */
   sleepNeedMin: number;
-  /** Time in bed needed to get that sleep, allowing for efficiency and time to fall asleep. */
+  /** Time in bed needed to get that sleep, with the time to fall asleep and time awake added. */
   timeInBedMin: number;
   /** Recommended time to be in bed, minutes after local midnight (rounded to 5 minutes). */
   bedtimeMin: number;
-  efficiencyPct: number;
+  /** Minutes to fall asleep and minutes awake during the night that were added. */
   latencyMin: number;
+  awakeMin: number;
 }
 
 export interface PlanBedtimeInput {
   /** The morning the plan is for (normally tomorrow). */
   forDate: string;
   baseSleepNeedMin: number;
-  /** Today's sleep debt (minutes) and strain (0–100), as used for sleep need. */
+  /** Sleep owed (minutes) and today's strain (0–100), as tomorrow's sleep need will use them. */
   debtMin: number;
   strainPct: number;
   /** Usual wake time (circular mean over recent nights); `null` when not known yet. */
   usualWakeMin: number | null;
   plannedWake?: PlannedWake | null;
-  efficiencyPct?: number | null;
+  /** The person's usual values (see `resolveSleepHabits`); `null` uses the defaults. */
   latencyMin?: number | null;
+  awakeMin?: number | null;
 }
 
 /**
  * Recommends tonight's bedtime. Sleep need comes from the same `calculateSleepNeed` the sleep
- * score uses (base need, 40% of today's debt up to 90 min, extra after a hard day). Time in bed
- * = need ÷ sleep efficiency + time to fall asleep, counted back from the wake time: the user's
+ * score uses (base need, 40% of the debt up to 90 min, extra after a hard day). Time in bed
+ * = need + time to fall asleep + time awake, counted back from the wake time: the user's
  * override for that morning if set, else their usual wake time, else 07:00.
  */
 export function planBedtime(input: PlanBedtimeInput): BedtimePlan {
@@ -52,14 +57,8 @@ export function planBedtime(input: PlanBedtimeInput): BedtimePlan {
     Math.max(0, input.debtMin),
     Math.max(0, input.strainPct),
   );
-  const efficiencyPct =
-    input.efficiencyPct != null && Number.isFinite(input.efficiencyPct)
-      ? Math.max(BEDTIME_MIN_EFFICIENCY_PCT, Math.min(100, input.efficiencyPct))
-      : BEDTIME_DEFAULT_EFFICIENCY_PCT;
-  const latencyMin =
-    input.latencyMin != null && Number.isFinite(input.latencyMin)
-      ? Math.max(5, Math.min(45, Math.round(input.latencyMin)))
-      : BEDTIME_DEFAULT_LATENCY_MIN;
+  const latencyMin = usualOr(input.latencyMin, BEDTIME_DEFAULT_LATENCY_MIN, BEDTIME_LATENCY_RANGE_MIN);
+  const awakeMin = usualOr(input.awakeMin, BEDTIME_DEFAULT_AWAKE_MIN, BEDTIME_AWAKE_RANGE_MIN);
 
   let wakeTimeMin: number;
   let wakeSource: BedtimePlan['wakeSource'];
@@ -74,7 +73,7 @@ export function planBedtime(input: PlanBedtimeInput): BedtimePlan {
     wakeSource = 'default';
   }
 
-  const timeInBedMin = Math.round(sleepNeedMin / (efficiencyPct / 100) + latencyMin);
+  const timeInBedMin = sleepNeedMin + latencyMin + awakeMin;
   const rawBed = (((wakeTimeMin - timeInBedMin) % 1440) + 1440) % 1440;
   const bedtimeMin = (Math.round(rawBed / 5) * 5) % 1440;
   return {
@@ -84,9 +83,17 @@ export function planBedtime(input: PlanBedtimeInput): BedtimePlan {
     sleepNeedMin,
     timeInBedMin,
     bedtimeMin,
-    efficiencyPct,
     latencyMin,
+    awakeMin,
   };
+}
+
+function usualOr(
+  value: number | null | undefined,
+  fallback: number,
+  [lo, hi]: readonly [number, number],
+): number {
+  return value != null && Number.isFinite(value) ? clamp(Math.round(value), lo, hi) : fallback;
 }
 
 function isValidMinuteOfDay(v: unknown): v is number {
