@@ -80,7 +80,7 @@ function StressSpark({ points }: { points: Array<{ ts: number; value: number }> 
   const last = xy[xy.length - 1];
   const color = (v: number) => STRESS_HEX[classifyStressLevel(v)];
   return (
-    <svg viewBox="-2 0 86 32" className="h-9 w-20 shrink-0 overflow-visible" aria-hidden="true">
+    <svg viewBox="-2 0 86 32" className="h-9 min-w-0 max-w-20 flex-1 overflow-visible" aria-hidden="true">
       {xy.slice(1).map((p, i) => (
         <line
           key={i}
@@ -288,7 +288,7 @@ export const OverviewPanel = memo(function OverviewPanel({
                         {t.stressMonitor}
                       </span>
                       <span className="flex items-end justify-between gap-2">
-                        <span className="flex min-w-0 flex-col">
+                        <span className="flex shrink-0 flex-col">
                           <span className="font-headline text-headline-md tabular-nums text-on-surface">
                             {stress.value != null ? Math.round(stress.value) : '—'}
                           </span>
